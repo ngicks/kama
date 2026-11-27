@@ -199,6 +199,22 @@
 // among them. A field whose type did not resolve fails the run with an
 // error naming the type and the field.
 //
+// The generator then checks what it reads outside those fields, and fails
+// the run when a type there did not resolve:
+//
+//   - The signatures of Validate and ValidateShallow of every type of the
+//     loaded packages, since an implementor decides which types get a
+//     Validate.
+//   - The signatures of IsZero, IsNull and RawJson of every target and of
+//     every type its nested validation reaches, which the rules read.
+//   - The underlying type of a pointer or array type of another package
+//     that the nested validation walks through.
+//   - The signatures of the hooks, of the functions pre and post name, and
+//     of the methods iter and unwrap name.
+//
+// A method of another name does not count. A hand-written method may then
+// refer to a type the run has not generated yet.
+//
 // # Targets
 //
 // The generator takes targets from the loaded packages only, by directives

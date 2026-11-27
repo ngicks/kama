@@ -103,10 +103,8 @@
 // SourceProc takes as its in, file.load, loading a document into the
 // *fileloader.Document a document generator may take as its in, and
 // overlayfs.copy_down, checking that the staged files compile and writing
-// them into the project. A SourceProc rejects packages that hold errors,
-// which packages.load keeps with the setting allow_type_errors, since its
-// generator reads their types. A generator reading the syntax trees only
-// may take such packages.
+// them into the project. A SourceProc runs on packages that hold errors
+// only with the setting allow_type_errors, as Type errors describes.
 //
 // # Type errors
 //
@@ -134,6 +132,26 @@
 // on them, or typequery.CheckValid on each type it reads, and fails the
 // run with an error naming the target and the field. typeprint rejects the
 // invalid type too, so a type printed through filescope never spells it.
+//
+// CheckTargets covers the types the fields of the targets spell. A hole
+// survives it in three places, which the generator guards itself:
+//
+//   - The signature of a method it looks up by name, such as Validate or
+//     UnmarshalText. types.Implements, types.Identical and a shape check
+//     answer no for an invalid signature, so the generator takes the
+//     method for absent.
+//   - The underlying type of a named type it descends into, such as a
+//     pointer type of another package or a slice type a field holds.
+//     CheckValid stops at a named type.
+//   - An object it looks up by name in a package scope, such as a function
+//     a directive names.
+//
+// Guard each at one choke point rather than at every predicate. Call
+// CheckValid on the signature where the generator looks the method up, or
+// run a check over the types the generator reads before the predicates
+// answer, as validate.generate does. Check only the methods of the names
+// the generator reads: a hand-written method of another name may refer to
+// output that is not generated yet, which is what the mode is for.
 // A generator reading the syntax trees only, or the package paths and
 // directories only, as contextkey and jsonschema do, has nothing to guard.
 // Such a generator built on [Proc] skips [CheckPackages] and runs on

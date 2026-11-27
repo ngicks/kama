@@ -157,7 +157,9 @@
 // Without it, the proc fails on packages that do not type-check. With it,
 // the proc warns about their errors, wrapping base.ErrTypeErrors, and
 // draws. Before it draws a target, the generator checks the type of
-// every field of the target and of every struct a field holds. A field
+// every field of the target and of every struct a field holds, and the
+// underlying type of every named type the walk goes through to reach such
+// a struct. An alias counts with the type it stands for. A field
 // whose type did not resolve fails the run with an error wrapping
 // ErrTarget that names the path of the field, as in Config.Run.Spec, so
 // the tree never prints a hole in the type information.

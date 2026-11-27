@@ -8,12 +8,15 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/ngicks/opiter"
 	"gotest.tools/v3/assert"
 
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
+	"github.com/ngicks/kama/kamalib/pkg/gopackages"
+	"github.com/ngicks/kama/kamalib/pkg/overlayfs"
 	"github.com/ngicks/kama/kamalib/pkg/unknownkey"
 	"github.com/ngicks/kama/kamalib/workflow"
 )
@@ -275,4 +278,93 @@ steps:
 		AllowTypeErrors: true,
 	})
 	assert.ErrorContains(t, err, "undefined: Gone")
+}
+
+// TestRunAllowTypeErrorsNotBool fails a spec whose defaults give
+// allow_type_errors a value that is not a bool.
+func TestRunAllowTypeErrorsNotBool(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "spec.yaml")
+	assert.NilError(t, os.WriteFile(path, []byte(`version: 1
+defaults: {allow_type_errors: "yes"}
+steps:
+  root: {proc: overlayfs.open}
+  load: {proc: packages.load, in: root}
+`), 0o644))
+
+	spec, err := LoadSpec(path)
+	assert.NilError(t, err)
+
+	_, err = spec.Build(context.Background(), workflow.DefaultRegistry)
+	assert.ErrorContains(t, err, "allow_type_errors: yes is not a bool")
+}
+
+// TestRunRegeneratesRenamedField generates the partial of a type, renames
+// a field of the type and runs the spec again with allow_type_errors in its
+// defaults. Hand-written code refers to the old field of the partial. The
+// run copies the regenerated partial down, and the hand-written code still
+// fails to compile.
+func TestRunRegeneratesRenamedField(t *testing.T) {
+	dir := t.TempDir()
+
+	// The generated partial imports modules kamalib requires, which the
+	// module cache holds already.
+	mod, err := os.ReadFile("../go.mod")
+	assert.NilError(t, err)
+
+	runtime, err := filepath.Abs("../../kamaruntime")
+	assert.NilError(t, err)
+
+	gomod := strings.Replace(
+		string(mod),
+		"module github.com/ngicks/kama/kamalib",
+		"module example.com/m",
+		1,
+	)
+	gomod = strings.Replace(gomod, "=> ../kamaruntime", "=> "+runtime, 1)
+
+	sum, err := os.ReadFile("../go.sum")
+	assert.NilError(t, err)
+
+	write := func(name, src string) {
+		t.Helper()
+		assert.NilError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755))
+		assert.NilError(t, os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644))
+	}
+
+	const typ = "package p\n\n//kama:partial\ntype A struct {\n\t%s int\n}\n"
+
+	write("go.mod", gomod)
+	write("go.sum", string(sum))
+	write("p/a.go", fmt.Sprintf(typ, "Old"))
+	write("spec.yaml", fmt.Sprintf(`version: 1
+defaults: {allow_type_errors: true}
+steps:
+  root: {proc: overlayfs.open, param: {root: %q}}
+  load: {proc: packages.load, in: root}
+  partial: {proc: partial.generate, in: load, out: root}
+  final: {proc: overlayfs.copy_down, in: root, after: partial}
+`, dir))
+
+	ctx := context.Background()
+	opts := Options{Spec: filepath.Join(dir, "spec.yaml")}
+
+	assert.NilError(t, Run(ctx, opts))
+
+	write("p/a.go", fmt.Sprintf(typ, "New"))
+	write("p/use.go", "package p\n\nvar _ = APartial{}.Old\n")
+
+	assert.NilError(t, Run(ctx, opts))
+
+	got, err := os.ReadFile(filepath.Join(dir, "p/a.kama_partial.go"))
+	assert.NilError(t, err)
+	assert.Assert(t, strings.Contains(string(got), "\tNew "), string(got))
+	assert.Assert(t, !strings.Contains(string(got), "Old"), string(got))
+
+	f, err := overlayfs.New(dir)
+	assert.NilError(t, err)
+
+	defer f.Close()
+
+	_, err = gopackages.Load(ctx, f, gopackages.Options{Patterns: []string{"./p"}})
+	assert.ErrorContains(t, err, "APartial{}.Old undefined")
 }

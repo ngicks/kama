@@ -75,6 +75,11 @@
 // partial generated, which carry its mark, are no targets, so a stale
 // partial is never read.
 //
+// The generator also fails the run on a method it reads by name whose
+// signature did not resolve: UnmarshalText of the type of a field with a
+// flag, and FieldMask of the partial variant of an implementor a field
+// holds. A method of another name does not count.
+//
 // # Test files
 //
 // Targets may live in _test.go files, so that tests get partial variants
