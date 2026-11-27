@@ -180,6 +180,25 @@ func TestProcRunRemoteMissing(t *testing.T) {
 			"no remote covers the URI")
 }
 
+// TestProcRunRemoteUnmapped checks that a reference to an https URI that
+// nothing maps is an error, which tells that the generator reads local
+// files only and how to map the URI.
+func TestProcRunRemoteUnmapped(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"api/api.go": "package api\n",
+		"api/kama_jsonschema.json": `{"title": "pet", "properties": {
+			"a": {"$ref": "https://example.com/schemas/a.json#/$defs/b"}}}`,
+	})
+
+	_, err := runProcErr(t, f, ProcParamPartial{}, gentest.Now())
+	assert.ErrorIs(t, err, ErrUnsupported)
+	assert.ErrorContains(t, err,
+		`#/properties/a/$ref: reference "https://example.com/schemas/a.json#/$defs/b" to `+
+			`"https://example.com/schemas/a.json": no remote covers the URI; `+
+			"the generator reads local files only and fetches nothing, "+
+			"so map the URI to a file of the out with the remotes param")
+}
+
 const procSchema = `{
   "title": "pet",
   "type": "object",

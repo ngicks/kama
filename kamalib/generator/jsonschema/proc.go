@@ -311,7 +311,10 @@ func remoteLoader(fsys fs.FS, remotes []Remote) func(string) (*jsonschema.Schema
 		}
 
 		if file == "" {
-			return nil, errors.New("no remote covers the URI")
+			return nil, errors.New(
+				"no remote covers the URI; the generator reads local files only and fetches " +
+					"nothing, so map the URI to a file of the out with the remotes param",
+			)
 		}
 
 		b, err := remoteValue(fsys, file, ref)

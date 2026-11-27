@@ -406,6 +406,11 @@
 //
 // # References
 //
+// The generator never performs a network request. A URI is only a name: a
+// reference, a $schema and a $id name a document by its URI, and the proc
+// maps that URI to a local file of its out and opens that file. A URI that
+// nothing maps is an error, whatever its scheme, an https URI included.
+//
 // A $ref resolves against the base URI of the schema holding it, which the
 // $id of that schema and of the schemas above it give, as package
 // github.com/ngicks/kama/kamalib/pkg/jsonschema resolves it. A root without
@@ -427,8 +432,9 @@
 // and the proc loads the file its remotes param maps the URI to: the remote
 // with file whose uri is the URI, or the remote with dir whose uri is the
 // longest prefix of the URI, the rest of the URI taken as a path under dir.
-// The generator never fetches a document from the network. A URI no remote
-// covers is an error naming the reference and its JSON pointer:
+// A URI no remote covers is an error naming the reference and its JSON
+// pointer. The error tells that the generator reads local files only and
+// that the remotes param maps the URI:
 //
 //	remotes:
 //	  - uri: https://example.com/schemas/
