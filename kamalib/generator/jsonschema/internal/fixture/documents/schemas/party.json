@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Party refers to company.json, which refers back to it.",
+  "type": "object",
+  "properties": {
+    "name": {"type": "string", "minLength": 1},
+    "balance": {"$ref": "money.json"},
+    "employer": {"$ref": "company.json"}
+  },
+  "required": ["name"]
+}

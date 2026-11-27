@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -44,7 +45,7 @@ var fixtureRemotes = map[string][]Remote{
 func TestFixtureSpecBuild(t *testing.T) {
 	gentest.BuildSpecs(
 		t,
-		opiter.SlicesValues(fixtures).
+		opiter.SlicesValues(append(slices.Clone(fixtures), "documents")).
 			Map(fixtureDir).
 			CollectSlice()...,
 	)
@@ -133,6 +134,83 @@ func TestFixtureUpToDate(t *testing.T) {
 			assert.NilError(t, gentest.Build(f, load))
 		})
 	}
+}
+
+// TestFixtureDocuments runs the steps of the spec.yaml of the fixture
+// documents as TestFixtureUpToDate does. The fixture generates the
+// documents of its directory schemas into the package of its directory
+// gen, which holds no Go file written by hand, and the load after the proc
+// takes gen up through ./....
+func TestFixtureDocuments(t *testing.T) {
+	ctx := context.Background()
+	dir := fixtureDir("documents")
+
+	f, err := overlayfs.New(dir)
+	assert.NilError(t, err)
+
+	defer f.Close()
+
+	load := gopackages.Options{Patterns: []string{"./..."}}
+
+	pkgs, err := gopackages.Load(
+		ctx,
+		f,
+		gopackages.Options{Patterns: load.Patterns, AllowTypeErrors: true},
+	)
+	assert.NilError(t, err)
+
+	i := newInstance(t, gentest.Now())
+	assert.NilError(t, i.Param(documentsParam(DocumentSet{
+		Files:  Globs{"schemas/**/*.json"},
+		OutDir: "gen",
+		Uri:    "https://example.com/schemas/",
+	})))
+	i.In(&procpackages.Packages{Pkgs: pkgs})
+	i.Out(f)
+
+	r := &gentest.RecordReporter{}
+	assert.NilError(t, i.Run(ctx, r))
+	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
+
+	pkgs, err = gopackages.Load(ctx, f, load)
+	assert.NilError(t, err)
+
+	inst, err := validator.NewProc().Instantiate(ctx, false)
+	assert.NilError(t, err)
+
+	v, ok := inst.(validateInstance)
+	assert.Assert(t, ok, "%T", inst)
+	assert.NilError(t, v.Param(validator.ProcParamPartial{}))
+	v.In(&procpackages.Packages{Pkgs: pkgs})
+	v.Out(f)
+	assert.NilError(t, v.Run(ctx, r))
+	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
+
+	sub := func(fsys fs.FS) fs.FS {
+		s, err := fs.Sub(fsys, "gen")
+		assert.NilError(t, err)
+
+		return s
+	}
+
+	produced := generatedFiles(t, sub(f.FS()))
+	assert.DeepEqual(t, produced, []string{
+		"gen.kama_jsonschema.go",
+		"gen.kama_jsonschema.kama_validate.go",
+		"zz_gen.helper.kama_jsonschema.go",
+		"zz_gen.helper.kama_validate.go",
+	})
+	assert.DeepEqual(t, produced, generatedFiles(t, sub(os.DirFS(dir))))
+
+	for _, file := range produced {
+		got, err := fs.ReadFile(f.FS(), path.Join("gen", file))
+		assert.NilError(t, err)
+		want, err := os.ReadFile(filepath.Join(dir, "gen", file))
+		assert.NilError(t, err)
+		assert.Equal(t, string(got), string(want), "run go generate ./%s", dir)
+	}
+
+	assert.NilError(t, gentest.Build(f, load))
 }
 
 // generatedFiles returns the names of the files of fsys, a fixture

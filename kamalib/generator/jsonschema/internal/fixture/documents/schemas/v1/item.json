@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Item lies in a subdirectory, which the pattern reaches by **.",
+  "type": "object",
+  "properties": {
+    "sku": {"type": "string"},
+    "price": {"$ref": "../money.json"}
+  },
+  "required": ["sku", "price"]
+}

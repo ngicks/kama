@@ -1,0 +1,42 @@
+version: 1
+steps:
+  root:
+    proc: overlayfs.open
+  # The proc reads the directives of the loaded packages, so the packages
+  # load before it. No package here names a schema file.
+  load:
+    proc: packages.load
+    in: root
+    param:
+      allow_type_errors: true
+  generate:
+    proc: jsonschema.generate
+    in: load
+    out: root
+    param:
+      # The files of schemas generate into the package of gen, which holds
+      # no Go file written by hand. The files are known by the URLs under
+      # https://example.com/schemas/, so a reference to such a URL reads
+      # the file of schemas.
+      documents:
+        - files: schemas/**/*.json
+          out_dir: gen
+          uri: https://example.com/schemas/
+  # The generated decoders call the Validate methods validate.generate
+  # writes from the generated types.
+  # The default pattern ./... takes up gen, which the overlay holds alone
+  # on the first run.
+  load_generated:
+    proc: packages.load
+    in: root
+    # packages.load reads root but does not wait for steps writing into it.
+    after: generate
+  validate:
+    proc: validate.generate
+    in: load_generated
+    out: root
+  final:
+    proc: overlayfs.copy_down
+    in: root
+    # copy_down reads root but does not wait for steps writing into it.
+    after: validate

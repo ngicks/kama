@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Order refers to party.json by the URL the uri of the set maps, and to a file of a subdirectory.",
+  "type": "object",
+  "properties": {
+    "buyer": {"$ref": "https://example.com/schemas/party.json"},
+    "items": {"type": "array", "items": {"$ref": "v1/item.json"}, "minItems": 1}
+  },
+  "required": ["buyer", "items"]
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Note is a document no other document refers to.",
+  "type": "object",
+  "properties": {
+    "text": {"type": "string", "maxLength": 10}
+  },
+  "required": ["text"]
+}
