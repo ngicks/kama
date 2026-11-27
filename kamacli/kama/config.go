@@ -60,6 +60,10 @@ type Config struct {
 type RunConfig struct {
 	// Spec is the spec run reads without an argument.
 	Spec string `json:"spec" yaml:"spec" env:"SPEC"`
+	// AllowTypeErrors sets allow_type_errors in the defaults of the spec.
+	//
+	//kama:partial:flag name="allow-type-errors", usage="run steps on packages with type errors"
+	AllowTypeErrors bool `json:"allow_type_errors" yaml:"allow_type_errors" env:"ALLOW_TYPE_ERRORS"`
 	// Unknown captures the keys of a config file that name no field.
 	Unknown map[string]any `json:",embed" yaml:"-"`
 }

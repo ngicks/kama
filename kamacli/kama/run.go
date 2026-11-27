@@ -18,10 +18,12 @@ type RunOption struct {
 
 // Run runs a workflow spec with kamasimple.Run, with the procs kamalib
 // registers in workflow.DefaultRegistry. The steps work in the working
-// directory of the process.
+// directory of the process. cfg.Run.AllowTypeErrors sets allow_type_errors
+// in the defaults of the spec.
 func Run(ctx context.Context, cfg Config, opt RunOption) error {
 	return kamasimple.Run(ctx, kamasimple.Options{
-		Spec:     cmp.Or(opt.Spec, cfg.Run.Spec),
-		Progress: opt.Progress,
+		Spec:            cmp.Or(opt.Spec, cfg.Run.Spec),
+		Progress:        opt.Progress,
+		AllowTypeErrors: cfg.Run.AllowTypeErrors,
 	})
 }

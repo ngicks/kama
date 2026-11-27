@@ -14,7 +14,8 @@ func TestRenderConfig(t *testing.T) {
 	assert.NilError(t, RenderConfig(&b, kama.DefaultConfig(), ""))
 	assert.Equal(t, b.String(), `{
   "run": {
-    "spec": "kama.yaml"
+    "spec": "kama.yaml",
+    "allow_type_errors": false
   },
   "bump_libver": {
     "id": "libver",

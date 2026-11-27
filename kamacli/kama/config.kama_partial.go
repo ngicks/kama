@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-27T02:32:12Z
+// generated: 2026-11-27T07:27:20Z
 
 package kama
 
@@ -72,8 +72,9 @@ func (p ConfigPartial) ApplyTo(v Config) Config {
 //
 //kama:generated kama:partial
 type RunConfigPartial struct {
-	Spec    und.Und[string] `json:"spec,omitzero" yaml:"spec,omitempty" env:"SPEC"`
-	Unknown map[string]any  `json:",embed" yaml:"-"`
+	Spec            und.Und[string] `json:"spec,omitzero" yaml:"spec,omitempty" env:"SPEC"`
+	AllowTypeErrors und.Und[bool]   `json:"allow_type_errors,omitzero" yaml:"allow_type_errors,omitempty" env:"ALLOW_TYPE_ERRORS"`
+	Unknown         map[string]any  `json:",embed" yaml:"-"`
 }
 
 // FromValue sets every field of p to the partial form of the field of v.
@@ -82,6 +83,7 @@ type RunConfigPartial struct {
 //kama:generated kama:partial
 func (p *RunConfigPartial) FromValue(v RunConfig) {
 	p.Spec = und.Defined(v.Spec)
+	p.AllowTypeErrors = und.Defined(v.AllowTypeErrors)
 	p.Unknown = v.Unknown
 }
 
@@ -92,6 +94,7 @@ func (p *RunConfigPartial) FromValue(v RunConfig) {
 func (p RunConfigPartial) ToValue() RunConfig {
 	var v RunConfig
 	v.Spec = p.Spec.Value()
+	v.AllowTypeErrors = p.AllowTypeErrors.Value()
 	v.Unknown = p.Unknown
 	return v
 }
@@ -103,6 +106,9 @@ func (p RunConfigPartial) ToValue() RunConfig {
 func (p RunConfigPartial) Merge(r RunConfigPartial) RunConfigPartial {
 	if !r.Spec.IsUndefined() {
 		p.Spec = r.Spec
+	}
+	if !r.AllowTypeErrors.IsUndefined() {
+		p.AllowTypeErrors = r.AllowTypeErrors
 	}
 	if r.Unknown != nil {
 		p.Unknown = r.Unknown
@@ -118,6 +124,32 @@ func (p RunConfigPartial) ApplyTo(v RunConfig) RunConfig {
 	var base RunConfigPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// RegisterFlags defines on f a flag for each field of p with a flag
+// option. Every flag defaults to the zero value; FromFlagSet reads the
+// flags back after f is parsed.
+//
+//kama:generated kama:partial
+func (p *RunConfigPartial) RegisterFlags(f PartialFlagSet) {
+	f.BoolP("allow-type-errors", "", false, "run steps on packages with type errors")
+}
+
+// FromFlagSet sets each field of p with a flag option to the value of
+// its flag when the flag was set on f. Other fields are left as they
+// are, so merging p onto another partial value keeps the fields of the
+// flags not set.
+//
+//kama:generated kama:partial
+func (p *RunConfigPartial) FromFlagSet(f PartialFlagSet) error {
+	if f.Changed("allow-type-errors") {
+		v, err := f.GetBool("allow-type-errors")
+		if err != nil {
+			return fmt.Errorf("flag --%s: %w", "allow-type-errors", err)
+		}
+		p.AllowTypeErrors = und.Defined(v)
+	}
+	return nil
 }
 
 // BumpLibverConfigPartial is the partial variant of BumpLibverConfig.

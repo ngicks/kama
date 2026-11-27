@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"github.com/ngicks/option/und"
 	"github.com/spf13/cobra"
 
 	simplecli "github.com/ngicks/kama/kamalib/kamasimple/cli"
@@ -24,7 +25,12 @@ The spec is the argument, else run.spec of the config. run.spec defaults to
 kama.yaml. Its extension gives the format: .yaml, .yml, .json or .toml.
 
 Warnings, such as unknown keys of the spec, are printed to stderr and do not
-fail the run. -v prints the progress of every step too.`,
+fail the run. -v prints the progress of every step too.
+
+--allow-type-errors, or run.allow_type_errors of the config, sets
+allow_type_errors in the defaults of the spec: every step taking it keeps and
+runs on packages that do not type-check, unless the step sets it to false. A
+generator still fails on a type it reads that does not resolve.`,
 		Example: `  kama run
   kama run -v gen/kama.yaml
   kama -C kamalib run`,
@@ -35,12 +41,23 @@ fail the run. -v prints the progress of every step too.`,
 	}
 
 	cmd.Flags().BoolVarP(&flagVerbose, "verbose", "v", false, "print the progress of every step")
+	// The flags of the config. runRun reads them back through FromFlagSet.
+	// RegisterFlags keeps nothing of its receiver.
+	(&kama.RunConfigPartial{}).RegisterFlags(cmd.Flags())
 
 	parent.AddCommand(cmd)
 }
 
 func runRun(cmd *cobra.Command, args []string, flagConfig string, flagVerbose bool) error {
-	cfg, warnings, err := kama.LoadConfig(kama.LoadConfigOption{Path: flagConfig})
+	var fromFlags kama.RunConfigPartial
+	if err := fromFlags.FromFlagSet(cmd.Flags()); err != nil {
+		return err
+	}
+
+	cfg, warnings, err := kama.LoadConfig(kama.LoadConfigOption{
+		Path:  flagConfig,
+		Flags: kama.ConfigPartial{Run: und.Defined(fromFlags)},
+	})
 	if err != nil {
 		return err
 	}

@@ -75,6 +75,10 @@
 // variables of the environment are named by the env and envPrefix tags of
 // Config with the prefix KAMA_. KAMA_BUMP_LIBVER_REMOTE sets the remote.
 //
+// --allow-type-errors of run, run.allow_type_errors of the config or
+// KAMA_RUN_ALLOW_TYPE_ERRORS sets allow_type_errors in the defaults of the
+// spec. A step setting allow_type_errors itself keeps its own value.
+//
 // # Generated code
 //
 // The workflow of kamacli/kama.yaml generates ConfigPartial with its flag
@@ -84,10 +88,11 @@
 //	go generate ./kama
 //
 // in kamacli. The go:generate directive of doc.go runs kama-simple of
-// kamalib. kama itself needs the generated files to build. The partial
-// generator needs the package kama to type-check: a new field of Config
-// regenerates cleanly, and a renamed or removed field needs its uses in the
-// generated files fixed by hand first.
+// kamalib. kama itself needs the generated files to build. The spec sets
+// allow_type_errors in its defaults, so a renamed or removed field of
+// Config, or a deleted generated file, regenerates while the package does
+// not type-check. The run warns about the errors of the hand-written code,
+// which then needs its uses fixed.
 package kama
 
 //go:generate go run github.com/ngicks/kama/kamalib/cmd/kama-simple -C ..

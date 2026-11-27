@@ -6,14 +6,18 @@
 # The directive runs kama-simple of kamalib. kama itself does not build
 # while a generated file of kamacli is missing.
 #
-# The partial generator needs the package kama to type-check. Adding a field
-# to Config regenerates cleanly. Renaming or removing a field breaks the
-# generated code first: fix the uses in the generated files by hand, then
-# regenerate.
+# The defaults set allow_type_errors on every step. The generators then run
+# on the package kama while it does not type-check, as after a field of
+# Config is renamed or removed or a generated file is deleted, and warn about
+# the errors. A field whose type does not resolve still fails the run.
+# copy_down copies the regenerated files down when only hand-written code
+# fails to compile.
 #
 # It gives Config its partial variant and writes the field tree of Config
 # into the help text of the config subcommand.
 version: 1
+defaults:
+  allow_type_errors: true
 steps:
   root:
     proc: overlayfs.open
