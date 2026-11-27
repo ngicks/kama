@@ -48,7 +48,10 @@ The new version comes from the current one:
       gives the new version instead.
 
 Run it from the repository root, or point -C at it. It requires a clean work
-tree and an absent tag, then:
+tree, a branch, and the tag absent locally and, unless --skip-push is given,
+on the remote. It refuses to run when HEAD or its parent is a release commit
+of the module whose tag is missing or, when pushing, not on the remote: an
+earlier run stopped there, and the message tells how to finish it. Then it:
 
   1. rewrites the version to the new version;
   2. commits "👷: start <tag> development cycle" when the new version is a
@@ -60,10 +63,19 @@ tree and an absent tag, then:
      next development version, the patch incremented with the devel suffix
      or --next, and commits "👷: start <tag> development cycle";
   4. pushes the branch and the tag to the remote (--remote, default origin)
-     unless --skip-push is given.
+     in one atomic push, unless --skip-push is given.
 
---dry-run prints the versions and the steps and changes nothing. --no-commit
-only rewrites the version, without requiring a clean work tree.`,
+When a step fails, bump-libver stops and undoes nothing. It prints the steps
+done and not done, the commands that finish the run by hand, such as
+"git push --atomic origin main refs/tags/v1.2.0", and the commands that undo
+it, such as "git tag -d v1.2.0" and "git reset --hard HEAD~2". Run one set or
+the other before running bump-libver again.
+
+The devel suffix, the id and the remote must not be empty.
+
+--dry-run prints the versions and the steps and changes nothing; it checks
+nothing in the repository and contacts no remote. --no-commit only rewrites
+the version, without requiring a clean work tree, and excludes --next.`,
 		Example: `  kama bump-libver --release
   kama bump-libver --target minor --release kamacli
   kama bump-libver --target prerelease --skip-push sub
@@ -160,6 +172,10 @@ func runBumpLibver(
 	cli.Warnings(cmd.ErrOrStderr(), res.Warnings)
 
 	if err != nil {
+		if len(res.Done) > 0 {
+			cli.BumpLibverStopped(cmd.ErrOrStderr(), res)
+		}
+
 		return err
 	}
 

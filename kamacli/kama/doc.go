@@ -40,18 +40,44 @@
 // The release then follows these steps, every check running before the
 // first change:
 //
-//  1. Require the repository root, a clean work tree and an absent tag.
+//  1. Require the repository root, a clean work tree, a branch, and the tag
+//     absent locally and, unless --skip-push, on the remote. Refuse to run
+//     when HEAD or its parent is a release commit of the module whose tag is
+//     missing or, unless --skip-push, not on the remote.
 //  2. Rewrite the version. Commit "👷: start <tag> development cycle" for a
 //     development version, else commit "🔖: release <tag>" and tag it
 //     <module>/<version>, or <version> for the root module.
 //  3. After a final release, rewrite the version to the next development
 //     version, the patch incremented with the devel suffix or --next, and
 //     commit "👷: start <tag> development cycle".
-//  4. Push the branch and the tag to the remote unless --skip-push.
+//  4. Push the branch and the tag to the remote in one atomic push unless
+//     --skip-push.
 //
-// --dry-run prints the versions and the steps and changes nothing.
-// --no-commit only rewrites the version. --id, --devel-suffix, --remote
-// and --skip-push override the config.
+// --dry-run prints the versions and the steps and changes nothing. It
+// checks nothing in the repository and contacts no remote. --no-commit only
+// rewrites the version and excludes --next. --id, --devel-suffix, --remote
+// and --skip-push override the config. The devel suffix, the id and the
+// remote must not be empty.
+//
+// # When a step fails
+//
+// A failing step stops the run, and [BumpLibver] undoes nothing. Its result
+// lists the steps done in Done. The command prints the steps done and not
+// done, the commands that finish the run by hand and the commands that undo
+// it by hand. A failed push leaves both commits and the tag local, and the
+// report suggests
+//
+//	git push --atomic origin main refs/tags/v0.1.0
+//
+// to finish, or
+//
+//	git tag -d v0.1.0
+//	git reset --hard HEAD~2
+//
+// to undo. The push is atomic, so the branch and the tag reach the remote
+// together or not at all. A rerun before either refuses to start, since HEAD
+// or its parent is then a release commit whose tag is missing or not on the
+// remote. The check looks no further back than the parent of HEAD.
 //
 // Some runs, with the devel suffix devel:
 //

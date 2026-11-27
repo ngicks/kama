@@ -42,7 +42,15 @@ type BumpLibverOption struct {
 }
 
 // BumpLibverResult tells what BumpLibver did, or would do on a dry run.
+//
+// The fields other than Done describe the whole run as planned. Done tells
+// which of its steps completed, also when BumpLibver returns an error.
 type BumpLibverResult struct {
+	// Module is the cleaned directory of the module, slash-separated and
+	// relative to the repository root. It is empty for the root module.
+	Module string
+	// Id is the textmod id tagging the version.
+	Id string
 	// File is the file holding the version, slash-separated and relative to
 	// the repository root.
 	File string
@@ -56,11 +64,12 @@ type BumpLibverResult struct {
 	HasNext bool
 	// Commits are the messages of the commits, in order.
 	Commits []string
-	// Remote is the remote Pushed went to. Pushed lists the branch and the
-	// tag pushed, and is empty when the push is skipped.
+	// Remote is the remote pushed to. Pushed lists the branch and the tag
+	// to push, and is empty when the push is skipped.
 	Remote string
 	Pushed []string
-	// Branch is the branch the commits are on.
+	// Branch is the branch the commits are on. It is empty when the push is
+	// skipped, and on a dry run from a detached HEAD.
 	Branch string
 	// Warnings are the warnings of textmod, such as an id tagged twice.
 	Warnings []error
@@ -68,6 +77,54 @@ type BumpLibverResult struct {
 	DryRun, NoCommit bool
 	// SkipPush tells that the push was skipped.
 	SkipPush bool
+	// Done lists the steps of Steps that completed, in order. A step that
+	// failed is not in it, and no step after it ran.
+	Done []Step
+}
+
+// Step is one change BumpLibver makes to the repository.
+type Step string
+
+const (
+	// StepRewrite rewrites the version to New.
+	StepRewrite Step = "rewrite"
+	// StepStage stages the file rewritten to New.
+	StepStage Step = "stage"
+	// StepCommit commits the first of Commits.
+	StepCommit Step = "commit"
+	// StepTag creates the annotated tag Tag on that commit.
+	StepTag Step = "tag"
+	// StepRewriteNext rewrites the version to Next.
+	StepRewriteNext Step = "rewrite-next"
+	// StepStageNext stages the file rewritten to Next.
+	StepStageNext Step = "stage-next"
+	// StepCommitNext commits the second of Commits.
+	StepCommitNext Step = "commit-next"
+	// StepPush pushes the branch and the tag in one atomic push.
+	StepPush Step = "push"
+)
+
+// Steps returns the changes res plans, in the order BumpLibver makes them.
+func (res BumpLibverResult) Steps() []Step {
+	if res.NoCommit {
+		return []Step{StepRewrite}
+	}
+
+	steps := []Step{StepRewrite, StepStage, StepCommit}
+
+	if res.Tag != "" {
+		steps = append(steps, StepTag)
+	}
+
+	if res.HasNext {
+		steps = append(steps, StepRewriteNext, StepStageNext, StepCommitNext)
+	}
+
+	if !res.SkipPush {
+		steps = append(steps, StepPush)
+	}
+
+	return steps
 }
 
 // BumpLibver cuts a release of the Go module at opt.Module.
@@ -75,8 +132,8 @@ type BumpLibverResult struct {
 // It finds the version of the module by its mark, the string spec tagged
 // //kama:textmod <id>, format="ver" in the packages of the module, and
 // computes the new version from it with BumpVersion, or takes opt.Set.
-// Unless opt.DryRun or opt.NoCommit is set, it then requires the
-// repository root, a clean work tree and an absent tag, and:
+// Unless opt.DryRun or opt.NoCommit is set, it then checks the repository
+// as described below and:
 //
 //  1. rewrites the version to the new version;
 //  2. commits "👷: start <tag> development cycle" when the new version is
@@ -85,9 +142,18 @@ type BumpLibverResult struct {
 //  3. after a final release, one without a pre-release, rewrites the
 //     version to the next development version and commits "👷: start
 //     <tag> development cycle";
-//  4. pushes the branch and the tag to the remote unless skip-push is set.
+//  4. pushes the branch and the tag to the remote in one atomic push unless
+//     skip-push is set.
 //
-// Every check runs before the first change.
+// Every check runs before the first change. It requires the repository
+// root, a clean work tree, a branch to push and the tag absent locally and,
+// when pushing, on the remote. It refuses to run after an unfinished run:
+// when HEAD or its parent is a release commit of the module whose tag is
+// missing, or, when pushing, whose tag is not on the remote. A dry run
+// checks nothing in the repository and contacts no remote.
+//
+// A step that fails stops the run. BumpLibver undoes nothing: the result
+// tells in Done which steps completed.
 func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, error) {
 	git := opt.Git
 	if git == nil {
@@ -123,6 +189,8 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 	}
 
 	res := BumpLibverResult{
+		Module:   module,
+		Id:       opt.Config.Id,
 		File:     path.Join(module, tv.record.File),
 		Current:  tv.current,
 		New:      next,
@@ -137,8 +205,12 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 		return res, fmt.Errorf("the version in %s is %s already", res.File, tv.current)
 	}
 
-	if opt.NoCommit && !opt.DryRun {
-		return res, writeVersion(ctx, moduleDir, opt.Config.Id, res.New)
+	if opt.NoCommit {
+		if opt.DryRun {
+			return res, nil
+		}
+
+		return release(ctx, git, dir, moduleDir, res)
 	}
 
 	devel := IsDevelVersion(res.New, opt.Config.DevelSuffix)
@@ -160,124 +232,108 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 	if devel {
 		res.Commits = append(res.Commits, startMessage(module, res.New))
 	} else {
-		res.Commits = append(res.Commits, "🔖: release "+res.Tag)
+		res.Commits = append(res.Commits, releasePrefix+res.Tag)
 	}
 
 	if res.HasNext {
 		res.Commits = append(res.Commits, startMessage(module, res.Next))
 	}
 
-	if opt.NoCommit {
-		res.Commits = nil
-		return res, nil
-	}
-
-	// A dry run checks nothing in the repository. It previews a release from
-	// a dirty work tree too.
-	if !opt.DryRun {
-		if err := checkRepository(ctx, git, dir, res.Tag); err != nil {
-			return res, err
-		}
-	}
-
-	if !opt.Config.SkipPush {
+	if !res.SkipPush {
 		res.Branch, err = currentBranch(ctx, git, dir)
-		if err != nil {
+
+		switch {
+		case err == nil:
+			res.Pushed = append(res.Pushed, res.Branch)
+		case opt.DryRun:
+			// A dry run previews the versions; the branch matters only to
+			// a real run, which fails here.
+			res.Warnings = append(res.Warnings, err)
+		default:
 			return res, err
 		}
 
-		res.Pushed = append(res.Pushed, res.Branch)
 		if res.Tag != "" {
 			res.Pushed = append(res.Pushed, res.Tag)
 		}
 	}
 
+	// A dry run checks nothing in the repository. It previews a release from
+	// a dirty work tree too.
 	if opt.DryRun {
 		return res, nil
 	}
 
-	return res, release(ctx, git, dir, moduleDir, opt, res)
+	if err := checkRepository(ctx, git, dir, res); err != nil {
+		return res, err
+	}
+
+	return release(ctx, git, dir, moduleDir, res)
 }
 
-// release makes the changes res describes.
+// release makes the changes of res.Steps in order and returns res with
+// Done listing those that completed. It stops at the first failure and
+// undoes nothing.
 func release(
 	ctx context.Context,
 	git Git,
 	dir, moduleDir string,
-	opt BumpLibverOption,
 	res BumpLibverResult,
-) error {
-	id := opt.Config.Id
-
-	if err := commitVersion(
-		ctx,
-		git,
-		dir,
-		moduleDir,
-		id,
-		res.New,
-		res.File,
-		res.Commits[0],
-	); err != nil {
-		return err
-	}
-
-	if res.Tag != "" {
-		if _, err := git(ctx, dir, "tag", "-a", "-m", res.Tag, "--", res.Tag); err != nil {
-			return err
+) (BumpLibverResult, error) {
+	for _, step := range res.Steps() {
+		if err := runStep(ctx, git, dir, moduleDir, res, step); err != nil {
+			return res, fmt.Errorf("%s: %w", step, err)
 		}
+
+		res.Done = append(res.Done, step)
 	}
 
-	if res.HasNext {
-		if err := commitVersion(
-			ctx,
-			git,
-			dir,
-			moduleDir,
-			id,
-			res.Next,
-			res.File,
-			res.Commits[1],
-		); err != nil {
-			return err
-		}
-	}
-
-	if opt.Config.SkipPush {
-		return nil
-	}
-
-	if _, err := git(ctx, dir, "push", "--", res.Remote, res.Branch); err != nil {
-		return err
-	}
-
-	if res.Tag != "" {
-		if _, err := git(ctx, dir, "push", "--", res.Remote, "refs/tags/"+res.Tag); err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return res, nil
 }
 
-func commitVersion(
+func runStep(
 	ctx context.Context,
 	git Git,
-	dir, moduleDir, id string,
-	v exver.Version,
-	file, msg string,
+	dir, moduleDir string,
+	res BumpLibverResult,
+	step Step,
 ) error {
-	if err := writeVersion(ctx, moduleDir, id, v); err != nil {
-		return err
-	}
+	var err error
 
-	if _, err := git(ctx, dir, "add", "--", file); err != nil {
-		return err
+	switch step {
+	case StepRewrite:
+		err = writeVersion(ctx, moduleDir, res.Id, res.New)
+	case StepRewriteNext:
+		err = writeVersion(ctx, moduleDir, res.Id, res.Next)
+	case StepStage, StepStageNext:
+		_, err = git(ctx, dir, "add", "--", res.File)
+	case StepCommit:
+		_, err = git(ctx, dir, "commit", "-m", res.Commits[0])
+	case StepCommitNext:
+		_, err = git(ctx, dir, "commit", "-m", res.Commits[1])
+	case StepTag:
+		_, err = git(ctx, dir, "tag", "-a", "-m", res.Tag, "--", res.Tag)
+	case StepPush:
+		_, err = git(
+			ctx,
+			dir,
+			append([]string{"push", "--atomic", "--", res.Remote}, pushRefs(res)...)...)
+	default:
+		err = fmt.Errorf("unknown step %q", step)
 	}
-
-	_, err := git(ctx, dir, "commit", "-m", msg)
 
 	return err
+}
+
+// pushRefs returns the refspecs of the atomic push: the branch and the tag
+// when res has one.
+func pushRefs(res BumpLibverResult) []string {
+	refs := []string{res.Branch}
+	if res.Tag != "" {
+		refs = append(refs, "refs/tags/"+res.Tag)
+	}
+
+	return refs
 }
 
 // validateConfig requires the settings that decide whether a version is a
@@ -307,6 +363,12 @@ func validateConfig(cfg BumpLibverConfig) error {
 // versionChange returns the function computing the new version from the
 // current one, as opt asks for it.
 func versionChange(opt BumpLibverOption) (func(exver.Version) (exver.Version, error), error) {
+	if opt.NoCommit && opt.Next != "" {
+		return nil, errors.New(
+			"--no-commit rewrites the new version only; --next needs the commits",
+		)
+	}
+
 	if opt.Set != "" {
 		if opt.Target != TargetNone || opt.Release {
 			return nil, errors.New("--set excludes --target and --release")
@@ -365,8 +427,10 @@ func parseFullVersion(s string) (exver.Version, error) {
 }
 
 // checkRepository requires dir to be the root of the work tree, the work
-// tree to be clean and tag, when not empty, to be absent.
-func checkRepository(ctx context.Context, git Git, dir, tag string) error {
+// tree to be clean, the tag of res, when it has one, to be absent and no
+// earlier run to be unfinished. When res pushes, the tag must be absent on
+// the remote too.
+func checkRepository(ctx context.Context, git Git, dir string, res BumpLibverResult) error {
 	prefix, err := git(ctx, dir, "rev-parse", "--show-prefix")
 	if err != nil {
 		return err
@@ -385,20 +449,135 @@ func checkRepository(ctx context.Context, git Git, dir, tag string) error {
 		return errors.New("the work tree is dirty; commit or stash first")
 	}
 
-	if tag == "" {
+	if res.Tag != "" {
+		ok, err := hasTag(ctx, git, dir, res.Tag)
+		if err != nil {
+			return err
+		}
+
+		if ok {
+			return fmt.Errorf("the tag %s exists already", res.Tag)
+		}
+	}
+
+	if err := checkUnfinished(ctx, git, dir, res); err != nil {
+		return err
+	}
+
+	if res.SkipPush || res.Tag == "" {
 		return nil
 	}
 
-	tags, err := git(ctx, dir, "tag", "--list", "--", tag)
+	ok, err := remoteHasTag(ctx, git, dir, res.Remote, res.Tag)
 	if err != nil {
 		return err
 	}
 
-	if strings.TrimSpace(tags) != "" {
-		return fmt.Errorf("the tag %s exists already", tag)
+	if ok {
+		return fmt.Errorf("the tag %s exists on %s already", res.Tag, res.Remote)
 	}
 
 	return nil
+}
+
+// checkUnfinished fails when HEAD or its parent is a release commit of the
+// module whose run did not finish: its tag is missing, or, when res pushes,
+// its tag is not on the remote. A run that stops after its release commit
+// leaves the release commit there. Looking further back would mistake an
+// old release the user chose not to push for an unfinished run.
+func checkUnfinished(ctx context.Context, git Git, dir string, res BumpLibverResult) error {
+	out, err := git(ctx, dir, "log", "-2", "--format=%H %s")
+	if err != nil {
+		return err
+	}
+
+	for line := range strings.Lines(out) {
+		hash, subject, _ := strings.Cut(strings.TrimSpace(line), " ")
+
+		tag, ok := strings.CutPrefix(subject, releasePrefix)
+		if !ok || !isModuleTag(res.Module, tag) {
+			continue
+		}
+
+		ok, err := hasTag(ctx, git, dir, tag)
+		if err != nil {
+			return err
+		}
+
+		if !ok {
+			return fmt.Errorf(
+				"the release commit %s of %s has no tag; an earlier run stopped before tagging it. "+
+					"Tag it with git tag -a -m %s -- %s %s, or remove the commit",
+				hash[:min(len(hash), 12)],
+				tag,
+				tag,
+				tag,
+				hash,
+			)
+		}
+
+		if res.SkipPush {
+			return nil
+		}
+
+		ok, err = remoteHasTag(ctx, git, dir, res.Remote, tag)
+		if err != nil {
+			return err
+		}
+
+		if !ok {
+			return fmt.Errorf(
+				"the tag %s is not on %s; an earlier run stopped before its push. "+
+					"Push it first with git push --atomic %s %s refs/tags/%s",
+				tag, res.Remote, res.Remote, res.Branch, tag,
+			)
+		}
+
+		return nil
+	}
+
+	return nil
+}
+
+// isModuleTag reports whether tag is a tag of the module: <module>/<version>,
+// or <version> with no slash for the root module.
+func isModuleTag(module, tag string) bool {
+	if module != "" {
+		rest, ok := strings.CutPrefix(tag, module+"/")
+		return ok && !strings.Contains(rest, "/")
+	}
+
+	return tag != "" && !strings.Contains(tag, "/")
+}
+
+func hasTag(ctx context.Context, git Git, dir, tag string) (bool, error) {
+	out, err := git(ctx, dir, "tag", "--list", "--", tag)
+	if err != nil {
+		return false, err
+	}
+
+	return strings.TrimSpace(out) != "", nil
+}
+
+// remoteHasTag asks remote for refs/tags/<tag>. ls-remote matches its
+// pattern against the tail of each ref, so the output is compared by the
+// exact ref name.
+func remoteHasTag(ctx context.Context, git Git, dir, remote, tag string) (bool, error) {
+	ref := "refs/tags/" + tag
+
+	out, err := git(ctx, dir, "ls-remote", "--tags", "--", remote, ref)
+	if err != nil {
+		return false, fmt.Errorf("look up the tag %s on %s: %w", tag, remote, err)
+	}
+
+	for line := range strings.Lines(out) {
+		_, name, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		if name == ref {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 func currentBranch(ctx context.Context, git Git, dir string) (string, error) {
@@ -441,6 +620,9 @@ func withPrefix(module string, v exver.Version) string {
 
 	return module + "/" + v.String()
 }
+
+// releasePrefix starts the subject of a release commit, followed by the tag.
+const releasePrefix = "🔖: release "
 
 func startMessage(module string, v exver.Version) string {
 	return "👷: start " + withPrefix(module, v) + " development cycle"

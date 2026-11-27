@@ -140,7 +140,9 @@ func (r testRepo) version(file string) string {
 
 func (r testRepo) bump(opt BumpLibverOption) (BumpLibverResult, error) {
 	opt.Dir = r.dir
-	opt.Git = testGit()
+	if opt.Git == nil {
+		opt.Git = testGit()
+	}
 
 	if opt.Config.Id == "" {
 		opt.Config = DefaultConfig().BumpLibver
@@ -438,6 +440,21 @@ func TestBumpLibverErrors(t *testing.T) {
 			err:  "--next v0.2.0: no development version",
 		},
 		{
+			name: "next with no-commit",
+			opt:  BumpLibverOption{Release: true, Next: "v0.2.0-devel", NoCommit: true},
+			err:  "--next needs the commits",
+		},
+		{
+			name: "next with no-commit on a dry run",
+			opt: BumpLibverOption{
+				Release:  true,
+				Next:     "v0.2.0-devel",
+				NoCommit: true,
+				DryRun:   true,
+			},
+			err: "--next needs the commits",
+		},
+		{
 			name: "next without final release",
 			opt:  BumpLibverOption{Target: TargetMinor, Next: "v0.3.0-devel"},
 			err:  "is no final release",
@@ -471,4 +488,209 @@ func TestBumpLibverErrors(t *testing.T) {
 			assert.DeepEqual(t, r.log(), []string{"init"})
 		})
 	}
+}
+
+// failingGit runs testGit and records the arguments of every call in calls.
+// It fails the nth call, counted from 1, whose first argument is sub,
+// without running it.
+func failingGit(calls *[][]string, sub string, nth int) Git {
+	git := testGit()
+	seen := 0
+
+	return func(ctx context.Context, dir string, args ...string) (string, error) {
+		*calls = append(*calls, args)
+
+		if len(args) > 0 && args[0] == sub {
+			seen++
+			if seen == nth {
+				return "", fmt.Errorf("git %s: injected failure", sub)
+			}
+		}
+
+		return git(ctx, dir, args...)
+	}
+}
+
+func TestBumpLibverStepFails(t *testing.T) {
+	cases := []struct {
+		sub  string
+		nth  int
+		done []Step
+		// log is the commit subjects after the failure, newest first.
+		log     []string
+		version string
+		staged  bool
+		tagged  bool
+	}{
+		{
+			sub: "add", nth: 1,
+			done:    []Step{StepRewrite},
+			log:     []string{"init"},
+			version: "v0.1.0",
+		},
+		{
+			sub: "commit", nth: 1,
+			done:    []Step{StepRewrite, StepStage},
+			log:     []string{"init"},
+			version: "v0.1.0",
+			staged:  true,
+		},
+		{
+			sub: "tag", nth: 2, // the first tag call is the check of the tag
+			done:    []Step{StepRewrite, StepStage, StepCommit},
+			log:     []string{"🔖: release v0.1.0", "init"},
+			version: "v0.1.0",
+		},
+		{
+			sub: "commit",
+			nth: 2,
+			done: []Step{
+				StepRewrite,
+				StepStage,
+				StepCommit,
+				StepTag,
+				StepRewriteNext,
+				StepStageNext,
+			},
+			log:     []string{"🔖: release v0.1.0", "init"},
+			version: "v0.1.1-devel",
+			staged:  true,
+			tagged:  true,
+		},
+		{
+			sub: "push", nth: 1,
+			done: []Step{
+				StepRewrite, StepStage, StepCommit, StepTag,
+				StepRewriteNext, StepStageNext, StepCommitNext,
+			},
+			log: []string{
+				"👷: start v0.1.1-devel development cycle",
+				"🔖: release v0.1.0",
+				"init",
+			},
+			version: "v0.1.1-devel",
+			tagged:  true,
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(fmt.Sprintf("%s#%d", c.sub, c.nth), func(t *testing.T) {
+			r := defaultRepo(t)
+
+			var calls [][]string
+
+			res, err := r.bump(
+				BumpLibverOption{Release: true, Git: failingGit(&calls, c.sub, c.nth)},
+			)
+			assert.ErrorContains(t, err, "injected failure")
+			assert.DeepEqual(t, res.Done, c.done)
+
+			// Nothing runs after the failing call.
+			last := calls[len(calls)-1]
+			assert.Equal(t, last[0], c.sub)
+
+			assert.DeepEqual(t, r.log(), c.log)
+			assert.Equal(t, r.version("internal/libver/libver.go"), c.version)
+			assert.Equal(t, r.git(r.dir, "diff", "--cached", "--name-only") != "", c.staged)
+			assert.Equal(t, r.git(r.dir, "tag", "--list") == "v0.1.0", c.tagged)
+			assert.Equal(t, r.remoteRefs(), "")
+		})
+	}
+}
+
+func TestBumpLibverAtomicPush(t *testing.T) {
+	r := defaultRepo(t)
+
+	var calls [][]string
+
+	_, err := r.bump(BumpLibverOption{Release: true, Git: failingGit(&calls, "none", 1)})
+	assert.NilError(t, err)
+	assert.DeepEqual(
+		t,
+		calls[len(calls)-1],
+		[]string{"push", "--atomic", "--", "origin", "main", "refs/tags/v0.1.0"},
+	)
+
+	pushes := opiter.WrapSeq(slices.Values(calls)).
+		Filter(func(args []string) bool { return args[0] == "push" }).
+		Count()
+	assert.Equal(t, pushes, 1)
+}
+
+// TestBumpLibverRerunAfterFailedPush reruns a release whose push failed.
+// The rerun starts from the next development version and would release the
+// version after it while the first tag stays local.
+func TestBumpLibverRerunAfterFailedPush(t *testing.T) {
+	r := defaultRepo(t)
+
+	var calls [][]string
+
+	_, err := r.bump(BumpLibverOption{Release: true, Git: failingGit(&calls, "push", 1)})
+	assert.ErrorContains(t, err, "injected failure")
+
+	_, err = r.bump(BumpLibverOption{Release: true})
+	assert.ErrorContains(
+		t,
+		err,
+		"the tag v0.1.0 is not on origin; an earlier run stopped before its push. "+
+			"Push it first with git push --atomic origin main refs/tags/v0.1.0",
+	)
+	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.1-devel")
+	assert.Equal(t, r.git(r.dir, "tag", "--list"), "v0.1.0")
+
+	// --skip-push contacts no remote and does not ask for the tag there.
+	res, err := r.bump(BumpLibverOption{Release: true, Config: BumpLibverConfig{
+		Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
+	}})
+	assert.NilError(t, err)
+	assert.Equal(t, res.Tag, "v0.1.1")
+}
+
+func TestBumpLibverRerunAfterFailedTag(t *testing.T) {
+	r := defaultRepo(t)
+
+	var calls [][]string
+
+	_, err := r.bump(BumpLibverOption{Release: true, Git: failingGit(&calls, "tag", 2)})
+	assert.ErrorContains(t, err, "injected failure")
+
+	// The work tree holds v0.1.0, so the rerun bumps it further.
+	_, err = r.bump(BumpLibverOption{Target: TargetPatch, Config: BumpLibverConfig{
+		Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
+	}})
+	assert.ErrorContains(t, err, "of v0.1.0 has no tag; an earlier run stopped before tagging it")
+	assert.DeepEqual(t, r.log(), []string{"🔖: release v0.1.0", "init"})
+}
+
+func TestBumpLibverTagOnRemoteOnly(t *testing.T) {
+	r := defaultRepo(t)
+	r.git(r.dir, "push", "-q", "origin", "HEAD:refs/tags/v0.1.0")
+
+	_, err := r.bump(BumpLibverOption{Release: true})
+	assert.ErrorContains(t, err, "the tag v0.1.0 exists on origin already")
+	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel")
+	assert.DeepEqual(t, r.log(), []string{"init"})
+
+	// A tag whose name only ends with the tag is a different tag.
+	r = defaultRepo(t)
+	r.git(r.dir, "push", "-q", "origin", "HEAD:refs/tags/x/v0.1.0")
+
+	_, err = r.bump(BumpLibverOption{Release: true})
+	assert.NilError(t, err)
+}
+
+func TestBumpLibverDetachedHead(t *testing.T) {
+	r := defaultRepo(t)
+	r.git(r.dir, "checkout", "-q", "--detach")
+
+	res, err := r.bump(BumpLibverOption{Release: true, DryRun: true})
+	assert.NilError(t, err)
+	assert.Equal(t, res.Branch, "")
+	assert.DeepEqual(t, res.Pushed, []string{"v0.1.0"})
+	assert.Equal(t, len(res.Warnings), 1)
+	assert.ErrorContains(t, res.Warnings[0], "find the branch to push")
+
+	_, err = r.bump(BumpLibverOption{Release: true})
+	assert.ErrorContains(t, err, "find the branch to push")
+	assert.DeepEqual(t, r.log(), []string{"init"})
 }
