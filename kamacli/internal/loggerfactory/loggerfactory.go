@@ -27,6 +27,10 @@ type Config struct {
 	Enabled bool
 	Format  string
 	Level   slog.Level
+
+	// formatSet and levelSet tell that a flag gave a value to Format or
+	// Level, so that ReadEnv leaves it alone.
+	formatSet, levelSet bool
 }
 
 // RegisterFlags registers "--log" and "--log-level" as persistent flags on cmd
@@ -58,6 +62,7 @@ func RegisterFlags(cmd *cobra.Command) *Config {
 			}
 
 			config.Format = format
+			config.formatSet = true
 
 			return nil
 		},
@@ -81,6 +86,7 @@ func RegisterFlags(cmd *cobra.Command) *Config {
 			}
 
 			config.Level = level
+			config.levelSet = true
 
 			return nil
 		},
@@ -89,25 +95,26 @@ func RegisterFlags(cmd *cobra.Command) *Config {
 	return config
 }
 
-// ReadEnv overrides config from environment variables.
+// ReadEnv fills config from environment variables where no flag gave a
+// value.
 //
 // env is a slice of "KEY=VALUE" entries (the form returned by os.Environ).
 // Two variables are recognized, derived from appName by upper-casing it and
 // converting hyphens to underscores ("my-tool" → "MY_TOOL"):
 //
-//   - <NAME>_LOG_FORMAT — overrides Format. Accepts "text" or "json"
+//   - <NAME>_LOG_FORMAT — sets Format unless --log gave a format. Accepts
+//     "text" or "json" (case-insensitive). Sets Enabled = true.
+//   - <NAME>_LOG_LEVEL — sets Level unless --log-level gave a level. Accepts
+//     "trace" | "debug" | "info" | "warn" | "error" | "fatal"
 //     (case-insensitive). Sets Enabled = true.
-//   - <NAME>_LOG_LEVEL — overrides Level. Accepts "trace" | "debug" |
-//     "info" | "warn" | "error" | "fatal" (case-insensitive). Sets
-//     Enabled = true.
 //
 // Empty values are treated as "unset" and leave the corresponding field
 // alone. Unrecognized values return an error and the config is left
 // unchanged for the offending field. Variables not in env are ignored.
 //
-// Call ReadEnv after RegisterFlags has populated the config from CLI flags
-// to let env vars override flag values, or before flag parsing to let
-// flags override env vars; the order is the caller's choice.
+// A bare --log or --log-level gives no value, so the variable still applies.
+// Call ReadEnv after the flags are parsed: explicitly set flags override the
+// environment.
 func ReadEnv(config *Config, appName string, env []string) error {
 	prefix := envPrefix(appName)
 	values := lookupEnv(env, prefix+"_LOG_FORMAT", prefix+"_LOG_LEVEL")
@@ -118,7 +125,10 @@ func ReadEnv(config *Config, appName string, env []string) error {
 			return fmt.Errorf("%s_LOG_FORMAT: %w", prefix, err)
 		}
 
-		config.Format = format
+		if !config.formatSet {
+			config.Format = format
+		}
+
 		config.Enabled = true
 	}
 
@@ -128,7 +138,10 @@ func ReadEnv(config *Config, appName string, env []string) error {
 			return fmt.Errorf("%s_LOG_LEVEL: %w", prefix, err)
 		}
 
-		config.Level = level
+		if !config.levelSet {
+			config.Level = level
+		}
+
 		config.Enabled = true
 	}
 

@@ -3,6 +3,9 @@ package loggerfactory
 import (
 	"log/slog"
 	"testing"
+
+	"github.com/spf13/cobra"
+	"gotest.tools/v3/assert"
 )
 
 func TestReadEnv(t *testing.T) {
@@ -115,4 +118,56 @@ func TestReadEnv(t *testing.T) {
 			t.Fatalf("Enabled = false, want true")
 		}
 	})
+}
+
+func TestReadEnvBelowFlags(t *testing.T) {
+	cases := []struct {
+		name   string
+		args   []string
+		env    []string
+		format string
+		level  slog.Level
+	}{
+		{
+			name:   "a format flag wins",
+			args:   []string{"--log=json"},
+			env:    []string{"APP_LOG_FORMAT=text"},
+			format: "json",
+			level:  slog.LevelInfo,
+		},
+		{
+			name:   "a level flag wins",
+			args:   []string{"--log-level=warn"},
+			env:    []string{"APP_LOG_LEVEL=debug"},
+			format: "json",
+			level:  slog.LevelWarn,
+		},
+		{
+			name:   "a bare flag gives no format",
+			args:   []string{"--log"},
+			env:    []string{"APP_LOG_FORMAT=text"},
+			format: "text",
+			level:  slog.LevelInfo,
+		},
+		{
+			name:   "a format flag leaves the level to the environment",
+			args:   []string{"--log=text"},
+			env:    []string{"APP_LOG_LEVEL=debug"},
+			format: "text",
+			level:  slog.LevelDebug,
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cmd := &cobra.Command{Use: "app"}
+			config := RegisterFlags(cmd)
+			assert.NilError(t, cmd.ParseFlags(c.args))
+
+			assert.NilError(t, ReadEnv(config, "app", c.env))
+			assert.Assert(t, config.Enabled)
+			assert.Equal(t, config.Format, c.format)
+			assert.Equal(t, config.Level, c.level)
+		})
+	}
 }

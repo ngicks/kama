@@ -3,7 +3,6 @@ package commands
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/ngicks/kama/kamacli/internal/loggerfactory"
+	"github.com/ngicks/kama/kamacli/kama/cli"
 )
 
 func Execute(ctx context.Context) error {
@@ -34,7 +34,9 @@ of a repository.
 Configuration is read from one file, $KAMA_CONF or config.yaml, config.yml or
 config.json under the user config directory (kama/ below $XDG_CONFIG_HOME on
 Linux). The environment overrides the file, and explicitly set flags override
-both. "kama config" prints the resolved configuration.`,
+both. "kama config" prints the resolved configuration. KAMA_LOG_FORMAT and
+KAMA_LOG_LEVEL set the log format and level unless --log or --log-level gives
+one.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.NoArgs,
@@ -72,7 +74,7 @@ both. "kama config" prints the resolved configuration.`,
 
 func preRunRoot(cmd *cobra.Command, logConfig *loggerfactory.Config, chdir string) error {
 	if err := loggerfactory.ReadEnv(logConfig, "kama", os.Environ()); err != nil {
-		fmt.Fprintln(os.Stderr, "warning:", err)
+		cli.Warnings(cmd.ErrOrStderr(), []error{err})
 	}
 
 	logger := loggerfactory.BuildLogger(logConfig)
