@@ -143,3 +143,149 @@ func TestTypeErrorsUnresolvedField(t *testing.T) {
 	assert.ErrorIs(t, err, typequery.ErrInvalidType)
 	assert.ErrorContains(t, err, ".A.X")
 }
+
+// TestTypeErrorsInvalidReads fails on a type the generator reads outside
+// the fields of its targets whose type information holds a hole, in
+// tolerant mode, naming the type and the method. The same package without
+// the hole generates.
+func TestTypeErrorsInvalidReads(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files map[string]string
+		// fixed is the same package without the hole.
+		fixed map[string]string
+		// only, when set, is the one directory loaded as a pattern. Its
+		// imports load as dependencies.
+		only string
+		want []string
+	}{
+		{
+			name: "Validate of a held type",
+			files: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate hook=False\ntype A struct{ B B }\n\n" +
+					"type B struct{ N string }\n\nfunc (B) Validate(x Missing) error { return nil }\n",
+			},
+			fixed: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate hook=False\ntype A struct{ B B }\n\n" +
+					"type B struct{ N string }\n\nfunc (B) Validate() error { return nil }\n",
+			},
+			want: []string{"method Validate of", ".B"},
+		},
+		{
+			name: "Validate of a target",
+			files: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate hook=False\ntype A struct{ N string }\n\n" +
+					"func (*A) ValidateShallow(stop Missing) error { return nil }\n",
+			},
+			fixed: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate hook=False\ntype A struct{ N string }\n\n" +
+					"func (A) Other() int { return 0 }\n",
+			},
+			want: []string{"method ValidateShallow of", ".A"},
+		},
+		{
+			name: "Validate of an implementor no target holds",
+			files: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate hook=False\ntype A struct{ N string }\n\n" +
+					"type H struct{ C C }\n\ntype C struct{ N string }\n\n" +
+					"func (C) Validate(x Missing) error { return nil }\n",
+			},
+			fixed: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate hook=False\ntype A struct{ N string }\n\n" +
+					"type H struct{ C C }\n\ntype C struct{ N string }\n\n" +
+					"func (C) Validate() error { return nil }\n",
+			},
+			want: []string{"method Validate of", ".C"},
+		},
+		{
+			name: "IsZero of a field type",
+			files: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate hook=False\ntype A struct{ Z Z }\n\n" +
+					"type Z int\n\nfunc (Z) IsZero() Missing { return nil }\n",
+			},
+			fixed: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate hook=False\ntype A struct{ Z Z }\n\n" +
+					"type Z int\n\nfunc (Z) IsZero() bool { return false }\n",
+			},
+			want: []string{"method IsZero of", ".Z"},
+		},
+		{
+			name: "pointer type of a package outside the run",
+			files: map[string]string{
+				"a/a.go": "package a\n\nimport \"github.com/ngicks/kama/kamalib/" +
+					"generator/validator/testdata/inline/" +
+					"TestTypeErrorsInvalidReads_pointer_type_of_a_package_outside_the_run/b\"\n\n" +
+					"//kama:validate hook=False\ntype A struct{ P b.P }\n",
+				"b/b.go": "package b\n\ntype P [2]struct{ X []Missing }\n",
+			},
+			fixed: map[string]string{
+				"b/b.go": "package b\n\ntype P [2]struct{ X []int }\n",
+			},
+			only: "a",
+			want: []string{".A holds", "b.P"},
+		},
+		{
+			name: "hook of a field",
+			files: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate\ntype A struct{ N string }\n\n" +
+					"func (A) validateN(stop Missing) error { return nil }\n",
+			},
+			fixed: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate\ntype A struct{ N string }\n\n" +
+					"func (A) validateN(stop bool) error { return nil }\n",
+			},
+			want: []string{"hook validateN", ".A"},
+		},
+		{
+			name: "pre function of a target",
+			files: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate pre=\"pre\", hook=False\n" +
+					"type A struct{ N string }\n\n" +
+					"func pre(v A, stop Missing) error { return nil }\n",
+			},
+			fixed: map[string]string{
+				"a/a.go": "package a\n\n//kama:validate pre=\"pre\", hook=False\n" +
+					"type A struct{ N string }\n\n" +
+					"func pre(v A, stop bool) error { return nil }\n",
+			},
+			want: []string{"names pre", ".A"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, load := gentest.Stage(t, tc.files)
+			if tc.only != "" {
+				load.Patterns = []string{"./" + path.Join(gentest.InlineDir(t), tc.only)}
+			}
+
+			_, _, err := tolerantFiles(t, f, load, true)
+			assert.ErrorIs(t, err, typequery.ErrInvalidType)
+
+			for _, w := range tc.want {
+				assert.ErrorContains(t, err, w)
+			}
+
+			dir := gentest.InlineDir(t)
+			for name, src := range tc.fixed {
+				assert.NilError(t, f.Write(t.Context(), path.Join(dir, name), []byte(src)))
+			}
+
+			files, _, err := tolerantFiles(t, f, load, false)
+			assert.NilError(t, err)
+			assert.Assert(t, strings.Contains(validateFileOf(t, files), ") Validate("))
+		})
+	}
+}
+
+// TestTypeErrorsOtherMethod generates for a target whose method of a name
+// the generator does not read refers to a type that is not generated.
+func TestTypeErrorsOtherMethod(t *testing.T) {
+	f, load := gentest.Stage(t, map[string]string{
+		"a/a.go": strings.Replace(ruled, "%s", "N", 1) +
+			"\nfunc (A) Use() APartial { return APartial{} }\n",
+	})
+
+	files, warnings, err := tolerantFiles(t, f, load, true)
+	assert.NilError(t, err)
+	assert.Assert(t, strings.Contains(validateFileOf(t, files), ") Validate("))
+	assert.ErrorIs(t, warnings[0], base.ErrTypeErrors)
+}

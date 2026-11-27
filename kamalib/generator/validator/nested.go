@@ -354,7 +354,12 @@ func containerElem(t types.Type, over genExpr, local, idx string) genExpr {
 			return "", err
 		}
 
-		if indexedResult(t, text) {
+		indexed, err := indexedResult(t, text)
+		if err != nil {
+			return "", err
+		}
+
+		if indexed {
 			return lang.Expr("%s[%s]", lang.Name(local), lang.Name(idx))(c)
 		}
 
@@ -373,7 +378,12 @@ func rangeContainer(t types.Type, over genExpr, idx, local string, body genStep)
 			return c, nil, err
 		}
 
-		if !indexedResult(t, text) {
+		indexed, err := indexedResult(t, text)
+		if err != nil {
+			return c, nil, err
+		}
+
+		if !indexed {
 			return lang.ForRange(idx, "e", over, body).Render(c, b)
 		}
 
@@ -388,10 +398,13 @@ func rangeContainer(t types.Type, over genExpr, idx, local string, body genStep)
 // gives for a value of type t, calls a method of t taking no args whose
 // result is a slice or an array. Ranging over such a result with a range
 // variable would copy each element, so the walk indexes it instead.
-func indexedResult(t types.Type, text string) bool {
+//
+// It returns an error wrapping typequery.ErrInvalidType when the signature
+// of the method holds a type that did not resolve.
+func indexedResult(t types.Type, text string) (bool, error) {
 	head, ok := strings.CutSuffix(text, "()")
 	if !ok {
-		return false
+		return false, nil
 	}
 
 	name := head[strings.LastIndex(head, ".")+1:]
@@ -399,16 +412,24 @@ func indexedResult(t types.Type, text string) bool {
 	obj, _, _ := types.LookupFieldOrMethod(t, true, nil, name)
 
 	fn, ok := obj.(*types.Func)
-	if !ok || fn.Signature().Params().Len() != 0 || fn.Signature().Results().Len() != 1 {
-		return false
+	if !ok {
+		return false, nil
+	}
+
+	if err := typequery.CheckValid(fn.Type()); err != nil {
+		return false, fmt.Errorf("validator: method %s of %s: %w", name, t, err)
+	}
+
+	if fn.Signature().Params().Len() != 0 || fn.Signature().Results().Len() != 1 {
+		return false, nil
 	}
 
 	switch fn.Signature().Results().At(0).Type().Underlying().(type) {
 	case *types.Slice, *types.Array:
-		return true
+		return true, nil
 	}
 
-	return false
+	return false, nil
 }
 
 // callsMethod reports whether the expression text calls a method. The

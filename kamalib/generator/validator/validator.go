@@ -144,13 +144,6 @@ func Generate(_ context.Context, env base.Env, in Input) iter.Seq2[base.Output, 
 			return
 		}
 
-		// The packages may hold type errors under allow_type_errors. A field
-		// whose type did not resolve must fail the run, not reach the output.
-		if err := base.CheckTargets(sel.targets()); err != nil {
-			yield(nil, fmt.Errorf("validator: %w", err))
-			return
-		}
-
 		sel.warn = onceWarn(env.Reporter)
 
 		byPkg := map[string][]string{}

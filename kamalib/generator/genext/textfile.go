@@ -492,10 +492,10 @@ func checkText(name string, f *TextFile) []error {
 
 func textError(name string, path []string, format string, args ...any) error {
 	return fmt.Errorf(
-		"%w: %s: %s",
+		"%w: %s: %w",
 		ErrTextFile,
 		textWhere(name, path),
-		fmt.Sprintf(format, args...),
+		fmt.Errorf(format, args...),
 	)
 }
 

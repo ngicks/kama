@@ -10,7 +10,6 @@ import (
 	"github.com/ngicks/opiter"
 
 	"github.com/ngicks/kama/kamalib/pkg/typegraph"
-
 	"github.com/ngicks/kama/kamalib/pkg/typequery"
 )
 
@@ -51,7 +50,10 @@ func (s *selection) checkHook(n *typegraph.Node, v *types.Var) error {
 
 	sig := sel.Type().(*types.Signature)
 	if err := typequery.CheckValid(sig); err != nil {
-		return fail(fmt.Sprintf("has its hook %s with a type that did not resolve: %v", name, err))
+		return fmt.Errorf(
+			"%w: %s: field %s of %s has its hook %s with a type that did not resolve: %w",
+			ErrHook, n.Detail.Pkg.Fset.Position(v.Pos()), v.Name(), n.Id, name, err,
+		)
 	}
 
 	if sig.Variadic() || sig.Params().Len() != 1 || !returnsError(sig) ||
@@ -105,6 +107,13 @@ func (s *selection) checkTypeFunc(n *typegraph.Node, name string, src optionSour
 	}
 
 	sig := fn.Type().(*types.Signature)
+	if err := typequery.CheckValid(sig); err != nil {
+		return fmt.Errorf(
+			"%w: %s: %s on %s names %s with a type that did not resolve: %w",
+			ErrHook, src.origin(), src.spelling(), n.Id, name, err,
+		)
+	}
+
 	if ok, pointer := takesValue(sig, named); !ok || pointer && !onPointerReceiver(named) {
 		return fail(fmt.Sprintf("names %s with signature %s", name, sig))
 	}

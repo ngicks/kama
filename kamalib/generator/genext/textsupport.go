@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/ngicks/opiter"
+
+	"github.com/ngicks/kama/kamalib/pkg/typequery"
 )
 
 // textSupport is the Holder, Container and Composite a type of a text
@@ -209,7 +211,7 @@ func CheckText(ss iter.Seq[TypeSupport], pkgs []*types.Package) error {
 
 		for path, spec := range ts.specs() {
 			if _, err := resolveSpec(named, spec); err != nil {
-				errs = append(errs, ts.scope.Error(path, "%v", err))
+				errs = append(errs, ts.scope.Error(path, "%w", err))
 			}
 		}
 	}
@@ -248,6 +250,11 @@ func (s textSupport) specs() iter.Seq2[[]string, string] {
 func resolveSpec(named *types.Named, spec string) (types.Type, error) {
 	if sel, ok := strings.CutPrefix(spec, "."); ok {
 		obj, _, _ := types.LookupFieldOrMethod(named, true, named.Obj().Pkg(), sel)
+		if obj != nil {
+			if err := typequery.CheckValid(obj.Type()); err != nil {
+				return nil, fmt.Errorf("%s of %s: %w", sel, named.Obj().Name(), err)
+			}
+		}
 
 		switch obj := obj.(type) {
 		case *types.Var:

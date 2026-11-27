@@ -60,6 +60,16 @@ func selectTargets(
 		return nil, err
 	}
 
+	// The packages may hold type errors under allow_type_errors. A hole must
+	// fail the run before a check below takes it for the source.
+	if err := base.CheckTargets(sel.targets()); err != nil {
+		return nil, fmt.Errorf("validator: %w", err)
+	}
+
+	if err := sel.checkInvalid(g); err != nil {
+		return nil, fmt.Errorf("validator: %w", err)
+	}
+
 	if err := sel.checkConflicts(); err != nil {
 		return nil, err
 	}
