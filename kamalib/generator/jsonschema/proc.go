@@ -10,6 +10,7 @@ import (
 	"iter"
 	"net/url"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -123,6 +124,7 @@ func NewProc() workflow.Proc { return proc }
 var schemaFiles = func() genopt.DocumentLoader {
 	l := base.NewDocumentLoader(GeneratorId(), fileloader.FormatJson)
 	l.Fragments = true
+	l.Globs = true
 
 	return l
 }()
@@ -203,7 +205,8 @@ func generatePackages(
 // generatePackage runs Generate on the schema file of pkg, generating into
 // the directory of pkg in the package of pkg. A package has one schema
 // file at most, since its declarations go to one file named after the
-// package.
+// package, or one pattern, whose files generate as a collection of
+// documents.
 func generatePackage(
 	ctx context.Context,
 	env base.Env,
@@ -211,13 +214,36 @@ func generatePackage(
 	pkg *packages.Package,
 ) iter.Seq2[base.Output, error] {
 	return func(yield func(base.Output, error) bool) {
-		docs, err := schemaFiles.Documents(env.Out, in.root, pkg)
+		docs, warnings, err := schemaFiles.Documents(env.Out, in.root, pkg)
+
+		for _, w := range warnings {
+			env.Reporter.Warn(fmt.Errorf("%w: %w", ErrNoMatch, w))
+		}
+
+		patterns := opiter.SlicesValues(docs).
+			Map(func(d genopt.Document) string { return d.Pattern }).
+			Collect(slices.Sorted)
 
 		switch {
 		case err != nil:
 			yield(nil, fmt.Errorf("jsonschema: %w", err))
 			return
 		case len(docs) == 0:
+			return
+		case patterns[len(patterns)-1] != "" && patterns[0] == patterns[len(patterns)-1]:
+			for out, err := range generatePattern(ctx, env, in, pkg, docs) {
+				if !yield(out, err) {
+					return
+				}
+			}
+
+			return
+		case patterns[len(patterns)-1] != "":
+			yield(nil, fmt.Errorf(
+				"%w: package %s names a pattern of schema files next to another path; want one",
+				ErrOptions, pkg.PkgPath,
+			))
+
 			return
 		case len(docs) > 1:
 			yield(nil, fmt.Errorf(
@@ -267,6 +293,50 @@ func generatePackage(
 			Load:          remoteLoader(env.Out, remotes(in.param)),
 			AssertFormats: in.param.AssertFormats,
 			Validate:      in.param.Validate,
+			ExternalTest:  gopkg.IsExternalTest(pkg),
+		}}) {
+			if !yield(out, err) {
+				return
+			}
+		}
+	}
+}
+
+// generatePattern runs Generate on docs, the schema files the pattern of
+// the directive of pkg matches, as one collection of documents generating
+// into the directory of pkg. A file is known by / followed by its path.
+func generatePattern(
+	ctx context.Context,
+	env base.Env,
+	in procIn,
+	pkg *packages.Package,
+	docs []genopt.Document,
+) iter.Seq2[base.Output, error] {
+	return func(yield func(base.Output, error) bool) {
+		dir, err := base.PackageDir(in.root, pkg)
+		if err != nil {
+			yield(nil, fmt.Errorf("jsonschema: %w", err))
+			return
+		}
+
+		files := opiter.SlicesValues(docs).
+			Map(func(d genopt.Document) string { return d.Name }).
+			CollectSlice()
+
+		root, err := collection(env.Out, files, func(file string) string { return "/" + file })
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+
+		for out, err := range Generate(ctx, env, Input{Doc: root, Options: Options{
+			Package:       pkg.Name,
+			Schema:        docs[0].Pattern,
+			Dir:           dir,
+			Load:          remoteLoader(env.Out, remotes(in.param)),
+			AssertFormats: in.param.AssertFormats,
+			Validate:      in.param.Validate,
+			Collection:    true,
 			ExternalTest:  gopkg.IsExternalTest(pkg),
 		}}) {
 			if !yield(out, err) {

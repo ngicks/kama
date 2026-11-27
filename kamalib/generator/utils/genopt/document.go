@@ -28,6 +28,12 @@ type DocumentLoader struct {
 	// the path before the first #, and Document.Fragment holds the rest.
 	// Without Fragments a # belongs to the name of the file.
 	Fragments bool
+	// Globs lets a path a directive names be a pattern of package
+	// github.com/ngicks/kama/kamalib/pkg/pathglob, relative to the package
+	// directory, when it holds a character pathglob.HasMeta looks for. The
+	// pattern names the files it matches in name order, and takes no
+	// fragment. Without Globs such a path names the file of that name.
+	Globs bool
 }
 
 // NewDocumentLoader returns the DocumentLoader of the generator of tool. A
@@ -58,15 +64,21 @@ type Document struct {
 	// the #, when DocumentLoader.Fragments is set. It is empty for a file
 	// named without one and for a file PackageFile finds.
 	Fragment string
+	// Pattern is the pattern matching the file, relative to the root, when
+	// DocumentLoader.Globs is set and the directive names a pattern. It is
+	// empty otherwise.
+	Pattern string
 	// Content is the content of the whole file as it is.
 	Content []byte
 }
 
-// Documents returns the documents of pkg. They are the files the
-// option-file directives of pkg name for the generator, in file name and
-// position order and each file and fragment once, or else the files
-// PackageFile finds in the directory of pkg, in name order. A package
-// naming no file and holding no default file has none.
+// Documents returns the documents of pkg and the warnings of locating them.
+// They are the files the option-file directives of pkg name for the
+// generator, in file name and position order and each file and fragment
+// once, or else the files PackageFile finds in the directory of pkg, in
+// name order. A package naming no file and holding no default file has
+// none. A pattern, as Globs allows, names the files it matches in name
+// order, and one matching no file gives a warning wrapping ErrNoMatch.
 //
 // fsys is rooted at root, an absolute directory of the OS. pkg must be
 // loaded with packages.NeedName, packages.NeedCompiledGoFiles and
@@ -79,19 +91,19 @@ func (l DocumentLoader) Documents(
 	fsys fs.FS,
 	root string,
 	pkg *packages.Package,
-) ([]Document, error) {
+) ([]Document, []error, error) {
 	if len(pkg.CompiledGoFiles) == 0 && len(pkg.Syntax) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	ws, err := walk([]*packages.Package{pkg}, l.ToolName)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	files, err := l.locate(fsys, root, ws[0])
+	files, warnings, err := l.locateWarn(fsys, root, ws[0])
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	docs := make([]Document, 0, len(files))
@@ -99,11 +111,13 @@ func (l DocumentLoader) Documents(
 	for _, f := range files {
 		b, err := fs.ReadFile(fsys, f.name)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s: %w", ErrPackageFile, f.at, err)
+			return nil, nil, fmt.Errorf("%w: %s: %w", ErrPackageFile, f.at, err)
 		}
 
-		docs = append(docs, Document{Name: f.name, Fragment: f.fragment, Content: b})
+		docs = append(docs, Document{
+			Name: f.name, Fragment: f.fragment, Pattern: f.pattern, Content: b,
+		})
 	}
 
-	return docs, nil
+	return docs, warnings, nil
 }

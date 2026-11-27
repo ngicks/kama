@@ -90,7 +90,7 @@ func TestDocuments(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			docs, err := l.Documents(fsys, testRoot, c.pkg(t))
+			docs, _, err := l.Documents(fsys, testRoot, c.pkg(t))
 			assert.NilError(t, err)
 			assert.DeepEqual(t, docs, c.want)
 		})
@@ -109,7 +109,7 @@ func TestDocumentsFragments(t *testing.T) {
 	l := NewDocumentLoader("kama", "x")
 	l.Fragments = true
 
-	docs, err := l.Documents(fsys, testRoot, pkg)
+	docs, _, err := l.Documents(fsys, testRoot, pkg)
 	assert.NilError(t, err)
 	assert.DeepEqual(t, docs, []Document{
 		{Name: "a/one.json", Fragment: "/a", Content: []byte("one")},
@@ -118,8 +118,43 @@ func TestDocumentsFragments(t *testing.T) {
 
 	l.Fragments = false
 
-	_, err = l.Documents(fsys, testRoot, pkg)
+	_, _, err = l.Documents(fsys, testRoot, pkg)
 	assert.ErrorIs(t, err, fs.ErrNotExist)
+}
+
+// TestDocumentsGlobs expands a pattern a directive names when the loader
+// takes globs: it names the files it matches in name order, a file it
+// matches again counts once, and a pattern matching nothing is a warning.
+func TestDocumentsGlobs(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/s/one.json":    {Data: []byte("one")},
+		"a/s/v1/two.json": {Data: []byte("two")},
+		"a/s/notes.txt":   {Data: []byte("notes")},
+	}
+	pkg := parsedPackage(t, "m/a", "a", map[string]string{
+		"x.go": "//kama:option-file x=s/**/*.json x=s/one.json x=none/*.json\n\npackage a\n",
+	})
+
+	l := NewDocumentLoader("kama", "x")
+	l.Globs = true
+
+	docs, warnings, err := l.Documents(fsys, testRoot, pkg)
+	assert.NilError(t, err)
+	assert.DeepEqual(t, docs, []Document{
+		{Name: "a/s/one.json", Pattern: "a/s/**/*.json", Content: []byte("one")},
+		{Name: "a/s/v1/two.json", Pattern: "a/s/**/*.json", Content: []byte("two")},
+	})
+	assert.Equal(t, len(warnings), 1)
+	assert.ErrorIs(t, warnings[0], ErrNoMatch)
+	assert.ErrorContains(t, warnings[0], "none/*.json")
+
+	l.Fragments = true
+
+	_, _, err = l.Documents(fsys, testRoot, parsedPackage(t, "m/a", "a", map[string]string{
+		"x.go": "//kama:option-file x=s/*.json#/a\n\npackage a\n",
+	}))
+	assert.ErrorIs(t, err, ErrPackageFile)
+	assert.ErrorContains(t, err, `pattern "s/*.json" of x takes no fragment`)
 }
 
 func TestDocumentsErrors(t *testing.T) {
@@ -152,7 +187,11 @@ func TestDocumentsErrors(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := l.Documents(fstest.MapFS{}, testRoot, parsedPackage(t, "m/a", "a", c.files))
+			_, _, err := l.Documents(
+				fstest.MapFS{},
+				testRoot,
+				parsedPackage(t, "m/a", "a", c.files),
+			)
 			assert.ErrorIs(t, err, ErrPackageFile)
 
 			if c.is != nil {

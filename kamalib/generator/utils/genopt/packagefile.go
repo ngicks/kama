@@ -17,6 +17,7 @@ import (
 	"github.com/ngicks/kama/kamalib/pkg/dircmnt"
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
 	"github.com/ngicks/kama/kamalib/pkg/gopackages"
+	"github.com/ngicks/kama/kamalib/pkg/pathglob"
 )
 
 // optionFileDirective is the tool-wide directive naming the option files of
@@ -206,50 +207,90 @@ type namedFile struct {
 	// fragment is the fragment the directive gives the path, when the
 	// DocumentLoader takes fragments.
 	fragment string
+	// pattern is the pattern relative to the root that matched the file,
+	// when the DocumentLoader takes globs and the directive names one.
+	pattern string
 	// at locates the file in messages: the position of the directive, or
 	// the package.
 	at string
 }
 
-// locate returns the files of the package of w: those its option-file
-// directives name for the generator in position order, each file and
-// fragment once, or else
-// those PackageFile finds in its directory in name order.
+// locate returns the files of the package of w as locateWarn does, without
+// its warnings.
 func (l DocumentLoader) locate(fsys fs.FS, root string, w walked) ([]namedFile, error) {
+	files, _, err := l.locateWarn(fsys, root, w)
+	return files, err
+}
+
+// locateWarn returns the files of the package of w: those its option-file
+// directives name for the generator in position order, each file and
+// fragment once, or else those PackageFile finds in its directory in name
+// order. A pattern, when l takes globs, names the files it matches in name
+// order, and one matching no file gives a warning.
+func (l DocumentLoader) locateWarn(
+	fsys fs.FS,
+	root string,
+	w walked,
+) ([]namedFile, []error, error) {
 	named, err := l.namedFiles(w)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if len(named) == 0 {
-		return l.defaultFiles(fsys, root, w.pkg)
+		files, err := l.defaultFiles(fsys, root, w.pkg)
+		return files, nil, err
 	}
 
 	dir, dirErr := PackageDir(root, w.pkg)
 
-	var files []namedFile
+	var (
+		files    []namedFile
+		warnings []error
+	)
 
-	for _, n := range named {
-		if dirErr != nil {
-			return nil, fmt.Errorf("%w: %s: %w", ErrPackageFile, n.at, dirErr)
-		}
-
-		name, err := resolve(dir, n.path)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s: %w", ErrPackageFile, n.at, err)
-		}
-
+	add := func(n namedFile) {
 		// A file named again, through any spelling of its path, is the same
 		// file, which the first naming locates.
 		if !slices.ContainsFunc(files, func(f namedFile) bool {
-			return f.name == name && f.fragment == n.fragment
+			return f.name == n.name && f.fragment == n.fragment
 		}) {
-			n.name = name
 			files = append(files, n)
 		}
 	}
 
-	return files, nil
+	for _, n := range named {
+		if dirErr != nil {
+			return nil, nil, fmt.Errorf("%w: %s: %w", ErrPackageFile, n.at, dirErr)
+		}
+
+		name, err := resolve(dir, n.path)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w: %s: %w", ErrPackageFile, n.at, err)
+		}
+
+		if !l.Globs || !pathglob.HasMeta(n.path) {
+			n.name = name
+			add(n)
+
+			continue
+		}
+
+		matched, err := pathglob.Match(fsys, name)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w: %s: %w", ErrPackageFile, n.at, err)
+		}
+
+		if len(matched) == 0 {
+			warnings = append(warnings, fmt.Errorf("%w: %s: %s", ErrNoMatch, n.at, n.path))
+		}
+
+		for _, m := range matched {
+			add(namedFile{name: m, path: n.path, pattern: name, at: n.at})
+		}
+	}
+
+	return files, warnings, nil
 }
 
 // defaultFiles returns the files PackageFile finds in the directory of pkg,
@@ -335,6 +376,11 @@ func (l DocumentLoader) namedFiles(w walked) ([]namedFile, error) {
 
 				if p == "" {
 					fail("empty path for %s", l.Generator)
+					continue
+				}
+
+				if l.Globs && frag != "" && pathglob.HasMeta(p) {
+					fail("pattern %q of %s takes no fragment", p, l.Generator)
 					continue
 				}
 

@@ -13,6 +13,7 @@ import (
 	"go.yaml.in/yaml/v4"
 	"gotest.tools/v3/assert"
 
+	"github.com/ngicks/kama/kamalib/generator/utils/genopt"
 	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
 	"github.com/ngicks/kama/kamalib/pkg/jsonschema"
 	"github.com/ngicks/kama/kamalib/workflow"
@@ -477,6 +478,77 @@ func TestGenerateCollection(t *testing.T) {
 			Options{Package: "p", TypeName: tc.typeName, Collection: true},
 		)
 		assert.ErrorIs(t, err, ErrOptions)
+		assert.ErrorContains(t, err, tc.msg)
+	}
+}
+
+// TestProcRunDirectivePattern generates the files a pattern of the
+// directive of a package matches into the package, as one collection of
+// documents whose files refer to each other by relative references.
+func TestProcRunDirectivePattern(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"api/api.go": "//kama:option-file jsonschema=schemas/**/*.json\n\npackage api\n",
+		"api/schemas/pet.json": `{"title": "ignored", "type": "object", "properties": {
+			"tag": {"$ref": "v1/tag.json"}}}`,
+		"api/schemas/v1/tag.json": `{"type": "object", "properties": {"pet": {"$ref": "../pet.json"}}}`,
+	})
+
+	r := runProc(t, f, typeNameParam("Ignored"), gentest.Now())
+	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
+
+	got, err := fs.ReadFile(f.FS(), inline(t, "api/api.kama_jsonschema.go"))
+	assert.NilError(t, err)
+
+	spaced := strings.Join(strings.Fields(string(got)), " ")
+	for _, want := range []string{
+		`schema: "` + inline(t, "api/schemas/**/*.json") + `"`, "type Pet struct", "type Tag struct",
+	} {
+		assert.Assert(t, strings.Contains(spaced, want), "%s: %s", want, got)
+	}
+
+	validateFs(t, f, false)
+}
+
+// TestProcRunDirectivePatternNoMatch warns about a pattern of a directive
+// that matches no file, and the package generates nothing.
+func TestProcRunDirectivePatternNoMatch(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"api/api.go": "//kama:option-file jsonschema=schemas/*.json\n\npackage api\n",
+	})
+
+	r := runProc(t, f, ProcParamPartial{}, gentest.Now())
+	assert.Equal(t, len(r.Warnings), 1, "%v", r.Warnings)
+	assert.ErrorIs(t, r.Warnings[0], ErrNoMatch)
+	assert.ErrorIs(t, r.Warnings[0], genopt.ErrNoMatch)
+	assert.ErrorContains(t, r.Warnings[0], "api.go:1:1: schemas/*.json")
+
+	_, err := fs.Stat(f.FS(), inline(t, "api/api.kama_jsonschema.go"))
+	assert.ErrorIs(t, err, fs.ErrNotExist)
+}
+
+func TestProcRunDirectivePatternFails(t *testing.T) {
+	for _, tc := range []struct {
+		directive string
+		is        error
+		msg       string
+	}{
+		{
+			"jsonschema=s/*.json#/a", genopt.ErrPackageFile,
+			`pattern "s/*.json" of jsonschema takes no fragment`,
+		},
+		{
+			"jsonschema=s/*.json jsonschema=b.json", ErrOptions,
+			"names a pattern of schema files next to another path; want one",
+		},
+	} {
+		f := procFs(t, map[string]string{
+			"api/api.go":   "//kama:option-file " + tc.directive + "\n\npackage api\n",
+			"api/s/a.json": `{"type": "object"}`,
+			"api/b.json":   `{"type": "object"}`,
+		})
+
+		_, err := runProcErr(t, f, ProcParamPartial{}, gentest.Now())
+		assert.ErrorIs(t, err, tc.is)
 		assert.ErrorContains(t, err, tc.msg)
 	}
 }

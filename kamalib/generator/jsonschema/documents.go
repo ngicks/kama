@@ -377,7 +377,7 @@ func checkSchemaFiles(env base.Env, in procIn, dir string) error {
 			continue
 		}
 
-		docs, err := schemaFiles.Documents(env.Out, in.root, pkg)
+		docs, _, err := schemaFiles.Documents(env.Out, in.root, pkg)
 		if err != nil {
 			return fmt.Errorf("jsonschema: %w", err)
 		}

@@ -504,6 +504,9 @@ var (
 	// ErrOverridden reports options dropped for those of a source that
 	// comes first. It is a warning.
 	ErrOverridden = errors.New("genopt: options overridden")
+	// ErrNoMatch reports a pattern of an option-file directive that matches
+	// no file. It is a warning.
+	ErrNoMatch = errors.New("genopt: pattern matches no file")
 	// ErrUnknownKey reports a key of an option file that the loader or the
 	// leaf of its entry does not know. It is a warning.
 	ErrUnknownKey = errors.New("genopt: unknown key")

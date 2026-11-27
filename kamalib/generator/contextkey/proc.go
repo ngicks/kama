@@ -128,7 +128,8 @@ func generatePackage(
 	pkg *packages.Package,
 ) iter.Seq2[base.Output, error] {
 	return func(yield func(base.Output, error) bool) {
-		docs, err := documents.Documents(env.Out, in.root, pkg)
+		// The loader takes no pattern, which alone gives a warning.
+		docs, _, err := documents.Documents(env.Out, in.root, pkg)
 		if err != nil {
 			yield(nil, fmt.Errorf("contextkey: %w", err))
 			return
