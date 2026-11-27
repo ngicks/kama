@@ -94,6 +94,10 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 		git = ExecGit()
 	}
 
+	if err := validateConfig(opt.Config); err != nil {
+		return BumpLibverResult{}, err
+	}
+
 	dir := cmp.Or(opt.Dir, ".")
 
 	module, err := modulePath(opt.Module)
@@ -219,7 +223,7 @@ func release(
 	}
 
 	if res.Tag != "" {
-		if _, err := git(ctx, dir, "tag", "-a", res.Tag, "-m", res.Tag); err != nil {
+		if _, err := git(ctx, dir, "tag", "-a", "-m", res.Tag, "--", res.Tag); err != nil {
 			return err
 		}
 	}
@@ -243,12 +247,12 @@ func release(
 		return nil
 	}
 
-	if _, err := git(ctx, dir, "push", res.Remote, res.Branch); err != nil {
+	if _, err := git(ctx, dir, "push", "--", res.Remote, res.Branch); err != nil {
 		return err
 	}
 
 	if res.Tag != "" {
-		if _, err := git(ctx, dir, "push", res.Remote, "refs/tags/"+res.Tag); err != nil {
+		if _, err := git(ctx, dir, "push", "--", res.Remote, "refs/tags/"+res.Tag); err != nil {
 			return err
 		}
 	}
@@ -274,6 +278,30 @@ func commitVersion(
 	_, err := git(ctx, dir, "commit", "-m", msg)
 
 	return err
+}
+
+// validateConfig requires the settings that decide whether a version is a
+// development version and what git is handed. An empty devel suffix would
+// make every final release a development version.
+func validateConfig(cfg BumpLibverConfig) error {
+	var errs []error
+
+	if cfg.Id == "" {
+		errs = append(errs, errors.New("the id is empty; set --id or bump_libver.id"))
+	}
+
+	if err := validateDevelSuffix(cfg.DevelSuffix); err != nil {
+		errs = append(errs, fmt.Errorf("%w; set --devel-suffix or bump_libver.devel_suffix", err))
+	}
+
+	switch {
+	case cfg.Remote == "":
+		errs = append(errs, errors.New("the remote is empty; set --remote or bump_libver.remote"))
+	case strings.HasPrefix(cfg.Remote, "-"):
+		errs = append(errs, fmt.Errorf("the remote %q starts with a hyphen", cfg.Remote))
+	}
+
+	return errors.Join(errs...)
 }
 
 // versionChange returns the function computing the new version from the
@@ -361,7 +389,7 @@ func checkRepository(ctx context.Context, git Git, dir, tag string) error {
 		return nil
 	}
 
-	tags, err := git(ctx, dir, "tag", "--list", tag)
+	tags, err := git(ctx, dir, "tag", "--list", "--", tag)
 	if err != nil {
 		return err
 	}
@@ -392,6 +420,11 @@ func modulePath(module string) (string, error) {
 	p := path.Clean(module)
 	if p == "." {
 		return "", nil
+	}
+
+	// git would read a tag or a path starting with a hyphen as an option.
+	if strings.HasPrefix(p, "-") {
+		return "", fmt.Errorf("module directory %q starts with a hyphen", module)
 	}
 
 	if !filepath.IsLocal(filepath.FromSlash(p)) {

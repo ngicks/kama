@@ -82,6 +82,30 @@ func TestIsDevelVersion(t *testing.T) {
 	for _, c := range cases {
 		assert.Equal(t, IsDevelVersion(exver.MustParse(c.v), "devel"), c.want, c.v)
 	}
+
+	// exver accepts an empty pre-release, so a final release would match
+	// the empty suffix without the guard.
+	assert.Assert(t, !IsDevelVersion(exver.MustParse("v0.1.0"), ""))
+	assert.Assert(t, !IsDevelVersion(exver.MustParse("v0.1.0-devel"), ""))
+}
+
+func TestValidateDevelSuffix(t *testing.T) {
+	for _, s := range []string{"devel", "dev.1", "pre-release", "0", "x.0a"} {
+		assert.NilError(t, validateDevelSuffix(s), s)
+	}
+
+	cases := []struct{ suffix, err string }{
+		{"", "the devel suffix is empty"},
+		{"devel.", "empty identifier"},
+		{".devel", "empty identifier"},
+		{"de..vel", "empty identifier"},
+		{"de vel", `the devel suffix "de vel"`},
+		{"devel+meta", `the devel suffix "devel+meta"`},
+	}
+
+	for _, c := range cases {
+		assert.ErrorContains(t, validateDevelSuffix(c.suffix), c.err, c.suffix)
+	}
 }
 
 func TestNextDevelVersion(t *testing.T) {

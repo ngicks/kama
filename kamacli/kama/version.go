@@ -129,10 +129,30 @@ func bumpPreRelease(pre string) (string, error) {
 }
 
 // IsDevelVersion reports whether v is a development version: its
-// pre-release is suffix or starts with suffix followed by a dot.
+// pre-release is suffix or starts with suffix followed by a dot. No version
+// is a development version of the empty suffix.
 func IsDevelVersion(v exver.Version, suffix string) bool {
 	pre := v.PreRelease()
-	return pre == suffix || strings.HasPrefix(pre, suffix+".")
+	return suffix != "" && (pre == suffix || strings.HasPrefix(pre, suffix+"."))
+}
+
+// validateDevelSuffix requires suffix to be a pre-release exver accepts,
+// with no empty identifier.
+func validateDevelSuffix(suffix string) error {
+	if suffix == "" {
+		return errors.New("the devel suffix is empty")
+	}
+
+	// WithPreRelease accepts a trailing dot, which leaves an empty identifier.
+	if slices.Contains(strings.Split(suffix, "."), "") {
+		return fmt.Errorf("the devel suffix %q has an empty identifier", suffix)
+	}
+
+	if _, err := (exver.Version{}).WithPreRelease(suffix); err != nil {
+		return fmt.Errorf("the devel suffix %q: %w", suffix, err)
+	}
+
+	return nil
 }
 
 // NextDevelVersion returns the development version after the release v:

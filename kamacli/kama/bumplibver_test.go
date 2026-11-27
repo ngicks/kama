@@ -353,6 +353,66 @@ func TestBumpLibverDuplicateId(t *testing.T) {
 	assert.Equal(t, r.version("b/libver.go"), "v9.0.0-devel")
 }
 
+// TestBumpLibverInvalidConfig calls BumpLibver directly: r.bump replaces a
+// config with an empty id by the defaults.
+func TestBumpLibverInvalidConfig(t *testing.T) {
+	cases := []struct {
+		name   string
+		module string
+		cfg    func(c *BumpLibverConfig)
+		err    string
+	}{
+		{
+			name: "empty devel suffix",
+			cfg:  func(c *BumpLibverConfig) { c.DevelSuffix = "" },
+			err:  "the devel suffix is empty",
+		},
+		{
+			name: "bad devel suffix",
+			cfg:  func(c *BumpLibverConfig) { c.DevelSuffix = "a..b" },
+			err:  "empty identifier",
+		},
+		{name: "empty id", cfg: func(c *BumpLibverConfig) { c.Id = "" }, err: "the id is empty"},
+		{
+			name: "empty remote",
+			cfg:  func(c *BumpLibverConfig) { c.Remote = "" },
+			err:  "the remote is empty",
+		},
+		{
+			name: "option remote",
+			cfg:  func(c *BumpLibverConfig) { c.Remote = "--mirror" },
+			err:  "starts with a hyphen",
+		},
+		{
+			name:   "option module",
+			module: "-sub",
+			cfg:    func(*BumpLibverConfig) {},
+			err:    "starts with a hyphen",
+		},
+	}
+
+	r := defaultRepo(t)
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := DefaultConfig().BumpLibver
+			c.cfg(&cfg)
+
+			_, err := BumpLibver(t.Context(), BumpLibverOption{
+				Dir:     r.dir,
+				Module:  c.module,
+				Release: true,
+				Config:  cfg,
+				Git:     testGit(),
+			})
+			assert.ErrorContains(t, err, c.err)
+			assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel")
+			assert.DeepEqual(t, r.log(), []string{"init"})
+			assert.Equal(t, r.git(r.dir, "tag", "--list"), "")
+		})
+	}
+}
+
 func TestBumpLibverErrors(t *testing.T) {
 	cases := []struct {
 		name string
