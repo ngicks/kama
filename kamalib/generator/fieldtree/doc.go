@@ -67,8 +67,19 @@
 //
 // A field line shows the field as a template selects it on the value
 // above, as .Addr, and the type of the field. Types of the package of the
-// target carry no package name. The description is the first sentence of
-// the doc comment of the field, else its line comment, else empty.
+// target carry no package name. The description is the first line of the
+// doc comment of the field that is not empty, else the first line of its
+// line comment, else empty. Directive lines of the doc comment do not
+// count. Spaces around the line are trimmed and spaces inside it are kept.
+//
+// A description from a comment is cut at a display width, 120 columns by
+// default. The indentation by depth does not count toward the width. A
+// cut description ends with … and fits the width with it. The cut falls
+// between grapheme clusters, so it never splits a wide character, an emoji
+// sequence or a combining mark from its base. Spaces before the … are
+// trimmed. A description that fits stays whole. The
+// descriptions the generator writes itself, such as "element i; range
+// .Users" and "set only when .TLS.IsSome", are not cut.
 //
 // The key path comes from a struct tag, json by default: the name before
 // the first comma, or the Go field name when the tag gives none. Nested
@@ -119,16 +130,18 @@
 //
 // A struct type carries the directive
 //
-//	//kama:fieldtree <id>[, key="yaml"][, label="App config"]
+//	//kama:fieldtree <id>[, key="yaml"][, label="App config"][, desc_width=80]
 //
 // in the doc comment of its declaration or of its spec inside a group. Its
 // args are Starlark expressions as package
 // github.com/ngicks/kama/kamalib/pkg/dircmnt/expr parses them. The id is
 // the first positional item: a bare word or a string. A bare id holding a
 // - is an error that says to quote it. key names the struct tag of the key
-// paths, json by default, and label replaces the first line. Another
-// keyword is warned about with ErrUnknownKey. A directive on anything but
-// one type spec, and one on a type that is no struct, is an error.
+// paths, json by default, and label replaces the first line. desc_width
+// is the display width a description is cut at. It is an integer that is
+// not negative, and 0 means the default of 120. Another keyword is warned
+// about with ErrUnknownKey. A directive on anything but one type spec, and
+// one on a type that is no struct, is an error.
 //
 // An id names one tree. The directives are taken in the order of package
 // path, file name and position, then the targets of the param in id
@@ -143,8 +156,8 @@
 //
 //   - types: a map from an id to a target named by type, for a type that
 //     cannot carry a directive. type is the import path of the package and
-//     the name of the type joined by a dot, as example.com/app.Config. key
-//     and label are those of the directive.
+//     the name of the type joined by a dot, as example.com/app.Config. key,
+//     label and desc_width are those of the directive.
 //
 // A key of the param that names nothing is warned about. A later step
 // names the step in its optional list and reads a tree through the

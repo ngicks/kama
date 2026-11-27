@@ -25,7 +25,13 @@ func tree(in Input, t target) (string, error) {
 		return "", fmt.Errorf("%w: %s: %s is no struct type", ErrTarget, t.pos, t.obj.Name())
 	}
 
-	w := walker{pkgs: in.Pkgs, reg: in.Registry, key: cmp.Or(t.key, DefaultKey), home: t.obj.Pkg()}
+	w := walker{
+		pkgs:      in.Pkgs,
+		reg:       in.Registry,
+		key:       cmp.Or(t.key, DefaultKey),
+		descWidth: cmp.Or(t.descWidth, DefaultDescWidth),
+		home:      t.obj.Pkg(),
+	}
 
 	var b strings.Builder
 
@@ -44,6 +50,9 @@ type walker struct {
 	reg  genext.Supports
 	// key is the struct tag the key paths come from.
 	key string
+	// descWidth is the display width a description from a comment is cut
+	// at.
+	descWidth int
 	// home is the package of the target, whose types the tree spells
 	// without a package name.
 	home *types.Package
@@ -412,8 +421,8 @@ func (w walker) sourceLoaded(n *types.Named) bool {
 	return p != nil && len(p.Syntax) > 0
 }
 
-// describe returns the first sentence of the doc comment of f, else its
-// line comment, else nothing.
+// describe returns the first line of the doc comment of f, else the first
+// line of its line comment, else nothing, cut to the display width of w.
 func (w walker) describe(f *types.Var) string {
 	if f.Pkg() == nil {
 		return ""
@@ -425,35 +434,52 @@ func (w walker) describe(f *types.Var) string {
 	}
 
 	field := fieldSyntax(pkg, f)
-
-	switch {
-	case field == nil:
+	if field == nil {
 		return ""
-	case field.Doc != nil:
-		if s := firstSentence(field.Doc.Text()); s != "" {
+	}
+
+	return clip(cmp.Or(firstLine(field.Doc), firstLine(field.Comment)), w.descWidth)
+}
+
+// firstLine returns the first line of the text of c that is not empty,
+// trimmed of spaces. The text leaves out directive lines, so a doc comment
+// holding only a directive has none.
+func firstLine(c *ast.CommentGroup) string {
+	if c == nil {
+		return ""
+	}
+
+	for l := range strings.Lines(c.Text()) {
+		if s := strings.TrimSpace(l); s != "" {
 			return s
 		}
 	}
 
-	if field.Comment == nil {
-		return ""
-	}
-
-	return strings.Join(strings.Fields(field.Comment.Text()), " ")
+	return ""
 }
 
-// firstSentence returns the first sentence of the first paragraph of
-// text, its lines joined by spaces. go/doc.Synopsis is not used: it drops
-// a text starting with Author or Copyright, which a field doc may well do.
-func firstSentence(text string) string {
-	para, _, _ := strings.Cut(strings.TrimSpace(text), "\n\n")
-	s := strings.Join(strings.Fields(para), " ")
-
-	if i := strings.Index(s, ". "); i >= 0 {
-		return s[:i+1]
+// clip returns s when it fits limit display columns. Otherwise it returns
+// the longest run of whole grapheme clusters of s that leaves a column for
+// a trailing …, trimmed of trailing spaces, then the ….
+func clip(s string, limit int) string {
+	if width(s) <= limit {
+		return s
 	}
 
-	return s
+	var b strings.Builder
+
+	w := 0
+
+	for g := uniseg.NewGraphemes(s); g.Next(); {
+		w += g.Width()
+		if w > limit-1 {
+			break
+		}
+
+		b.WriteString(g.Str())
+	}
+
+	return strings.TrimRight(b.String(), " ") + "…"
 }
 
 // fieldSyntax returns the field of the syntax of pkg declaring f, or nil.

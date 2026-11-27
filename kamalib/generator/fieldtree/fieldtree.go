@@ -29,6 +29,10 @@ func GeneratorId() base.Id { return base.Id{Namespace: "kama", Name: "fieldtree"
 // none.
 const DefaultKey = "json"
 
+// DefaultDescWidth is the display width a description is cut at when a
+// target names none.
+const DefaultDescWidth = 120
+
 var (
 	// ErrDirective is wrapped by the errors about a directive that does not
 	// parse or that stands on no single type spec.
@@ -69,8 +73,11 @@ type Target struct {
 	// Key is the struct tag the key paths come from. Empty means DefaultKey.
 	Key string `json:"key"`
 	// Label is the first line of the tree. Empty means the name of the type.
-	Label   string         `json:"label"`
-	Unknown map[string]any `json:",embed"`
+	Label string `json:"label"`
+	// DescWidth is the display width a description is cut at. Zero means
+	// DefaultDescWidth. A negative value is an error.
+	DescWidth int            `json:"desc_width"`
+	Unknown   map[string]any `json:",embed"`
 }
 
 // Generate returns the tree of every target of in by id. The package doc
@@ -134,15 +141,35 @@ func targets(in Input, warn func(error)) iter.Seq2[target, error] {
 			pos := "types." + id
 
 			obj, err := lookupType(in.Pkgs, p.Type)
+			if err == nil {
+				err = checkDescWidth(p.DescWidth)
+			}
+
 			if err != nil {
 				err = fmt.Errorf("%w: %s: %w", ErrTarget, pos, err)
 			}
 
-			if !yield(target{id: id, obj: obj, key: p.Key, label: p.Label, pos: pos}, err) {
+			t := target{
+				id:        id,
+				obj:       obj,
+				key:       p.Key,
+				label:     p.Label,
+				descWidth: p.DescWidth,
+				pos:       pos,
+			}
+			if !yield(t, err) {
 				return
 			}
 		}
 	}
+}
+
+func checkDescWidth(n int) error {
+	if n < 0 {
+		return fmt.Errorf("desc_width %d is negative", n)
+	}
+
+	return nil
 }
 
 // lookupType returns the type name key, <import path>.<name>, names among

@@ -182,6 +182,6 @@ type C struct {
 `}, nil)
 	assert.NilError(t, err)
 	assert.Equal(t, texts["c"], "C\n"+
-		"├─ .Author     string  # Author is the commit author.  (Author)\n"+
-		"└─ .Copyright  string  # Copyright is the notice.      (Copyright)\n")
+		"├─ .Author     string  # Author is the commit author. More text.  (Author)\n"+
+		"└─ .Copyright  string  # Copyright is the notice.                 (Copyright)\n")
 }

@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"go/types"
 	"iter"
+	"strconv"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
@@ -23,6 +24,9 @@ type target struct {
 	obj   *types.TypeName
 	key   string
 	label string
+	// descWidth is the display width a description is cut at, 0 for
+	// DefaultDescWidth.
+	descWidth int
 	// pos tells where the target is named, for errors and warnings.
 	pos string
 }
@@ -75,7 +79,14 @@ func targetOf(
 		return target{}, fmt.Errorf("%w: %s: %s has no type information", ErrTarget, pos, spec.Name)
 	}
 
-	return target{id: t.id, obj: obj, key: t.key, label: t.label, pos: pos}, nil
+	return target{
+		id:        t.id,
+		obj:       obj,
+		key:       t.key,
+		label:     t.label,
+		descWidth: t.descWidth,
+		pos:       pos,
+	}, nil
 }
 
 // tags yields the //kama:fieldtree directive comments of f and the type
@@ -118,15 +129,16 @@ func tags(f *ast.File) iter.Seq2[*ast.TypeSpec, *ast.Comment] {
 
 // directive is the parsed args of a //kama:fieldtree directive.
 type directive struct {
-	id    string
-	key   string
-	label string
+	id        string
+	key       string
+	label     string
+	descWidth int
 	// unknown are the keywords that name nothing.
 	unknown []string
 }
 
 // parseDirective parses args: the id, a bare word or a string, then the
-// keywords key and label.
+// keywords key, label and desc_width.
 func parseDirective(args string) (directive, error) {
 	items, err := expr.Parse(args)
 	if err != nil {
@@ -174,6 +186,13 @@ func parseDirective(args string) (directive, error) {
 			} else {
 				d.label = s.Value
 			}
+		case "desc_width":
+			n, err := descWidthOf(a.Value)
+			if err != nil {
+				return directive{}, err
+			}
+
+			d.descWidth = n
 		default:
 			d.unknown = append(d.unknown, a.Name)
 		}
@@ -184,6 +203,25 @@ func parseDirective(args string) (directive, error) {
 	}
 
 	return d, nil
+}
+
+// descWidthOf returns the integer n is, which must not be negative.
+func descWidthOf(n expr.Node) (int, error) {
+	num, ok := n.(expr.Number)
+	if !ok {
+		return 0, fmt.Errorf("desc_width %s is no integer", n)
+	}
+
+	v, err := strconv.Atoi(num.Text)
+	if err != nil {
+		return 0, fmt.Errorf("desc_width %s is no integer", n)
+	}
+
+	if err := checkDescWidth(v); err != nil {
+		return 0, err
+	}
+
+	return v, nil
 }
 
 func idOf(n expr.Node) (string, error) {

@@ -86,6 +86,10 @@ func (i *instance) Param(p ProcParam) error {
 				"%w: types.%s: %q is no <import path>.<type name>", ErrTarget, id, p.Types[id].Type,
 			))
 		}
+
+		if err := checkDescWidth(p.Types[id].DescWidth); err != nil {
+			errs = append(errs, fmt.Errorf("%w: types.%s: %w", ErrTarget, id, err))
+		}
 	}
 
 	i.param = p
