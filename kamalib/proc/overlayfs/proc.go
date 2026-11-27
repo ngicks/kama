@@ -47,13 +47,15 @@ func (p *OpenParam) UnknownKeys() [][]string { return unknownkey.Paths(p.Unknown
 
 // OpenProc opens the project directory and offers it to other steps.
 //
-// A graph constructs one OpenProc, and it holds one filesystem. The first
-// step to run opens it, and every later step gets the same one, so files
-// staged through any of them reach the final copy down. A later step naming
-// another root or formatter fails. CleanUp closes the filesystem.
+// Every overlayfs.open step has an OpenProc of its own, and the OpenProc
+// holds the filesystem of the step. The run of the step opens it, and every
+// step naming the step gets the same filesystem, so files staged through
+// any of them reach the final copy down. An OpenProc that is open already
+// fails a run naming another root or formatter. CleanUp closes the
+// filesystem at the end of the run.
 //
-// A graph must have an OpenProc of its own, so register NewOpenProc rather
-// than a shared value.
+// Every step must have an OpenProc of its own, so register NewOpenProc
+// rather than a shared value.
 //
 //	Param(OpenParam) error
 //	In()

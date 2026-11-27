@@ -484,7 +484,7 @@ func TestBuildRejectsInvalidProc(t *testing.T) {
 	}
 }
 
-func TestBuildConstructsProcsPerGraph(t *testing.T) {
+func TestBuildConstructsProcsPerStep(t *testing.T) {
 	var built int
 
 	reg := NewRegistry()
@@ -506,9 +506,9 @@ func TestBuildConstructsProcsPerGraph(t *testing.T) {
 	g2, err := spec.Build(context.Background(), reg)
 	assert.NilError(t, err)
 
-	// Steps of one graph share a proc; graphs do not.
-	assert.Equal(t, built, 2)
-	assert.Equal(t, g1.Nodes()[0].Proc, g1.Nodes()[1].Proc)
+	// Every step of every graph has a proc of its own.
+	assert.Equal(t, built, 4)
+	assert.Assert(t, g1.Nodes()[0].Proc != g1.Nodes()[1].Proc)
 	assert.Assert(t, g1.Nodes()[0].Proc != g2.Nodes()[0].Proc)
 }
 

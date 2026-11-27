@@ -38,36 +38,43 @@ type ProcParam struct {
 func (p *ProcParam) UnknownKeys() [][]string { return unknownkey.Paths(p.Unknown) }
 
 // Proc decodes the first file of a fileloader.PathInput found in the project.
+// It keeps the document of the last run, which Document returns.
 //
 //	Param(ProcParam) error
 //	In(*overlayfs.Fs)
 //	Out()
 //	AsInput() *Document
-type Proc struct{}
+type Proc struct {
+	loaded *Document
+}
 
 // NewProc returns a new Proc.
-func NewProc() workflow.Proc { return Proc{} }
+func NewProc() workflow.Proc { return &Proc{} }
 
-func (Proc) ParamType() reflect.Type { return reflect.TypeFor[ProcParam]() }
+// Document returns the document the last run decoded, and false when no
+// run has decoded one. The AsInput value of the step is the same Document.
+func (p *Proc) Document() (*Document, bool) { return p.loaded, p.loaded != nil }
 
-func (Proc) InTypes() []reflect.Type {
+func (*Proc) ParamType() reflect.Type { return reflect.TypeFor[ProcParam]() }
+
+func (*Proc) InTypes() []reflect.Type {
 	return []reflect.Type{reflect.TypeFor[*overlayfs.Fs]()}
 }
 
-func (Proc) OutTypes() []reflect.Type { return nil }
+func (*Proc) OutTypes() []reflect.Type { return nil }
 
-func (Proc) AsInputType() reflect.Type { return reflect.TypeFor[*Document]() }
+func (*Proc) AsInputType() reflect.Type { return reflect.TypeFor[*Document]() }
 
-func (Proc) Instantiate(context.Context, bool) (workflow.Instance, error) {
-	return &instance{}, nil
+func (p *Proc) Instantiate(context.Context, bool) (workflow.Instance, error) {
+	return &instance{proc: p}, nil
 }
 
-func (Proc) CleanUp(context.Context) error { return nil }
+func (*Proc) CleanUp(context.Context) error { return nil }
 
 type instance struct {
+	proc  *Proc
 	input fileloader.PathInput
 	fs    *overlayfs.Fs
-	doc   Document
 }
 
 func (i *instance) Param(p ProcParam) error {
@@ -86,14 +93,19 @@ func (i *instance) In(fs *overlayfs.Fs) { i.fs = fs }
 func (i *instance) Out() {}
 
 func (i *instance) Run(context.Context, workflow.Reporter) error {
-	name, err := fileloader.Load(i.fs.FS(), i.input, &i.doc.Data)
+	i.proc.loaded = nil
+
+	var doc Document
+
+	name, err := fileloader.Load(i.fs.FS(), i.input, &doc.Data)
 	if err != nil {
 		return err
 	}
 
-	i.doc.Path = name
+	doc.Path = name
+	i.proc.loaded = &doc
 
 	return nil
 }
 
-func (i *instance) AsInput() *Document { return &i.doc }
+func (i *instance) AsInput() *Document { return i.proc.loaded }

@@ -297,7 +297,7 @@ func TestRunPassesValues(t *testing.T) {
 	assert.Equal(t, got, 15)
 	assert.DeepEqual(t, rec.log, []string{
 		"run num", "run num", "run add", "run sum",
-		"clean up sum", "clean up add", "clean up num",
+		"clean up sum", "clean up add", "clean up num", "clean up num",
 	})
 }
 

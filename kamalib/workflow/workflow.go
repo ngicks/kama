@@ -32,6 +32,24 @@
 // it used. It reports each step's start and end, and the warnings and
 // progress the instances report, to a ProgressControl.
 //
+// # Procs and instances
+//
+// A Proc is one step. Build constructs a Proc per step with the
+// constructor of its kind, and the graph keeps it as long as the graph
+// lives, longer than a run. Go code around the graph reaches the Proc of a
+// step by its name through Graph.Proc, or through Graph.Nodes, before, during
+// and after a run, and calls its getter methods.
+//
+// An instance is the step within one run. Graph.Run instantiates the Proc
+// of each step, drives the instance and drops it when the step is done.
+// State tied to the run, such as the reporter, buffers and intermediate
+// data, lives on the instance and goes with it. State that outlives the
+// run, such as the result of the last run a caller reads, lives on the
+// Proc. The AsInput value a step hands to later steps may be such state,
+// so a later step writing into it changes the state of the Proc. Neither
+// keeps state in package-level variables. CleanUp releases the resources
+// a Proc holds once a run is done. The results a caller reads stay.
+//
 // Order follows in, out, optional and after edges. A step that reads a value does not
 // wait for other steps writing into the same value unless it lists them in
 // after. Steps with no ordering between them come in name order.
@@ -92,6 +110,16 @@ type Graph struct {
 // allocates instead of writing into the graph.
 func (g *Graph) Nodes() []Node { return slices.Clip(g.nodes) }
 
+// Proc returns the Proc of step, and false for a step the graph does not
+// hold. The graph keeps the Proc across runs.
+func (g *Graph) Proc(step string) (Proc, bool) {
+	return opiter.SlicesValues(g.nodes).
+		Filter(func(n Node) bool { return n.Name == step }).
+		Map(func(n Node) Proc { return n.Proc }).
+		First().
+		Unpack()
+}
+
 // Warnings returns what Build found in the spec without failing: a warning
 // wrapping ErrUnknownKey for each unknown key, those of the spec and its
 // steps first and then those of the params in execution order. Run does
@@ -114,7 +142,6 @@ func (s Spec) Build(ctx context.Context, reg *Registry) (*Graph, error) {
 		return nil, fmt.Errorf("%w: %d", ErrUnsupportedVersion, s.Version)
 	}
 
-	byKind := map[string]Proc{}
 	procs := map[string]Proc{}
 
 	for name, st := range s.Steps {
@@ -122,19 +149,14 @@ func (s Spec) Build(ctx context.Context, reg *Registry) (*Graph, error) {
 			return nil, fmt.Errorf("%w: %q names no proc", ErrInvalidStep, name)
 		}
 
-		p, ok := byKind[st.Proc]
+		newProc, ok := reg.Lookup(st.Proc)
 		if !ok {
-			newProc, ok := reg.Lookup(st.Proc)
-			if !ok {
-				return nil, fmt.Errorf("%w: %q for step %q", ErrUnknownKind, st.Proc, name)
-			}
+			return nil, fmt.Errorf("%w: %q for step %q", ErrUnknownKind, st.Proc, name)
+		}
 
-			p = newProc()
-			if err := checkProc(st.Proc, p); err != nil {
-				return nil, err
-			}
-
-			byKind[st.Proc] = p
+		p := newProc()
+		if err := checkProc(st.Proc, p); err != nil {
+			return nil, err
 		}
 
 		procs[name] = p

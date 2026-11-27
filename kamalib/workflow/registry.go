@@ -24,8 +24,9 @@ func Register(kind string, newProc func() Proc) {
 
 // Registry maps kinds to proc constructors. It is safe for concurrent use.
 //
-// Build calls a constructor once per kind a graph uses, so every graph gets
-// procs of its own and cleaning up one graph leaves the others alone.
+// Build calls the constructor of a kind once per step of that kind, so
+// every step gets a proc of its own and cleaning up one graph leaves the
+// others alone. A constructor returns a new Proc on each call.
 type Registry struct {
 	mu    sync.RWMutex
 	procs map[string]func() Proc

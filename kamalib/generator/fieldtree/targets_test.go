@@ -130,7 +130,8 @@ func TestProcRun(t *testing.T) {
 	pkgs, err := pkggopackages.Load(t.Context(), f, opts)
 	assert.NilError(t, err)
 
-	inst, err := NewProc().Instantiate(context.Background(), false)
+	p := &Proc{}
+	inst, err := p.Instantiate(context.Background(), false)
 	assert.NilError(t, err)
 
 	i := inst.(*instance)
@@ -141,6 +142,10 @@ func TestProcRun(t *testing.T) {
 	var r workflow.Reporter = &gentest.RecordReporter{}
 	assert.NilError(t, i.Run(context.Background(), r))
 	assert.DeepEqual(t, keys(i.AsInput()), []string{"app"})
+
+	kept, ok := p.Texts()
+	assert.Assert(t, ok)
+	assert.DeepEqual(t, kept, i.AsInput())
 }
 
 func keys(texts Texts) []string {

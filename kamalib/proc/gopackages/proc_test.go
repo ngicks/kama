@@ -17,7 +17,7 @@ import (
 )
 
 func TestProcParam(t *testing.T) {
-	i := &instance{}
+	i := &instance{proc: &Proc{}}
 
 	assert.NilError(t, i.Param(ProcParam{}))
 	assert.DeepEqual(t, i.param.Patterns, []string{"./..."})
@@ -34,7 +34,7 @@ var brokenModule = map[string]string{
 }
 
 func TestRunAllowTypeErrors(t *testing.T) {
-	i := &instance{}
+	i := &instance{proc: &Proc{}}
 	assert.NilError(t, i.Param(ProcParam{AllowTypeErrors: true}))
 	i.In(stageModule(t, brokenModule))
 
@@ -49,6 +49,10 @@ func TestRunAllowTypeErrors(t *testing.T) {
 		"example.invalid/x/a", "example.invalid/x/b", "example.invalid/x/c",
 	})
 
+	kept, ok := i.proc.Packages()
+	assert.Assert(t, ok)
+	assert.Equal(t, kept, i.AsInput())
+
 	warned := opiter.SlicesValues(r.warnings).
 		Map(warnedPath).
 		CollectSlice()
@@ -60,7 +64,7 @@ func TestRunAllowTypeErrors(t *testing.T) {
 }
 
 func TestRunFailsOnTypeErrors(t *testing.T) {
-	i := &instance{}
+	i := &instance{proc: &Proc{}}
 	assert.NilError(t, i.Param(ProcParam{}))
 	i.In(stageModule(t, brokenModule))
 
@@ -69,7 +73,9 @@ func TestRunFailsOnTypeErrors(t *testing.T) {
 
 	var pkgErrs gopackages.PackageErrors
 	assert.Assert(t, errors.As(err, &pkgErrs), "err: %v", err)
-	assert.Assert(t, i.AsInput().Pkgs == nil)
+
+	_, ok := i.proc.Packages()
+	assert.Assert(t, !ok)
 	assert.Equal(t, len(r.warnings), 0, "%v", r.warnings)
 }
 

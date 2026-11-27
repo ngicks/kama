@@ -16,8 +16,8 @@ var ErrRun = errors.New("workflow: step failed")
 //
 // Each step is instantiated with dryRun unset and has its Param, In, Out,
 // Optional, Run and AsInput called as Proc describes. Run stops at the first failing
-// step and does not start the rest. Once no step is left to run, every proc
-// that was instantiated is cleaned up, in reverse order of first use, even
+// step and does not start the rest. Once no step is left to run, the proc
+// of every step that was started is cleaned up, in reverse order, even
 // when a step failed. The returned error joins the step failure with any
 // CleanUp errors.
 //
@@ -30,12 +30,7 @@ func (g *Graph) Run(ctx context.Context, pc ProgressControl) error {
 	values := map[string]reflect.Value{}
 	prog := &progress{pc: pc}
 
-	// Procs are tracked by kind: a Proc's dynamic type need not be
-	// comparable, so it cannot be a map key itself.
-	var (
-		used   []Proc
-		usedBy = map[string]bool{}
-	)
+	var used []Proc
 
 	var runErr error
 
@@ -47,10 +42,7 @@ func (g *Graph) Run(ctx context.Context, pc ProgressControl) error {
 			break
 		}
 
-		if !usedBy[n.Kind] {
-			usedBy[n.Kind] = true
-			used = append(used, n.Proc)
-		}
+		used = append(used, n.Proc)
 
 		prog.progress(n.Name, progressStart)
 

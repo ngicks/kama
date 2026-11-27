@@ -8,9 +8,13 @@ import (
 
 var ErrInvalidProc = errors.New("workflow: invalid proc")
 
-// Proc is a kind of step, registered under a name as a constructor. Build
-// constructs one Proc per kind a graph uses, and the Proc instantiates once
-// per step of that kind.
+// Proc is one step of a graph. A kind of step is registered under a name
+// as a constructor, and Build constructs one Proc per step. The graph keeps
+// the Proc as long as the graph lives, longer than a run. Each run
+// instantiates the Proc once, and the instance is dropped when the run is
+// done. State that outlives a run, such as the result of the last run that
+// Go code around the graph reads, lives on the Proc behind getter methods.
+// State tied to one run lives on the instance. The package doc tells more.
 //
 // An instance returned by Instantiate has, besides Run, four methods whose
 // types are concrete per proc, so they cannot be part of the Instance
@@ -94,9 +98,10 @@ type Proc interface {
 	//		return &readInstance{}, nil
 	//	}
 	Instantiate(ctx context.Context, dryRun bool) (Instance, error)
-	// CleanUp releases what the proc holds for its instances once every step
-	// is done, such as values handed out through AsInput. An instance's own
-	// per-run state is dropped with the instance after its Run.
+	// CleanUp releases what the proc holds for its instance once every step
+	// of a run is done, such as values handed out through AsInput that hold
+	// open resources. An instance's own state is dropped with the instance
+	// after its Run. A result a caller reads after the run stays.
 	CleanUp(ctx context.Context) error
 }
 

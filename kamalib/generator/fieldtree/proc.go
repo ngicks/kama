@@ -43,38 +43,46 @@ func (p *ProcParam) UnknownKeys() [][]string {
 // Proc draws the trees of the targets of the packages its in loaded. It
 // writes no file. Its AsInput value is the Texts of the run, which a later
 // step names in its in or optional list, as textmod.replace does to put a
-// tree into a help text. It reports the warnings of Generate.
+// tree into a help text. It keeps the texts of the last run, which Texts
+// returns. It reports the warnings of Generate.
 //
 //	Param(ProcParam) error
 //	In(*gopackages.Packages)
 //	Out()
 //	AsInput() Texts
-type Proc struct{}
+type Proc struct {
+	texts Texts
+	drawn bool
+}
 
 // NewProc returns the proc. It is the constructor of the kind
 // fieldtree.text in workflow.DefaultRegistry.
-func NewProc() workflow.Proc { return Proc{} }
+func NewProc() workflow.Proc { return &Proc{} }
 
-func (Proc) ParamType() reflect.Type { return reflect.TypeFor[ProcParam]() }
+// Texts returns the texts the last run drew, and false when no run has
+// drawn them.
+func (p *Proc) Texts() (Texts, bool) { return p.texts, p.drawn }
 
-func (Proc) InTypes() []reflect.Type {
+func (*Proc) ParamType() reflect.Type { return reflect.TypeFor[ProcParam]() }
+
+func (*Proc) InTypes() []reflect.Type {
 	return []reflect.Type{reflect.TypeFor[*gopackages.Packages]()}
 }
 
-func (Proc) OutTypes() []reflect.Type { return nil }
+func (*Proc) OutTypes() []reflect.Type { return nil }
 
-func (Proc) AsInputType() reflect.Type { return reflect.TypeFor[Texts]() }
+func (*Proc) AsInputType() reflect.Type { return reflect.TypeFor[Texts]() }
 
-func (Proc) Instantiate(context.Context, bool) (workflow.Instance, error) {
-	return &instance{}, nil
+func (p *Proc) Instantiate(context.Context, bool) (workflow.Instance, error) {
+	return &instance{proc: p}, nil
 }
 
-func (Proc) CleanUp(context.Context) error { return nil }
+func (*Proc) CleanUp(context.Context) error { return nil }
 
 type instance struct {
+	proc  *Proc
 	param ProcParam
 	pkgs  *gopackages.Packages
-	out   Texts
 }
 
 func (i *instance) Param(p ProcParam) error {
@@ -101,16 +109,21 @@ func (i *instance) In(pkgs *gopackages.Packages) { i.pkgs = pkgs }
 
 func (i *instance) Out() {}
 
-func (i *instance) AsInput() Texts { return i.out }
+func (i *instance) AsInput() Texts { return i.proc.texts }
 
 func (i *instance) Run(_ context.Context, rep workflow.Reporter) error {
+	i.proc.texts, i.proc.drawn = nil, false
+
 	out, err := Generate(Input{
 		Pkgs:     base.SourcePackages(i.pkgs.Pkgs),
 		Types:    i.param.Types,
 		Registry: genext.DefaultRegistry(),
 	}, rep.Warn)
+	if err != nil {
+		return err
+	}
 
-	i.out = out
+	i.proc.texts, i.proc.drawn = out, true
 
-	return err
+	return nil
 }

@@ -53,37 +53,43 @@ func (p *ProcParam) UnknownKeys() [][]string { return unknownkey.Paths(p.Unknown
 // Proc loads packages from the project as its in shows it, generated files
 // included. With ProcParam.AllowTypeErrors, it warns, wrapping
 // ErrPackageErrors, about the errors of each package it keeps, in package
-// path order.
+// path order. It keeps the packages of the last run, which Packages returns.
 //
 //	Param(ProcParam) error
 //	In(*overlayfs.Fs)
 //	Out()
 //	AsInput() *Packages
-type Proc struct{}
+type Proc struct {
+	loaded *Packages
+}
 
 // NewProc returns a new Proc.
-func NewProc() workflow.Proc { return Proc{} }
+func NewProc() workflow.Proc { return &Proc{} }
 
-func (Proc) ParamType() reflect.Type { return reflect.TypeFor[ProcParam]() }
+// Packages returns the packages the last run loaded, and false when no run
+// has loaded any. The AsInput value of the step is the same Packages.
+func (p *Proc) Packages() (*Packages, bool) { return p.loaded, p.loaded != nil }
 
-func (Proc) InTypes() []reflect.Type {
+func (*Proc) ParamType() reflect.Type { return reflect.TypeFor[ProcParam]() }
+
+func (*Proc) InTypes() []reflect.Type {
 	return []reflect.Type{reflect.TypeFor[*overlayfs.Fs]()}
 }
 
-func (Proc) OutTypes() []reflect.Type { return nil }
+func (*Proc) OutTypes() []reflect.Type { return nil }
 
-func (Proc) AsInputType() reflect.Type { return reflect.TypeFor[*Packages]() }
+func (*Proc) AsInputType() reflect.Type { return reflect.TypeFor[*Packages]() }
 
-func (Proc) Instantiate(context.Context, bool) (workflow.Instance, error) {
-	return &instance{}, nil
+func (p *Proc) Instantiate(context.Context, bool) (workflow.Instance, error) {
+	return &instance{proc: p}, nil
 }
 
-func (Proc) CleanUp(context.Context) error { return nil }
+func (*Proc) CleanUp(context.Context) error { return nil }
 
 type instance struct {
+	proc  *Proc
 	param ProcParam
 	fs    *overlayfs.Fs
-	out   Packages
 }
 
 func (i *instance) Param(p ProcParam) error {
@@ -104,9 +110,11 @@ func (i *instance) In(fs *overlayfs.Fs) { i.fs = fs }
 
 func (i *instance) Out() {}
 
-func (i *instance) AsInput() *Packages { return &i.out }
+func (i *instance) AsInput() *Packages { return i.proc.loaded }
 
 func (i *instance) Run(ctx context.Context, rep workflow.Reporter) error {
+	i.proc.loaded = nil
+
 	pkgs, err := gopackages.Load(ctx, i.fs, gopackages.Options{
 		Patterns:        i.param.Patterns,
 		BuildFlags:      i.param.BuildFlags,
@@ -121,7 +129,7 @@ func (i *instance) Run(ctx context.Context, rep workflow.Reporter) error {
 		rep.Warn(fmt.Errorf("%w: %w", ErrPackageErrors, gopackages.PackageErrors{path: errs}))
 	}
 
-	i.out.Pkgs = pkgs
+	i.proc.loaded = &Packages{Pkgs: pkgs}
 
 	return nil
 }
