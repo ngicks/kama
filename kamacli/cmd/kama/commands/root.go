@@ -64,6 +64,7 @@ both. "kama config" prints the resolved configuration.`,
 
 	versionCmd(cmd)
 	configCmd(cmd, &flagConfig)
+	runCmd(cmd, &flagConfig)
 
 	return cmd
 }
