@@ -76,7 +76,9 @@ func writeVersion(ctx context.Context, moduleDir, id string, v exver.Version) er
 		return err
 	}
 
-	if r, ok := records.Lookup(id); !ok || r.After.Literal != strconv.Quote(v.String()) {
+	r, ok := records.Lookup(id)
+	if after, isVer := r.After.Value.(exver.Version); !ok || !isVer ||
+		after.String() != v.String() {
 		return fmt.Errorf("textmod did not set the version tagged %q to %s", id, v)
 	}
 

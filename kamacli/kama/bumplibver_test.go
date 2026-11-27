@@ -319,6 +319,23 @@ func TestBumpLibverNotRepositoryRoot(t *testing.T) {
 	assert.ErrorContains(t, err, "run from the repository root")
 }
 
+// TestBumpLibverRawString releases a version spelled as a raw string,
+// which textmod keeps raw.
+func TestBumpLibverRawString(t *testing.T) {
+	r := newTestRepo(t, map[string]string{
+		"go.mod": "module example.com/m\n\ngo 1.22\n",
+		"internal/libver/libver.go": strings.ReplaceAll(libverSrc("v0.1.0-devel"), `"v0.1.0-devel"`,
+			"`v0.1.0-devel`"),
+	})
+
+	res, err := r.bump(BumpLibverOption{Release: true, Config: BumpLibverConfig{
+		Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
+	}})
+	assert.NilError(t, err)
+	assert.Equal(t, res.New.String(), "v0.1.0")
+	assert.Equal(t, r.version("internal/libver/libver.go"), "`v0.1.1-devel`")
+}
+
 func TestBumpLibverDuplicateId(t *testing.T) {
 	r := newTestRepo(t, map[string]string{
 		"go.mod":      "module example.com/m\n\ngo 1.22\n",
