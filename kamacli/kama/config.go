@@ -41,8 +41,8 @@ var ErrUnknownKey = errors.New("kama: unknown config key")
 // Config is the configuration of kama after every layer is applied:
 // defaults < config file < environment < explicitly set flags.
 //
-// The partial generator of kamalib derives ConfigPartial from it, which
-// every layer decodes into and merges through. The env and envPrefix tags
+// The partial generator of kamalib derives ConfigPartial from it. Every
+// layer decodes into a ConfigPartial and merges through it. The env and envPrefix tags
 // name the variables of the environment layer.
 //
 //kama:partial
@@ -161,7 +161,7 @@ func unknownKeys(path string, p ConfigPartial) []error {
 
 // readConfigFile decodes the file at path into a fresh ConfigPartial. Every
 // format is decoded into plain values first and then into the partial with
-// encoding/json/v2, so the json tags name the keys of each format. An
+// encoding/json/v2. The json tags name the keys of each format. An
 // absent file gives the zero partial.
 func readConfigFile(path string) (ConfigPartial, error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
@@ -193,8 +193,8 @@ func readConfigFile(path string) (ConfigPartial, error) {
 
 // readConfigEnv builds the environment layer. It walks the env and envPrefix
 // tags of Config, collects the present variables under their json keys and
-// decodes them into a ConfigPartial, so the layer goes through the same
-// decoder as the file.
+// decodes them into a ConfigPartial. The layer goes through the decoder of
+// the file.
 func readConfigEnv(lookup func(string) (string, bool)) (ConfigPartial, error) {
 	values, err := envValues(reflect.TypeFor[Config](), EnvPrefix, lookup)
 	if err != nil {

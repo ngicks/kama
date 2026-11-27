@@ -20,7 +20,7 @@
 // [BumpLibver] cuts a release of a Go module. It finds the version by its
 // mark: the string spec tagged //kama:textmod <id>, format="ver" in the
 // packages of the module, with the id libver by default. The textmod
-// generator of kamalib reads and rewrites the spec; [BumpVersion] computes
+// generator of kamalib reads and rewrites the spec. [BumpVersion] computes
 // the new version in Go.
 //
 // The flags give the new version:
@@ -28,7 +28,7 @@
 //	--target major|minor|patch|extra   increment that component, reset the
 //	                                   lower ones to 0, keep the pre-release
 //	--target prerelease                increment the last identifier of the
-//	                                   pre-release, which must be a number
+//	                                   pre-release; it must be a number
 //	--release                          drop the pre-release and the build
 //	                                   metadata, after --target if given
 //	--set <version>                    give the new version instead
@@ -67,7 +67,7 @@
 // config.yml or config.json under os.UserConfigDir()/kama, the first
 // present. A key of the file that names no field is warned about. The
 // variables of the environment are named by the env and envPrefix tags of
-// Config with the prefix KAMA_, as KAMA_BUMP_LIBVER_REMOTE.
+// Config with the prefix KAMA_. KAMA_BUMP_LIBVER_REMOTE sets the remote.
 //
 // # Generated code
 //
@@ -78,7 +78,10 @@
 //	go generate ./kama
 //
 // in kamacli. The go:generate directive of doc.go runs kama-simple of
-// kamalib, not kama itself, since kama needs the generated files to build.
+// kamalib. kama itself needs the generated files to build. The partial
+// generator needs the package kama to type-check: a new field of Config
+// regenerates cleanly, and a renamed or removed field needs its uses in the
+// generated files fixed by hand first.
 package kama
 
 //go:generate go run github.com/ngicks/kama/kamalib/cmd/kama-simple -C ..

@@ -45,9 +45,10 @@ func ParseTarget(s string) (Target, error) {
 //
 // major, minor, patch and extra increment that component and reset every
 // lower component cur has to 0. A component cur lacks is added as exver adds
-// it, so extra on v1.2.3 gives v1.2.3.1. They keep the pre-release and the
+// it: extra on v1.2.3 gives v1.2.3.1. They keep the pre-release and the
 // build metadata. prerelease increments the last dot-separated identifier of
-// the pre-release, which must be a non-negative integer, as rc.1 to rc.2.
+// the pre-release. The identifier must be a non-negative integer: rc.1 gives
+// rc.2.
 // TargetNone changes nothing.
 func BumpVersion(cur exver.Version, target Target, release bool) (exver.Version, error) {
 	next, err := bumpTarget(cur, target)

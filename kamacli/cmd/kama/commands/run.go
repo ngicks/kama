@@ -20,7 +20,7 @@ kamalib ships. The steps read and write the project in the working directory;
 -C changes to another directory first, and the spec path is resolved after
 that change.
 
-The spec is the argument, else run.spec of the config, which defaults to
+The spec is the argument, else run.spec of the config. run.spec defaults to
 kama.yaml. Its extension gives the format: .yaml, .yml, .json or .toml.
 
 Warnings, such as unknown keys of the spec, are printed to stderr and do not

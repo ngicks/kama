@@ -3,8 +3,13 @@
 #
 #	go generate ./kama
 #
-# which runs kama-simple of kamalib rather than kama itself, so a broken or
-# missing generated file of kamacli never stops its own regeneration.
+# The directive runs kama-simple of kamalib. kama itself does not build
+# while a generated file of kamacli is missing.
+#
+# The partial generator needs the package kama to type-check. Adding a field
+# to Config regenerates cleanly. Renaming or removing a field breaks the
+# generated code first: fix the uses in the generated files by hand, then
+# regenerate.
 #
 # It gives Config its partial variant and writes the field tree of Config
 # into the help text of the config subcommand.
@@ -25,7 +30,7 @@ steps:
   tree:
     proc: fieldtree.text
     in: load
-  # The commands import the partial variant, so they are loaded after it is
+  # The commands import the partial variant. They are loaded after it is
   # generated.
   load_commands:
     proc: packages.load
