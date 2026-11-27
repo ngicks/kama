@@ -7,9 +7,10 @@ package libver
 
 // Version is the human-readable version string for the whole module.
 // kama bump-libver finds it by its textmod directive, rewrites it, commits
-// and tags the release, then bumps it to the next development version:
+// and tags the release, then bumps it to the next development version. From
+// the repository root:
 //
-//	go run ./cmd/kama bump-libver kamacli --release
+//	go run ./kamacli/cmd/kama bump-libver --release kamacli
 //
 // Edit by hand only when the release tool is unavailable (e.g. cherry-pick
 // of a release commit).
