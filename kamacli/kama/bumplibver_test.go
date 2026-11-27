@@ -694,3 +694,39 @@ func TestBumpLibverDetachedHead(t *testing.T) {
 	assert.ErrorContains(t, err, "find the branch to push")
 	assert.DeepEqual(t, r.log(), []string{"init"})
 }
+
+func TestBumpLibverReleaseSubjectWithoutVersion(t *testing.T) {
+	r := defaultRepo(t)
+	r.git(r.dir, "commit", "-q", "--allow-empty", "-m", "🔖: release notes")
+
+	_, err := r.bump(BumpLibverOption{Release: true})
+	assert.NilError(t, err)
+	assert.Equal(t, r.git(r.dir, "tag", "--list"), "v0.1.0")
+}
+
+func TestBumpLibverLocalRunsContactNoRemote(t *testing.T) {
+	cases := map[string]BumpLibverOption{
+		"skip-push": {Release: true, Config: BumpLibverConfig{
+			Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
+		}},
+		"no-commit": {Release: true, NoCommit: true},
+	}
+
+	for name, opt := range cases {
+		t.Run(name, func(t *testing.T) {
+			r := defaultRepo(t)
+
+			var calls [][]string
+
+			opt.Git = failingGit(&calls, "none", 1)
+
+			_, err := r.bump(opt)
+			assert.NilError(t, err)
+
+			remote := opiter.WrapSeq(slices.Values(calls)).
+				Filter(func(args []string) bool { return args[0] == "ls-remote" || args[0] == "push" }).
+				Count()
+			assert.Equal(t, remote, 0)
+		})
+	}
+}

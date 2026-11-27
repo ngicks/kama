@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/ngicks/go-common/exver"
+	"github.com/ngicks/opiter"
 )
 
 // BumpLibverOption configures BumpLibver.
@@ -486,7 +487,7 @@ func checkRepository(ctx context.Context, git Git, dir string, res BumpLibverRes
 // leaves the release commit there. Looking further back would mistake an
 // old release the user chose not to push for an unfinished run.
 func checkUnfinished(ctx context.Context, git Git, dir string, res BumpLibverResult) error {
-	out, err := git(ctx, dir, "log", "-2", "--format=%H %s")
+	out, err := git(ctx, dir, "log", "-2", "--first-parent", "--format=%H %s")
 	if err != nil {
 		return err
 	}
@@ -540,14 +541,20 @@ func checkUnfinished(ctx context.Context, git Git, dir string, res BumpLibverRes
 }
 
 // isModuleTag reports whether tag is a tag of the module: <module>/<version>,
-// or <version> with no slash for the root module.
+// or <version> for the root module, with a full version.
 func isModuleTag(module, tag string) bool {
+	v := tag
+
 	if module != "" {
-		rest, ok := strings.CutPrefix(tag, module+"/")
-		return ok && !strings.Contains(rest, "/")
+		var ok bool
+		if v, ok = strings.CutPrefix(tag, module+"/"); !ok {
+			return false
+		}
 	}
 
-	return tag != "" && !strings.Contains(tag, "/")
+	_, err := parseFullVersion(v)
+
+	return err == nil
 }
 
 func hasTag(ctx context.Context, git Git, dir, tag string) (bool, error) {
@@ -570,14 +577,12 @@ func remoteHasTag(ctx context.Context, git Git, dir, remote, tag string) (bool, 
 		return false, fmt.Errorf("look up the tag %s on %s: %w", tag, remote, err)
 	}
 
-	for line := range strings.Lines(out) {
-		_, name, _ := strings.Cut(strings.TrimSpace(line), "\t")
-		if name == ref {
-			return true, nil
-		}
-	}
+	found := opiter.WrapSeq(strings.Lines(out)).
+		ContainsFunc(
+			func(line string) bool { return strings.HasSuffix(strings.TrimSpace(line), "\t"+ref) },
+		)
 
-	return false, nil
+	return found, nil
 }
 
 func currentBranch(ctx context.Context, git Git, dir string) (string, error) {
