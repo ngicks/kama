@@ -144,6 +144,16 @@ func selectTargets(
 	targets := sel.targetsOf(g)
 	sorted := typegraph.SortedNodes(maps.Values(targets))
 
+	// The packages may hold type errors under allow_type_errors. A hole must
+	// fail the run before a check below takes it for the source.
+	if err := base.CheckTargets(maps.Values(targets)); err != nil {
+		return nil, fmt.Errorf("partial: %w", err)
+	}
+
+	if err := sel.checkImplementors(sorted); err != nil {
+		return nil, fmt.Errorf("partial: %w", err)
+	}
+
 	if err := sel.checkMerges(targets); err != nil {
 		return nil, err
 	}

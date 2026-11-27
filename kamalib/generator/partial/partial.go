@@ -202,13 +202,6 @@ func Generate(_ context.Context, env base.Env, in Input) iter.Seq2[base.Output, 
 
 		targets := slices.Collect(maps.Values(sel.targets()))
 
-		// The packages may hold type errors under allow_type_errors. A field
-		// whose type did not resolve must fail the run, not reach the output.
-		if err := base.CheckTargets(slices.Values(targets)); err != nil {
-			yield(nil, fmt.Errorf("partial: %w", err))
-			return
-		}
-
 		// The source files declaring targets, sorted.
 		filenames := slices.Compact(
 			opiter.SlicesValues(targets).

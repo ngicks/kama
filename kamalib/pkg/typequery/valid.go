@@ -16,8 +16,9 @@ var ErrInvalidType = errors.New("typequery: invalid type")
 //
 // It walks the types t spells: elements, keys, the parameters and results
 // of a signature, the fields of a struct literal type, the methods and the
-// embedded types of an interface literal type, the terms of a union and
-// the type arguments of a named type or an alias. It does not walk the
+// embedded types of an interface literal type, the terms of a union, the
+// type arguments of a named type or an alias, and the actual type of an
+// alias. It does not walk the
 // fields or the methods of a named type, so that a type holding a field
 // that does not resolve fails only the generator descending into it, which
 // calls CheckValid on that field.
@@ -57,7 +58,13 @@ func checkValid(t types.Type, seen map[types.Type]bool) error {
 
 		return nil
 	case *types.Alias:
-		return wrap(checkArgs(t.TypeArgs(), seen))
+		if err := checkArgs(t.TypeArgs(), seen); err != nil {
+			return wrap(err)
+		}
+
+		// The alias object resolves even when its right side does not, so
+		// output spelling the alias would hide the hole.
+		return wrap(checkValid(types.Unalias(t), seen))
 	case *types.Named:
 		if b, ok := t.Underlying().(*types.Basic); ok && b.Kind() == types.Invalid {
 			return fmt.Errorf("%w: the underlying type of %s", ErrInvalidType, t)

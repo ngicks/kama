@@ -314,7 +314,11 @@ func checkFields(st *types.Struct, name string, seen map[types.Type]bool) error 
 			return fmt.Errorf("%s.%s: %w", name, f.Name(), err)
 		}
 
-		inner, ok := heldStruct(f.Type())
+		inner, ok, err := heldStruct(f.Type())
+		if err != nil {
+			return fmt.Errorf("%s.%s: %w", name, f.Name(), err)
+		}
+
 		if !ok || seen[inner] {
 			continue
 		}
@@ -330,17 +334,28 @@ func checkFields(st *types.Struct, name string, seen map[types.Type]bool) error 
 }
 
 // heldStruct returns the struct t holds through pointers, slices, arrays
-// and map values.
-func heldStruct(t types.Type) (*types.Struct, bool) {
+// and map values. It returns an error when the underlying type of a type
+// it goes through holds a type that did not resolve: CheckValid does not
+// look below a named type, and the walk draws what it goes through.
+func heldStruct(t types.Type) (*types.Struct, bool, error) {
 	// type P *P holds itself; the walk stops at a type it has seen.
 	seen := map[types.Type]bool{}
 
 	for !seen[t] {
 		seen[t] = true
 
-		switch u := t.Underlying().(type) {
+		u := t.Underlying()
+
+		switch u.(type) {
+		case *types.Pointer, *types.Slice, *types.Array, *types.Map:
+			if err := typequery.CheckValid(u); err != nil {
+				return nil, false, err
+			}
+		}
+
+		switch u := u.(type) {
 		case *types.Struct:
-			return u, true
+			return u, true, nil
 		case *types.Pointer:
 			t = u.Elem()
 		case *types.Slice:
@@ -350,11 +365,11 @@ func heldStruct(t types.Type) (*types.Struct, bool) {
 		case *types.Map:
 			t = u.Elem()
 		default:
-			return nil, false
+			return nil, false, nil
 		}
 	}
 
-	return nil, false
+	return nil, false, nil
 }
 
 // reach asks the first ext.Reacher of the registry claiming t.

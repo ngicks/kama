@@ -289,3 +289,33 @@ func TestTypeErrorsOtherMethod(t *testing.T) {
 	assert.Assert(t, strings.Contains(validateFileOf(t, files), ") Validate("))
 	assert.ErrorIs(t, warnings[0], base.ErrTypeErrors)
 }
+
+// TestTypeErrorsUnresolvedAlias fails on a field of a target whose type is
+// an alias of a type that does not resolve, naming the field. The same
+// aliases resolving generate.
+func TestTypeErrorsUnresolvedAlias(t *testing.T) {
+	for name, decl := range map[string]string{
+		"alias":          "type T = Missing",
+		"alias to a map": "type T = map[string]Missing",
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := "package a\n\n//kama:validate hook=False\ntype A struct {\n\tN string\n\tX T\n}\n\n"
+
+			f, load := gentest.Stage(t, map[string]string{"a/a.go": src + decl + "\n"})
+
+			_, _, err := tolerantFiles(t, f, load, true)
+			assert.ErrorIs(t, err, typequery.ErrInvalidType)
+			assert.ErrorContains(t, err, ".A.X")
+
+			fixed := src + strings.ReplaceAll(decl, "Missing", "int") + "\n"
+			assert.NilError(
+				t,
+				f.Write(t.Context(), path.Join(gentest.InlineDir(t), "a/a.go"), []byte(fixed)),
+			)
+
+			files, _, err := tolerantFiles(t, f, load, false)
+			assert.NilError(t, err)
+			assert.Assert(t, strings.Contains(validateFileOf(t, files), ") Validate("))
+		})
+	}
+}

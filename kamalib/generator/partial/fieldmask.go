@@ -10,6 +10,7 @@ import (
 	"github.com/ngicks/opiter"
 
 	"github.com/ngicks/kama/kamalib/pkg/typegraph"
+	"github.com/ngicks/kama/kamalib/pkg/typequery"
 )
 
 // fieldMaskMethodNames are the methods a partial type with field masks
@@ -330,14 +331,55 @@ func (s *selection) checkUnmaskedEmbedding(n *typegraph.Node) error {
 
 // declaresFieldMask reports whether the partial variant of the implementor
 // named, as its package declares it, has the FieldMask method.
-func declaresFieldMask(named *types.Named) bool {
+func declaresFieldMask(named *types.Named) bool { return fieldMaskMethod(named) != nil }
+
+// fieldMaskMethod returns the FieldMask method of the partial variant of
+// the implementor named, as its package declares it, nil when it has none.
+func fieldMaskMethod(named *types.Named) *types.Func {
 	obj := named.Obj().Pkg().Scope().Lookup(partialName(named.Obj().Name()))
 	if obj == nil {
-		return false
+		return nil
 	}
 
 	m, _, _ := types.LookupFieldOrMethod(obj.Type(), false, obj.Pkg(), "FieldMask")
-	_, ok := m.(*types.Func)
+	fn, _ := m.(*types.Func)
 
-	return ok
+	return fn
+}
+
+// checkImplementors reports each field of the struct targets of sorted
+// holding an implementor whose partial variant declares a FieldMask with a
+// signature that did not resolve. declaresFieldMask takes such a method
+// for one written as the generator writes it, and the generated code then
+// calls it, so the hole must fail the run first.
+func (s *selection) checkImplementors(sorted []*typegraph.Node) error {
+	var errs []error
+
+	for _, n := range sorted {
+		st, ok := n.Detail.Type.Underlying().(*types.Struct)
+		if !ok {
+			continue
+		}
+
+		for v := range st.Fields() {
+			m := s.matchField(n.Detail.Type, v)
+			if !m.implementor {
+				continue
+			}
+
+			fn := fieldMaskMethod(m.named)
+			if fn == nil {
+				continue
+			}
+
+			if err := typequery.CheckValid(fn.Type()); err != nil {
+				errs = append(errs, fmt.Errorf(
+					"%s: field %s of %s: method FieldMask of the partial variant of %s: %w",
+					n.Detail.Pkg.Fset.Position(v.Pos()), v.Name(), n.Id, m.named, err,
+				))
+			}
+		}
+	}
+
+	return errors.Join(errs...)
 }

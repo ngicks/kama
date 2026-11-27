@@ -142,3 +142,104 @@ func TestTypeErrorsUnresolvedField(t *testing.T) {
 	assert.ErrorContains(t, err, ".A.X")
 	assert.ErrorContains(t, err, "a/a.go:6:2")
 }
+
+// TestTypeErrorsUnresolvedAlias fails on a field of a target whose type is
+// an alias of a type that does not resolve, naming the field. The same
+// aliases resolving generate.
+func TestTypeErrorsUnresolvedAlias(t *testing.T) {
+	for name, decl := range map[string]string{
+		"alias":          "type T = Missing",
+		"alias to a map": "type T = map[string]Missing",
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := "package a\n\n//kama:partial\ntype A struct {\n\tN string\n\tX T\n}\n\n"
+
+			f, load := gentest.Stage(t, map[string]string{"a/a.go": src + decl + "\n"})
+
+			_, _, err := tolerantFiles(t, f, load, true)
+			assert.ErrorIs(t, err, typequery.ErrInvalidType)
+			assert.ErrorContains(t, err, ".A.X")
+
+			fixed := src + strings.ReplaceAll(decl, "Missing", "int") + "\n"
+			assert.NilError(
+				t,
+				f.Write(t.Context(), path.Join(gentest.InlineDir(t), "a/a.go"), []byte(fixed)),
+			)
+
+			files, _, err := tolerantFiles(t, f, load, false)
+			assert.NilError(t, err)
+			assert.Assert(t, strings.Contains(partialFileOf(t, files), "type APartial struct"))
+		})
+	}
+}
+
+// TestTypeErrorsInvalidMethods fails on a method partial reads by name
+// whose signature does not resolve, naming the method. The same method
+// resolving generates.
+func TestTypeErrorsInvalidMethods(t *testing.T) {
+	sub := "github.com/ngicks/kama/kamalib/generator/partial/testdata/inline/" +
+		"TestTypeErrorsInvalidMethods_FieldMask_of_an_implementor/sub"
+
+	for _, tc := range []struct {
+		name  string
+		files map[string]string
+		fixed map[string]string
+		// only, when set, is the one directory loaded as a pattern.
+		only string
+		want string
+	}{
+		{
+			name: "UnmarshalText of a flag",
+			files: map[string]string{
+				"a/a.go": "package a\n\n//kama:partial\ntype A struct {\n" +
+					"\t//kama:partial:flag name=\"t\"\n\tT T\n}\n\ntype T int\n\n" +
+					"func (*T) UnmarshalText(b Missing) error { return nil }\n",
+			},
+			fixed: map[string]string{
+				"a/a.go": "package a\n\n//kama:partial\ntype A struct {\n" +
+					"\t//kama:partial:flag name=\"t\"\n\tT T\n}\n\ntype T int\n\n" +
+					"func (*T) UnmarshalText(b []byte) error { return nil }\n",
+			},
+			want: "method UnmarshalText of",
+		},
+		{
+			name: "FieldMask of an implementor",
+			files: map[string]string{
+				"a/a.go": "package a\n\nimport \"" + sub + "\"\n\n" +
+					"//kama:partial\n//kama:partial:fieldmask\ntype A struct{ V sub.S }\n",
+				"sub/sub.go": "package sub\n\ntype S struct{ X int }\n\n" +
+					"//kama:generated kama:partial\ntype SPartial struct{}\n\n" +
+					"func (SPartial) FieldMask() Missing { return nil }\n",
+			},
+			fixed: map[string]string{
+				"sub/sub.go": "package sub\n\ntype S struct{ X int }\n\n" +
+					"//kama:generated kama:partial\ntype SPartial struct{}\n\n" +
+					"func (SPartial) FieldMask() []string { return nil }\n",
+			},
+			only: "a",
+			want: "method FieldMask of the partial variant of",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, load := gentest.Stage(t, tc.files)
+			if tc.only != "" {
+				load.Patterns = []string{"./" + path.Join(gentest.InlineDir(t), tc.only)}
+			}
+
+			_, _, err := tolerantFiles(t, f, load, true)
+			assert.ErrorIs(t, err, typequery.ErrInvalidType)
+			assert.ErrorContains(t, err, tc.want)
+
+			for name, src := range tc.fixed {
+				assert.NilError(
+					t,
+					f.Write(t.Context(), path.Join(gentest.InlineDir(t), name), []byte(src)),
+				)
+			}
+
+			files, _, err := tolerantFiles(t, f, load, false)
+			assert.NilError(t, err)
+			assert.Assert(t, strings.Contains(partialFileOf(t, files), "type APartial struct"))
+		})
+	}
+}

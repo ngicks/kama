@@ -61,6 +61,32 @@ func TestTypeErrorsUnresolvedField(t *testing.T) {
 	assert.ErrorContains(t, err, "C.In.X")
 }
 
+// TestTypeErrorsUnresolvedHeld fails on a field whose type is a named
+// type or an alias holding a type that does not resolve, naming the field.
+// The same fields resolving draw.
+func TestTypeErrorsUnresolvedHeld(t *testing.T) {
+	for name, decl := range map[string]string{
+		"slice":            "type T []Missing",
+		"alias":            "type T = Missing",
+		"alias to a map":   "type T = map[string]Missing",
+		"pointer to slice": "type T *[]Missing",
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := "package a\n\n//kama:fieldtree c\ntype C struct {\n\tN T `json:\"n\"`\n}\n\n"
+
+			_, err := genTolerant(t, map[string]string{"a/a.go": src + decl + "\n"})
+			assert.ErrorIs(t, err, typequery.ErrInvalidType)
+			assert.ErrorContains(t, err, "C.N")
+
+			texts, err := genTolerant(t, map[string]string{
+				"a/a.go": src + strings.ReplaceAll(decl, "Missing", "string") + "\n",
+			})
+			assert.NilError(t, err)
+			assert.Assert(t, strings.Contains(texts["c"], ".N"), texts["c"])
+		})
+	}
+}
+
 // TestTypeErrorsSetting runs the proc in a graph whose defaults set
 // allow_type_errors. The step drawing with the default warns and draws, and
 // a step setting it to false fails, without an unknown key either way.

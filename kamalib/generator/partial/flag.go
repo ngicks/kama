@@ -241,6 +241,14 @@ func (p *mapper) flag(n *typegraph.Node, v *types.Var, m match) (*flagField, err
 
 	f := &flagField{flagOption: o, field: v.Name()}
 
+	// setKind takes an UnmarshalText whose signature did not resolve for no
+	// method at all, and the flag would parse the text form wrongly.
+	if sel := types.NewMethodSet(types.NewPointer(t)).Lookup(nil, "UnmarshalText"); sel != nil {
+		if err := typequery.CheckValid(sel.Type()); err != nil {
+			return nil, bad("method UnmarshalText of %s: %w", t, err)
+		}
+	}
+
 	want, ok := f.setKind(t)
 	if !ok {
 		return nil, bad("unsupported type %s", t)
