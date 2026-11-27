@@ -1,10 +1,9 @@
 // Package versioninfo combines a project-supplied version string with the
 // VCS / build info embedded by `go build` (via runtime/debug.ReadBuildInfo).
 //
-// The project's version constant lives in internal/libver/libver.go
-// (rewritten by the bump-libver release tool,
-// github.com/ngicks/go-common/tools/bump-libver). Callers pass that
-// constant into ReadVersionInfo to get the full picture.
+// The project's version constant lives in internal/libver/libver.go, and
+// kama bump-libver rewrites it. Callers pass that constant into
+// ReadVersionInfo to get the full picture.
 package versioninfo
 
 import "runtime/debug"
