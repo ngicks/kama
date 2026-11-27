@@ -71,7 +71,9 @@
 // partial generator of kamalib derives from [Config], and the layers merge
 // through its Merge method. The config file is $KAMA_CONF or config.yaml,
 // config.yml or config.json under os.UserConfigDir()/kama, the first
-// present. A key of the file that names no field is warned about. The
+// present. A key of the file that names no field is warned about. A null
+// value, such as a key without a value or a section whose keys are all
+// commented out, counts as absent and keeps the lower layer. The
 // variables of the environment are named by the env and envPrefix tags of
 // Config with the prefix KAMA_. KAMA_BUMP_LIBVER_REMOTE sets the remote.
 //

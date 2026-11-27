@@ -36,6 +36,37 @@ func TestLoadConfigDefaults(t *testing.T) {
 	assert.DeepEqual(t, cfg, DefaultConfig())
 }
 
+// TestLoadConfigNullSection passes the flags as the commands do: a defined
+// partial setting nothing.
+func TestLoadConfigNullSection(t *testing.T) {
+	files := map[string]string{
+		"config.yaml": "bump_libver:\n  # id: x\nrun:\n",
+		"config.json": `{"run": null, "bump_libver": {"id": null, "remote": "upstream"}}`,
+	}
+
+	for name, content := range files {
+		t.Run(name, func(t *testing.T) {
+			cfg, warnings, err := LoadConfig(LoadConfigOption{
+				Path:      writeFile(t, name, content),
+				LookupEnv: lookupIn(nil),
+				Flags: ConfigPartial{
+					Run:        und.Defined(RunConfigPartial{}),
+					BumpLibver: und.Defined(BumpLibverConfigPartial{}),
+				},
+			})
+			assert.NilError(t, err)
+			assert.Equal(t, len(warnings), 0)
+
+			want := DefaultConfig()
+			if name == "config.json" {
+				want.BumpLibver.Remote = "upstream"
+			}
+
+			assert.DeepEqual(t, cfg, want)
+		})
+	}
+}
+
 func TestLoadConfigLayers(t *testing.T) {
 	path := writeFile(t, "config.yaml", `
 run:
@@ -83,7 +114,7 @@ func TestLoadConfigUnknownKeys(t *testing.T) {
 	path := writeFile(
 		t,
 		"config.json",
-		`{"nope": 1, "run": {"spek": "x"}, "bump_libver": {"idd": "y"}}`,
+		`{"nope": 1, "run": {"spek": "x"}, "bump_libver": {"idd": "y", "remot": null}}`,
 	)
 
 	cfg, warnings, err := LoadConfig(LoadConfigOption{Path: path, LookupEnv: lookupIn(nil)})
@@ -101,6 +132,7 @@ func TestLoadConfigUnknownKeys(t *testing.T) {
 		"kama: unknown config key: " + path + ": nope",
 		"kama: unknown config key: " + path + ": run.spek",
 		"kama: unknown config key: " + path + ": bump_libver.idd",
+		"kama: unknown config key: " + path + ": bump_libver.remot",
 	})
 }
 
