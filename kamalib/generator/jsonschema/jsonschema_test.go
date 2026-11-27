@@ -85,6 +85,13 @@ func TestGenerateRejects(t *testing.T) {
 			"give the Go field name ValidateField",
 		},
 		{
+			"member getter named like the getter of the unknown member",
+			`{"oneOf":[{"title":"Unknown","type":"string"},{"type":"integer"}]}`,
+			ErrConflict,
+			"the getter of member 0 and the getter of the unknown member both give the Go " +
+				"member name GetUnknown",
+		},
+		{
 			"empty property name",
 			`{"type":"object","properties":{"":{}}}`,
 			ErrUnsupported,
@@ -358,6 +365,34 @@ func TestGenerateRootType(t *testing.T) {
 				assert.Assert(t, strings.Contains(string(files[0].Content), want), want)
 			}
 		})
+	}
+}
+
+// TestGenerateWrapperNames checks that the wrapper of a member of a union
+// keeps clear of a type named by the plain concatenation of the union and
+// the member.
+func TestGenerateWrapperNames(t *testing.T) {
+	var doc jsonschema.Schema
+	assert.NilError(t, jsonv2.Unmarshal([]byte(`{
+		"type":"object",
+		"properties":{"p":{"$ref":"#/$defs/Pet"},"c":{"$ref":"#/$defs/PetCat"}},
+		"$defs":{
+			"Pet":{"oneOf":[{"$ref":"#/$defs/Cat"},{"type":"string"}]},
+			"Cat":{"type":"object"},
+			"PetCat":{"type":"object"}
+		}
+	}`), &doc))
+
+	files, _, err := generateFiles(&doc, Options{Package: "p", TypeName: "Root"})
+	assert.NilError(t, err)
+
+	for _, want := range []string{
+		"type Pet_Cat struct {",
+		"type PetCat struct {",
+		"func (v Pet) GetCat() opt.Option[Cat] {",
+		"func (v Pet) GetString() opt.Option[string] {",
+	} {
+		assert.Assert(t, strings.Contains(string(files[0].Content), want), want)
 	}
 }
 

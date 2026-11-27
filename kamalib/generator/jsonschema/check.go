@@ -579,7 +579,7 @@ func checkNames(doc *jsonschema.Schema, opts Options) error {
 		switch {
 		case union(s):
 			declare(name+"Kind", ptr)
-			declare(name+"Unknown", ptr)
+			declare(unknownName(name), ptr)
 
 			for i := range members(s) {
 				m, err := memberName(doc, opts, ptr, i)
@@ -588,8 +588,10 @@ func checkNames(doc *jsonschema.Schema, opts Options) error {
 					continue
 				}
 
-				declare(name+m, ptr)
+				declare(wrapperName(name, m), ptr)
 			}
+
+			errs = append(errs, holderNames(doc, opts, ptr, s)...)
 		case stringEnum(s):
 			for i := range s.Enum {
 				c, err := enumConst(doc, opts, ptr, i)
@@ -608,6 +610,45 @@ func checkNames(doc *jsonschema.Schema, opts Options) error {
 	}
 
 	return errors.Join(errs...)
+}
+
+// holderNames reports the members of the holder of the union at ptr that
+// share a Go name: its field Kind, its methods and the getters of its
+// members.
+func holderNames(doc *jsonschema.Schema, opts Options, ptr string, s *jsonschema.Schema) []error {
+	var errs []error
+
+	taken := map[string]string{"Kind": "the field"}
+	for _, m := range methodNames {
+		taken[m] = "a method"
+	}
+
+	add := func(name, what string) {
+		if first, ok := taken[name]; ok {
+			errs = append(errs, fmt.Errorf(
+				"%w: #%s: %s and %s both give the Go member name %s of the union holder",
+				ErrConflict, ptr, first, what, name,
+			))
+
+			return
+		}
+
+		taken[name] = what
+	}
+
+	for i := range members(s) {
+		// checkNames reports the error of a member name already.
+		m, err := memberName(doc, opts, ptr, i)
+		if err != nil {
+			continue
+		}
+
+		add(getterName(m), "the getter of member "+strconv.Itoa(i))
+	}
+
+	add(getterName("Unknown"), "the getter of the unknown member")
+
+	return errs
 }
 
 // fieldNames reports the fields of the struct or product at ptr, or of its

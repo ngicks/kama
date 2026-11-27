@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T08:31:02Z
+// generated: 2026-11-27T09:58:34Z
 
 package decodecost
 
@@ -178,9 +178,9 @@ func (v *Negated) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *ChosenNonNegative) Validate(stopOnFirstError bool) error {
+func (v *Chosen_NonNegative) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ChosenNonNegative")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *Chosen_NonNegative")
 	}
 	var errs []error
 	if err := validator.Field(v.NonNegative.Validate(stopOnFirstError), "NonNegative"); err != nil {
@@ -199,9 +199,9 @@ func (v *ChosenNonNegative) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *ChosenNonNegative) ValidateShallow(stopOnFirstError bool) error {
+func (v *Chosen_NonNegative) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *ChosenNonNegative")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *Chosen_NonNegative")
 	}
 	return nil
 }
@@ -210,9 +210,9 @@ func (v *ChosenNonNegative) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *ChosenNegative) Validate(stopOnFirstError bool) error {
+func (v *Chosen_Negative) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ChosenNegative")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *Chosen_Negative")
 	}
 	var errs []error
 	if err := validator.Field(v.Negative.Validate(stopOnFirstError), "Negative"); err != nil {
@@ -231,9 +231,9 @@ func (v *ChosenNegative) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *ChosenNegative) ValidateShallow(stopOnFirstError bool) error {
+func (v *Chosen_Negative) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *ChosenNegative")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *Chosen_Negative")
 	}
 	return nil
 }
@@ -242,7 +242,7 @@ func (v *ChosenNegative) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v chosenNonNegativeProbe) Validate(stopOnFirstError bool) error {
+func (v chosen_NonNegativeProbe) Validate(stopOnFirstError bool) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, nil, rawjson.Property("a", func(m jsontext.Value) error {
 		return kamaValidateAll(stopOnFirstError, rawjson.Kind(m, "integer"), rawjson.Compare(m, ">=", "0"))
@@ -260,7 +260,7 @@ func (v chosenNonNegativeProbe) Validate(stopOnFirstError bool) error {
 // tell unevaluatedProperties and unevaluatedItems. A nil ev records nothing.
 //
 //kama:generated kama:validate
-func (v chosenNonNegativeProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
+func (v chosen_NonNegativeProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, ev, rawjson.Property("a", func(m jsontext.Value) error {
 		return kamaValidateAll(stopOnFirstError, rawjson.Kind(m, "integer"), rawjson.Compare(m, ">=", "0"))
@@ -277,7 +277,7 @@ func (v chosenNonNegativeProbe) ValidateEvaluated(stopOnFirstError bool, ev *raw
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v chosenNegativeProbe) Validate(stopOnFirstError bool) error {
+func (v chosen_NegativeProbe) Validate(stopOnFirstError bool) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, nil, rawjson.Property("a", func(m jsontext.Value) error {
 		return kamaValidateAll(stopOnFirstError, rawjson.Kind(m, "integer"), rawjson.Compare(m, "<=", "-1"))
@@ -295,7 +295,7 @@ func (v chosenNegativeProbe) Validate(stopOnFirstError bool) error {
 // tell unevaluatedProperties and unevaluatedItems. A nil ev records nothing.
 //
 //kama:generated kama:validate
-func (v chosenNegativeProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
+func (v chosen_NegativeProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, ev, rawjson.Property("a", func(m jsontext.Value) error {
 		return kamaValidateAll(stopOnFirstError, rawjson.Kind(m, "integer"), rawjson.Compare(m, "<=", "-1"))

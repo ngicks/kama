@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-26T08:16:07Z
+// generated: 2026-11-27T09:59:10Z
 
 package validation
 
@@ -242,7 +242,7 @@ type OrderPick struct {
 	Kind OrderPickKind
 }
 
-// OrderPickKind is implemented by OrderPickOption1 and OrderPickOption2
+// OrderPickKind is implemented by OrderPick_Option1 and OrderPick_Option2
 // only.
 //
 //kama:generated kama:jsonschema
@@ -250,91 +250,118 @@ type OrderPickKind interface {
 	isOrderPickKind()
 }
 
-// OrderPickOption1 holds the Option1 member of OrderPick.
+// OrderPick_Option1 holds the Option1 member of OrderPick.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type OrderPickOption1 struct {
+type OrderPick_Option1 struct {
 	Option1 OrderPickOption1Value
 }
 
-// isOrderPickKind marks OrderPickOption1 as a OrderPickKind.
+// isOrderPickKind marks OrderPick_Option1 as a OrderPickKind.
 //
 //kama:generated kama:jsonschema
-func (OrderPickOption1) isOrderPickKind() {}
+func (OrderPick_Option1) isOrderPickKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v OrderPickOption1) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v OrderPick_Option1) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Option1)
 }
 
-// OrderPickOption2 holds the Option2 member of OrderPick.
+// OrderPick_Option2 holds the Option2 member of OrderPick.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type OrderPickOption2 struct {
+type OrderPick_Option2 struct {
 	Option2 OrderPickOption2Value
 }
 
-// isOrderPickKind marks OrderPickOption2 as a OrderPickKind.
+// isOrderPickKind marks OrderPick_Option2 as a OrderPickKind.
 //
 //kama:generated kama:jsonschema
-func (OrderPickOption2) isOrderPickKind() {}
+func (OrderPick_Option2) isOrderPickKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v OrderPickOption2) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v OrderPick_Option2) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Option2)
 }
 
-// OrderPickUnknown holds a value of OrderPick that no member decodes, or
+// OrderPick_Unknown holds a value of OrderPick that no member decodes, or
 // that two members decode. UnmarshalJSONFrom yields it instead of failing,
 // and Validate reports it with the reasons decoding left in it.
 // MarshalJSONTo writes Value as it is.
 //
 //kama:generated kama:jsonschema
-type OrderPickUnknown struct {
+type OrderPick_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isOrderPickKind marks OrderPickUnknown as a OrderPickKind.
+// isOrderPickKind marks OrderPick_Unknown as a OrderPickKind.
 //
 //kama:generated kama:jsonschema
-func (OrderPickUnknown) isOrderPickKind() {}
+func (OrderPick_Unknown) isOrderPickKind() {}
+
+// GetOption1 returns the Option1 member v holds in OrderPick_Option1, or
+// none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v OrderPick) GetOption1() opt.Option[OrderPickOption1Value] {
+	k, ok := v.Kind.(OrderPick_Option1)
+	return opt.FromOk(k.Option1, ok)
+}
+
+// GetOption2 returns the Option2 member v holds in OrderPick_Option2, or
+// none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v OrderPick) GetOption2() opt.Option[OrderPickOption2Value] {
+	k, ok := v.Kind.(OrderPick_Option2)
+	return opt.FromOk(k.Option2, ok)
+}
+
+// GetUnknown returns the raw value v holds in OrderPick_Unknown, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v OrderPick) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(OrderPick_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v OrderPick) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case OrderPickOption1, OrderPickOption2:
+	case OrderPick_Option1, OrderPick_Option2:
 		return json.MarshalEncode(enc, k)
-	case OrderPickUnknown:
+	case OrderPick_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "OrderPick holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. OrderPickUnknown
+// of its wrapper, which the validator generator writes. OrderPick_Unknown
 // and a nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v OrderPick) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case OrderPickOption1:
+	case OrderPick_Option1:
 		return k.Validate(stopOnFirstError)
-	case OrderPickOption2:
+	case OrderPick_Option2:
 		return k.Validate(stopOnFirstError)
-	case OrderPickUnknown:
+	case OrderPick_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "OrderPick holds no member")
@@ -342,14 +369,14 @@ func (v OrderPick) Validate(stopOnFirstError bool) error {
 
 // ValidateShallow is Validate for a decoded OrderPick. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports OrderPickUnknown and a nil Kind only.
+// ValidateShallow reports OrderPick_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v OrderPick) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case OrderPickOption1, OrderPickOption2:
+	case OrderPick_Option1, OrderPick_Option2:
 		return nil
-	case OrderPickUnknown:
+	case OrderPick_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "OrderPick holds no member")
@@ -358,7 +385,7 @@ func (v OrderPick) ValidateShallow(stopOnFirstError bool) error {
 // UnmarshalJSONFrom decodes v from the only member the value matches. A
 // member matches when it decodes the value and its wrapper passes
 // ValidateShallow. A value no member matches, or two members match, gives
-// OrderPickUnknown, which Validate reports. A member failing on a stub of
+// OrderPick_Unknown, which Validate reports. A member failing on a stub of
 // the validator generator gives the error of the stub, since the stub tells
 // nothing of the value.
 //
@@ -376,14 +403,14 @@ func (v *OrderPick) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 			errs = append(errs, fmt.Errorf("member Option1: %w", err))
 		} else {
-			if err := (&OrderPickOption1{Option1: m}).ValidateShallow(false); err != nil {
+			if err := (&OrderPick_Option1{Option1: m}).ValidateShallow(false); err != nil {
 				errs = append(errs, fmt.Errorf("member Option1: %w", err))
 			} else {
 				if found != nil {
-					*v = OrderPick{Kind: OrderPickUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Option1", name)}}
+					*v = OrderPick{Kind: OrderPick_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Option1", name)}}
 					return nil
 				}
-				found, name = OrderPickOption1{Option1: m}, "Option1"
+				found, name = OrderPick_Option1{Option1: m}, "Option1"
 			}
 		}
 	}
@@ -392,19 +419,19 @@ func (v *OrderPick) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 			errs = append(errs, fmt.Errorf("member Option2: %w", err))
 		} else {
-			if err := (&OrderPickOption2{Option2: m}).ValidateShallow(false); err != nil {
+			if err := (&OrderPick_Option2{Option2: m}).ValidateShallow(false); err != nil {
 				errs = append(errs, fmt.Errorf("member Option2: %w", err))
 			} else {
 				if found != nil {
-					*v = OrderPick{Kind: OrderPickUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Option2", name)}}
+					*v = OrderPick{Kind: OrderPick_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Option2", name)}}
 					return nil
 				}
-				found, name = OrderPickOption2{Option2: m}, "Option2"
+				found, name = OrderPick_Option2{Option2: m}, "Option2"
 			}
 		}
 	}
 	if found == nil {
-		*v = OrderPick{Kind: OrderPickUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
+		*v = OrderPick{Kind: OrderPick_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
 		if err := kamaJsonschemaStubbed(errs); err != nil {
 			return err
 		}

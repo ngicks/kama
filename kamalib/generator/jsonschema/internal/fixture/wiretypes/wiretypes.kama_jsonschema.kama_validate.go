@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T08:16:10Z
+// generated: 2026-11-27T09:59:13Z
 
 package wiretypes
 
@@ -95,9 +95,9 @@ func (v *Root) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootEitherInteger) Validate(stopOnFirstError bool) error {
+func (v *RootEither_Integer) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootEitherInteger")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootEither_Integer")
 	}
 	return nil
 }
@@ -107,7 +107,7 @@ func (v *RootEitherInteger) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *RootEitherInteger) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootEither_Integer) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -115,9 +115,9 @@ func (v *RootEitherInteger) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootEitherString) Validate(stopOnFirstError bool) error {
+func (v *RootEither_String) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootEitherString")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootEither_String")
 	}
 	return nil
 }
@@ -127,7 +127,7 @@ func (v *RootEitherString) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *RootEitherString) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootEither_String) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -135,9 +135,9 @@ func (v *RootEitherString) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootListArray) Validate(stopOnFirstError bool) error {
+func (v *RootList_Array) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootListArray")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootList_Array")
 	}
 	return nil
 }
@@ -147,7 +147,7 @@ func (v *RootListArray) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *RootListArray) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootList_Array) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -155,9 +155,9 @@ func (v *RootListArray) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootListString) Validate(stopOnFirstError bool) error {
+func (v *RootList_String) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootListString")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootList_String")
 	}
 	return nil
 }
@@ -167,7 +167,7 @@ func (v *RootListString) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *RootListString) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootList_String) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 

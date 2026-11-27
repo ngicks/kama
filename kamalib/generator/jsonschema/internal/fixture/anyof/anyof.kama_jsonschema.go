@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-26T08:15:22Z
+// generated: 2026-11-27T09:58:32Z
 
 package anyof
 
@@ -70,121 +70,157 @@ type DocValue struct {
 	Kind DocValueKind
 }
 
-// DocValueKind is implemented by DocValueString, DocValueNull and
-// DocValueInteger only.
+// DocValueKind is implemented by DocValue_String, DocValue_Null and
+// DocValue_Integer only.
 //
 //kama:generated kama:jsonschema
 type DocValueKind interface {
 	isDocValueKind()
 }
 
-// DocValueString holds the String member of DocValue.
+// DocValue_String holds the String member of DocValue.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type DocValueString struct {
+type DocValue_String struct {
 	String string
 }
 
-// isDocValueKind marks DocValueString as a DocValueKind.
+// isDocValueKind marks DocValue_String as a DocValueKind.
 //
 //kama:generated kama:jsonschema
-func (DocValueString) isDocValueKind() {}
+func (DocValue_String) isDocValueKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v DocValueString) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v DocValue_String) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.String)
 }
 
-// DocValueNull holds the Null member of DocValue.
+// DocValue_Null holds the Null member of DocValue.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type DocValueNull struct{}
+type DocValue_Null struct{}
 
-// isDocValueKind marks DocValueNull as a DocValueKind.
+// isDocValueKind marks DocValue_Null as a DocValueKind.
 //
 //kama:generated kama:jsonschema
-func (DocValueNull) isDocValueKind() {}
+func (DocValue_Null) isDocValueKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v DocValueNull) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v DocValue_Null) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return enc.WriteToken(jsontext.Null)
 }
 
-// DocValueInteger holds the Integer member of DocValue.
+// DocValue_Integer holds the Integer member of DocValue.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type DocValueInteger struct {
+type DocValue_Integer struct {
 	Integer int64
 }
 
-// isDocValueKind marks DocValueInteger as a DocValueKind.
+// isDocValueKind marks DocValue_Integer as a DocValueKind.
 //
 //kama:generated kama:jsonschema
-func (DocValueInteger) isDocValueKind() {}
+func (DocValue_Integer) isDocValueKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v DocValueInteger) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v DocValue_Integer) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Integer)
 }
 
-// DocValueUnknown holds a value of DocValue that no member decodes.
+// DocValue_Unknown holds a value of DocValue that no member decodes.
 // UnmarshalJSONFrom yields it instead of failing, and Validate reports it
 // with the reasons decoding left in it. MarshalJSONTo writes Value as it
 // is.
 //
 //kama:generated kama:jsonschema
-type DocValueUnknown struct {
+type DocValue_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isDocValueKind marks DocValueUnknown as a DocValueKind.
+// isDocValueKind marks DocValue_Unknown as a DocValueKind.
 //
 //kama:generated kama:jsonschema
-func (DocValueUnknown) isDocValueKind() {}
+func (DocValue_Unknown) isDocValueKind() {}
+
+// GetString returns the String member v holds in DocValue_String, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v DocValue) GetString() opt.Option[string] {
+	k, ok := v.Kind.(DocValue_String)
+	return opt.FromOk(k.String, ok)
+}
+
+// GetNull returns some when v holds DocValue_Null, which stands for null,
+// or none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v DocValue) GetNull() opt.Option[struct{}] {
+	_, ok := v.Kind.(DocValue_Null)
+	return opt.FromOk(struct{}{}, ok)
+}
+
+// GetInteger returns the Integer member v holds in DocValue_Integer, or
+// none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v DocValue) GetInteger() opt.Option[int64] {
+	k, ok := v.Kind.(DocValue_Integer)
+	return opt.FromOk(k.Integer, ok)
+}
+
+// GetUnknown returns the raw value v holds in DocValue_Unknown, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v DocValue) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(DocValue_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v DocValue) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case DocValueString, DocValueNull, DocValueInteger:
+	case DocValue_String, DocValue_Null, DocValue_Integer:
 		return json.MarshalEncode(enc, k)
-	case DocValueUnknown:
+	case DocValue_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "DocValue holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. DocValueUnknown and
-// a nil Kind are errors.
+// of its wrapper, which the validator generator writes. DocValue_Unknown
+// and a nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v DocValue) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case DocValueString:
+	case DocValue_String:
 		return k.Validate(stopOnFirstError)
-	case DocValueNull:
+	case DocValue_Null:
 		return k.Validate(stopOnFirstError)
-	case DocValueInteger:
+	case DocValue_Integer:
 		return k.Validate(stopOnFirstError)
-	case DocValueUnknown:
+	case DocValue_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
 	}
 	return validator.New(validator.ErrNil, "DocValue holds no member")
@@ -192,14 +228,14 @@ func (v DocValue) Validate(stopOnFirstError bool) error {
 
 // ValidateShallow is Validate for a decoded DocValue. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports DocValueUnknown and a nil Kind only.
+// ValidateShallow reports DocValue_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v DocValue) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case DocValueString, DocValueNull, DocValueInteger:
+	case DocValue_String, DocValue_Null, DocValue_Integer:
 		return nil
-	case DocValueUnknown:
+	case DocValue_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
 	}
 	return validator.New(validator.ErrNil, "DocValue holds no member")
@@ -207,7 +243,7 @@ func (v DocValue) ValidateShallow(stopOnFirstError bool) error {
 
 // UnmarshalJSONFrom decodes v from the first member the value matches. A
 // member matches when it decodes the value and its wrapper passes
-// ValidateShallow. A value no member matches gives DocValueUnknown, which
+// ValidateShallow. A value no member matches gives DocValue_Unknown, which
 // Validate reports. A member failing on a stub of the validator generator
 // gives the error of the stub, since the stub tells nothing of the value.
 //
@@ -226,17 +262,17 @@ func (v *DocValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 			if m, err := wire.String.Value(w); err != nil {
 				errs = append(errs, fmt.Errorf("member String: %w", err))
 			} else {
-				if err := (&DocValueString{String: m}).ValidateShallow(false); err != nil {
+				if err := (&DocValue_String{String: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member String: %w", err))
 				} else {
-					*v = DocValue{Kind: DocValueString{String: m}}
+					*v = DocValue{Kind: DocValue_String{String: m}}
 					return nil
 				}
 			}
 		}
 	}
 	if raw.Kind() == jsontext.KindNull {
-		*v = DocValue{Kind: DocValueNull{}}
+		*v = DocValue{Kind: DocValue_Null{}}
 		return nil
 	}
 	if raw.Kind() == jsontext.KindNumber {
@@ -247,16 +283,16 @@ func (v *DocValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 			if m, err := wire.Int64.Value(w); err != nil {
 				errs = append(errs, fmt.Errorf("member Integer: %w", err))
 			} else {
-				if err := (&DocValueInteger{Integer: m}).ValidateShallow(false); err != nil {
+				if err := (&DocValue_Integer{Integer: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Integer: %w", err))
 				} else {
-					*v = DocValue{Kind: DocValueInteger{Integer: m}}
+					*v = DocValue{Kind: DocValue_Integer{Integer: m}}
 					return nil
 				}
 			}
 		}
 	}
-	*v = DocValue{Kind: DocValueUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOr, errs)}}
+	*v = DocValue{Kind: DocValue_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOr, errs)}}
 	if err := kamaJsonschemaStubbed(errs); err != nil {
 		return err
 	}
@@ -271,147 +307,174 @@ type Label struct {
 	Kind LabelKind
 }
 
-// LabelKind is implemented by LabelNamed and LabelTagged only.
+// LabelKind is implemented by Label_Named and Label_Tagged only.
 //
 //kama:generated kama:jsonschema
 type LabelKind interface {
 	isLabelKind()
 }
 
-// LabelNamed holds the Named member of Label.
+// Label_Named holds the Named member of Label.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type LabelNamed struct {
+type Label_Named struct {
 	Named Named
 }
 
-// isLabelKind marks LabelNamed as a LabelKind.
+// isLabelKind marks Label_Named as a LabelKind.
 //
 //kama:generated kama:jsonschema
-func (LabelNamed) isLabelKind() {}
+func (Label_Named) isLabelKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v LabelNamed) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Label_Named) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Named)
 }
 
-// LabelTagged holds the Tagged member of Label.
+// Label_Tagged holds the Tagged member of Label.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type LabelTagged struct {
+type Label_Tagged struct {
 	Tagged Tagged
 }
 
-// isLabelKind marks LabelTagged as a LabelKind.
+// isLabelKind marks Label_Tagged as a LabelKind.
 //
 //kama:generated kama:jsonschema
-func (LabelTagged) isLabelKind() {}
+func (Label_Tagged) isLabelKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v LabelTagged) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Label_Tagged) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Tagged)
 }
 
-// LabelUnknown holds a value of Label that no member decodes.
+// Label_Unknown holds a value of Label that no member decodes.
 // UnmarshalJSONFrom yields it instead of failing, and Validate reports it
 // with the reasons decoding left in it. MarshalJSONTo writes Value as it
 // is.
 //
 //kama:generated kama:jsonschema
-type LabelUnknown struct {
+type Label_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isLabelKind marks LabelUnknown as a LabelKind.
+// isLabelKind marks Label_Unknown as a LabelKind.
 //
 //kama:generated kama:jsonschema
-func (LabelUnknown) isLabelKind() {}
+func (Label_Unknown) isLabelKind() {}
+
+// GetNamed returns the Named member v holds in Label_Named, or none when v
+// holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Label) GetNamed() opt.Option[Named] {
+	k, ok := v.Kind.(Label_Named)
+	return opt.FromOk(k.Named, ok)
+}
+
+// GetTagged returns the Tagged member v holds in Label_Tagged, or none when
+// v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Label) GetTagged() opt.Option[Tagged] {
+	k, ok := v.Kind.(Label_Tagged)
+	return opt.FromOk(k.Tagged, ok)
+}
+
+// GetUnknown returns the raw value v holds in Label_Unknown, or none when v
+// holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Label) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(Label_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v Label) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case LabelNamed, LabelTagged:
+	case Label_Named, Label_Tagged:
 		return json.MarshalEncode(enc, k)
-	case LabelUnknown:
+	case Label_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "Label holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. LabelUnknown and a
+// of its wrapper, which the validator generator writes. Label_Unknown and a
 // nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v Label) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case LabelNamed:
+	case Label_Named:
 		return k.Validate(stopOnFirstError)
-	case LabelTagged:
+	case Label_Tagged:
 		return k.Validate(stopOnFirstError)
-	case LabelUnknown:
+	case Label_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
 	}
 	return validator.New(validator.ErrNil, "Label holds no member")
 }
 
-// labelNamedProbe is the raw value the union at #/$defs/Label tests before
+// label_NamedProbe is the raw value the union at #/$defs/Label tests before
 // decoding it as its Named member. Its validators are the keywords of the
 // member that need no decoding of a nested value, so a value they reject
 // costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("name", kind("string")))
-type labelNamedProbe jsontext.Value
+type label_NamedProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v labelNamedProbe) RawJson() jsontext.Value {
+func (v label_NamedProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
-// labelTaggedProbe is the raw value the union at #/$defs/Label tests before
-// decoding it as its Tagged member. Its validators are the keywords of the
-// member that need no decoding of a nested value, so a value they reject
-// costs no decoding.
+// label_TaggedProbe is the raw value the union at #/$defs/Label tests
+// before decoding it as its Tagged member. Its validators are the keywords
+// of the member that need no decoding of a nested value, so a value they
+// reject costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("name", kind("string")), field("tag", kind("string")))
-type labelTaggedProbe jsontext.Value
+type label_TaggedProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v labelTaggedProbe) RawJson() jsontext.Value {
+func (v label_TaggedProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
 // ValidateShallow is Validate for a decoded Label. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports LabelUnknown and a nil Kind only.
+// ValidateShallow reports Label_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v Label) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case LabelNamed, LabelTagged:
+	case Label_Named, Label_Tagged:
 		return nil
-	case LabelUnknown:
+	case Label_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
 	}
 	return validator.New(validator.ErrNil, "Label holds no member")
@@ -419,7 +482,7 @@ func (v Label) ValidateShallow(stopOnFirstError bool) error {
 
 // UnmarshalJSONFrom decodes v from the first member the value matches. A
 // member matches when it decodes the value and its wrapper passes
-// ValidateShallow. A value no member matches gives LabelUnknown, which
+// ValidateShallow. A value no member matches gives Label_Unknown, which
 // Validate reports. A member failing on a stub of the validator generator
 // gives the error of the stub, since the stub tells nothing of the value.
 //
@@ -431,40 +494,40 @@ func (v *Label) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 	var errs []error
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaHasMembers(raw, "name") {
-		if err := labelNamedProbe(raw).Validate(false); err != nil {
+		if err := label_NamedProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member Named: %w", err))
 		} else {
 			var m Named
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member Named: %w", err))
 			} else {
-				if err := (&LabelNamed{Named: m}).ValidateShallow(false); err != nil {
+				if err := (&Label_Named{Named: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Named: %w", err))
 				} else {
-					*v = Label{Kind: LabelNamed{Named: m}}
+					*v = Label{Kind: Label_Named{Named: m}}
 					return nil
 				}
 			}
 		}
 	}
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaHasMembers(raw, "tag") {
-		if err := labelTaggedProbe(raw).Validate(false); err != nil {
+		if err := label_TaggedProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member Tagged: %w", err))
 		} else {
 			var m Tagged
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member Tagged: %w", err))
 			} else {
-				if err := (&LabelTagged{Tagged: m}).ValidateShallow(false); err != nil {
+				if err := (&Label_Tagged{Tagged: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Tagged: %w", err))
 				} else {
-					*v = Label{Kind: LabelTagged{Tagged: m}}
+					*v = Label{Kind: Label_Tagged{Tagged: m}}
 					return nil
 				}
 			}
 		}
 	}
-	*v = Label{Kind: LabelUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOr, errs)}}
+	*v = Label{Kind: Label_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOr, errs)}}
 	if err := kamaJsonschemaStubbed(errs); err != nil {
 		return err
 	}

@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-26T08:15:51Z
+// generated: 2026-11-27T09:58:57Z
 
 package prefilter
 
@@ -26,147 +26,174 @@ type Shape struct {
 	Kind ShapeKind
 }
 
-// ShapeKind is implemented by ShapeCircle and ShapeSquare only.
+// ShapeKind is implemented by Shape_Circle and Shape_Square only.
 //
 //kama:generated kama:jsonschema
 type ShapeKind interface {
 	isShapeKind()
 }
 
-// ShapeCircle holds the Circle member of Shape.
+// Shape_Circle holds the Circle member of Shape.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type ShapeCircle struct {
+type Shape_Circle struct {
 	Circle Circle
 }
 
-// isShapeKind marks ShapeCircle as a ShapeKind.
+// isShapeKind marks Shape_Circle as a ShapeKind.
 //
 //kama:generated kama:jsonschema
-func (ShapeCircle) isShapeKind() {}
+func (Shape_Circle) isShapeKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v ShapeCircle) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Shape_Circle) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Circle)
 }
 
-// ShapeSquare holds the Square member of Shape.
+// Shape_Square holds the Square member of Shape.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type ShapeSquare struct {
+type Shape_Square struct {
 	Square Square
 }
 
-// isShapeKind marks ShapeSquare as a ShapeKind.
+// isShapeKind marks Shape_Square as a ShapeKind.
 //
 //kama:generated kama:jsonschema
-func (ShapeSquare) isShapeKind() {}
+func (Shape_Square) isShapeKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v ShapeSquare) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Shape_Square) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Square)
 }
 
-// ShapeUnknown holds a value of Shape that no member decodes, or that two
+// Shape_Unknown holds a value of Shape that no member decodes, or that two
 // members decode. UnmarshalJSONFrom yields it instead of failing, and
 // Validate reports it with the reasons decoding left in it. MarshalJSONTo
 // writes Value as it is.
 //
 //kama:generated kama:jsonschema
-type ShapeUnknown struct {
+type Shape_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isShapeKind marks ShapeUnknown as a ShapeKind.
+// isShapeKind marks Shape_Unknown as a ShapeKind.
 //
 //kama:generated kama:jsonschema
-func (ShapeUnknown) isShapeKind() {}
+func (Shape_Unknown) isShapeKind() {}
+
+// GetCircle returns the Circle member v holds in Shape_Circle, or none when
+// v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Shape) GetCircle() opt.Option[Circle] {
+	k, ok := v.Kind.(Shape_Circle)
+	return opt.FromOk(k.Circle, ok)
+}
+
+// GetSquare returns the Square member v holds in Shape_Square, or none when
+// v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Shape) GetSquare() opt.Option[Square] {
+	k, ok := v.Kind.(Shape_Square)
+	return opt.FromOk(k.Square, ok)
+}
+
+// GetUnknown returns the raw value v holds in Shape_Unknown, or none when v
+// holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Shape) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(Shape_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v Shape) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case ShapeCircle, ShapeSquare:
+	case Shape_Circle, Shape_Square:
 		return json.MarshalEncode(enc, k)
-	case ShapeUnknown:
+	case Shape_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "Shape holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. ShapeUnknown and a
+// of its wrapper, which the validator generator writes. Shape_Unknown and a
 // nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v Shape) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case ShapeCircle:
+	case Shape_Circle:
 		return k.Validate(stopOnFirstError)
-	case ShapeSquare:
+	case Shape_Square:
 		return k.Validate(stopOnFirstError)
-	case ShapeUnknown:
+	case Shape_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Shape holds no member")
 }
 
-// shapeCircleProbe is the raw value the union at # tests before decoding it
-// as its Circle member. Its validators are the keywords of the member that
-// need no decoding of a nested value, so a value they reject costs no
+// shape_CircleProbe is the raw value the union at # tests before decoding
+// it as its Circle member. Its validators are the keywords of the member
+// that need no decoding of a nested value, so a value they reject costs no
 // decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("kind", const("circle")), field("radius", kind("number")))
-type shapeCircleProbe jsontext.Value
+type shape_CircleProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v shapeCircleProbe) RawJson() jsontext.Value {
+func (v shape_CircleProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
-// shapeSquareProbe is the raw value the union at # tests before decoding it
-// as its Square member. Its validators are the keywords of the member that
-// need no decoding of a nested value, so a value they reject costs no
+// shape_SquareProbe is the raw value the union at # tests before decoding
+// it as its Square member. Its validators are the keywords of the member
+// that need no decoding of a nested value, so a value they reject costs no
 // decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("side", kind("number")))
-type shapeSquareProbe jsontext.Value
+type shape_SquareProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v shapeSquareProbe) RawJson() jsontext.Value {
+func (v shape_SquareProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
 // ValidateShallow is Validate for a decoded Shape. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports ShapeUnknown and a nil Kind only.
+// ValidateShallow reports Shape_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v Shape) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case ShapeCircle, ShapeSquare:
+	case Shape_Circle, Shape_Square:
 		return nil
-	case ShapeUnknown:
+	case Shape_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Shape holds no member")
@@ -175,7 +202,7 @@ func (v Shape) ValidateShallow(stopOnFirstError bool) error {
 // UnmarshalJSONFrom decodes v from the only member the value matches. A
 // member matches when it decodes the value and its wrapper passes
 // ValidateShallow. A value no member matches, or two members match, gives
-// ShapeUnknown, which Validate reports. A member failing on a stub of the
+// Shape_Unknown, which Validate reports. A member failing on a stub of the
 // validator generator gives the error of the stub, since the stub tells
 // nothing of the value.
 //
@@ -189,47 +216,47 @@ func (v *Shape) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var name string
 	var errs []error
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaMemberEquals(raw, "kind", "\"circle\"") && kamaJsonschemaHasMembers(raw, "kind", "radius") {
-		if err := shapeCircleProbe(raw).Validate(false); err != nil {
+		if err := shape_CircleProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member Circle: %w", err))
 		} else {
 			var m Circle
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member Circle: %w", err))
 			} else {
-				if err := (&ShapeCircle{Circle: m}).ValidateShallow(false); err != nil {
+				if err := (&Shape_Circle{Circle: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Circle: %w", err))
 				} else {
 					if found != nil {
-						*v = Shape{Kind: ShapeUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Circle", name)}}
+						*v = Shape{Kind: Shape_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Circle", name)}}
 						return nil
 					}
-					found, name = ShapeCircle{Circle: m}, "Circle"
+					found, name = Shape_Circle{Circle: m}, "Circle"
 				}
 			}
 		}
 	}
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaOnlyMembers(raw, "side") {
-		if err := shapeSquareProbe(raw).Validate(false); err != nil {
+		if err := shape_SquareProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member Square: %w", err))
 		} else {
 			var m Square
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member Square: %w", err))
 			} else {
-				if err := (&ShapeSquare{Square: m}).ValidateShallow(false); err != nil {
+				if err := (&Shape_Square{Square: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Square: %w", err))
 				} else {
 					if found != nil {
-						*v = Shape{Kind: ShapeUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Square", name)}}
+						*v = Shape{Kind: Shape_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Square", name)}}
 						return nil
 					}
-					found, name = ShapeSquare{Square: m}, "Square"
+					found, name = Shape_Square{Square: m}, "Square"
 				}
 			}
 		}
 	}
 	if found == nil {
-		*v = Shape{Kind: ShapeUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
+		*v = Shape{Kind: Shape_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
 		if err := kamaJsonschemaStubbed(errs); err != nil {
 			return err
 		}

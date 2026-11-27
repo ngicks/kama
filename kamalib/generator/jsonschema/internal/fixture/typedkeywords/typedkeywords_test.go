@@ -79,7 +79,7 @@ func TestShape(t *testing.T) {
 	assert.NilError(t, json.Unmarshal([]byte(`{"r": 1}`), &v))
 	assert.NilError(t, v.Validate(false))
 
-	circle, ok := v.Kind.(ShapeCircle)
+	circle, ok := v.Kind.(Shape_Circle)
 	assert.Assert(t, ok, "%T", v.Kind)
 	assert.Equal(t, circle.Circle.R, 1.0)
 
@@ -90,10 +90,10 @@ func TestShape(t *testing.T) {
 		assert.Assert(t, v.Validate(false) != nil, text)
 	}
 
-	assert.NilError(t, Shape{Kind: ShapeSquare{Square: Square{Side: 2}}}.Validate(false))
+	assert.NilError(t, Shape{Kind: Shape_Square{Square: Square{Side: 2}}}.Validate(false))
 	assert.ErrorIs(
 		t,
-		Shape{Kind: ShapeCircle{Circle: Circle{R: 0}}}.Validate(false),
+		Shape{Kind: Shape_Circle{Circle: Circle{R: 0}}}.Validate(false),
 		validator.ErrNot,
 	)
 }

@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T08:15:50Z
+// generated: 2026-11-27T09:58:56Z
 
 package oneofoverlap
 
@@ -12,9 +12,9 @@ import "github.com/ngicks/kama/kamaruntime/validator"
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *EitherLeft) Validate(stopOnFirstError bool) error {
+func (v *Either_Left) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *EitherLeft")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *Either_Left")
 	}
 	var errs []error
 	if err := validator.Field(v.Left.Validate(stopOnFirstError), "Left"); err != nil {
@@ -33,9 +33,9 @@ func (v *EitherLeft) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *EitherLeft) ValidateShallow(stopOnFirstError bool) error {
+func (v *Either_Left) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *EitherLeft")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *Either_Left")
 	}
 	return nil
 }
@@ -44,9 +44,9 @@ func (v *EitherLeft) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *EitherRight) Validate(stopOnFirstError bool) error {
+func (v *Either_Right) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *EitherRight")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *Either_Right")
 	}
 	var errs []error
 	if err := validator.Field(v.Right.Validate(stopOnFirstError), "Right"); err != nil {
@@ -65,9 +65,9 @@ func (v *EitherRight) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *EitherRight) ValidateShallow(stopOnFirstError bool) error {
+func (v *Either_Right) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *EitherRight")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *Either_Right")
 	}
 	return nil
 }

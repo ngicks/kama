@@ -35,8 +35,29 @@ func TestDecodeValues(t *testing.T) {
 	var v Cell
 	assert.NilError(t, json.Unmarshal([]byte(`{"value":3,"label":null}`), &v))
 
-	assert.Equal(t, v.Value.Kind, CellValueKind(CellValueInteger{Integer: 3}))
-	assert.Equal(t, v.Label, opt.Some(CellLabel{Kind: CellLabelNull{}}))
+	assert.Equal(t, v.Value.Kind, CellValueKind(CellValue_Integer{Integer: 3}))
+	assert.Equal(t, v.Label, opt.Some(CellLabel{Kind: CellLabel_Null{}}))
+}
+
+func TestAccessorsOfNullMember(t *testing.T) {
+	cases := []struct {
+		name string
+		v    CellLabel
+		null opt.Option[struct{}]
+		num  opt.Option[float64]
+	}{
+		{name: "zero holder"},
+		{name: "null", v: CellLabel{Kind: CellLabel_Null{}}, null: opt.Some(struct{}{})},
+		{name: "number", v: CellLabel{Kind: CellLabel_Number{Number: 1.5}}, num: opt.Some(1.5)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.v.GetNull(), tc.null)
+			assert.Equal(t, tc.v.GetNumber(), tc.num)
+			assert.Assert(t, tc.v.GetString().IsNone())
+			assert.Assert(t, tc.v.GetUnknown().IsNone())
+		})
+	}
 }
 
 func TestDecodeError(t *testing.T) {

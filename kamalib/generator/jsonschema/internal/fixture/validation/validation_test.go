@@ -19,7 +19,7 @@ func TestDecodeValid(t *testing.T) {
 	assert.NilError(t, json.Unmarshal([]byte(valid), &v))
 
 	assert.DeepEqual(t, v.Typed.Value().AdditionalProperties, map[string]OrderTypedValue{"m": 3})
-	assert.DeepEqual(t, v.Pick.Value().Kind, OrderPickKind(OrderPickOption2{Option2: "abcd"}))
+	assert.DeepEqual(t, v.Pick.Value().Kind, OrderPickKind(OrderPick_Option2{Option2: "abcd"}))
 
 	out, err := json.Marshal(v)
 	assert.NilError(t, err)
@@ -134,7 +134,7 @@ func TestUnknownMember(t *testing.T) {
 	var p OrderPick
 	assert.NilError(t, json.Unmarshal([]byte(`"abc"`), &p))
 
-	u, ok := p.Kind.(OrderPickUnknown)
+	u, ok := p.Kind.(OrderPick_Unknown)
 	assert.Assert(t, ok, "%T", p.Kind)
 	assert.Equal(t, string(u.Value), `"abc"`)
 
@@ -147,8 +147,11 @@ func TestUnknownMember(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, string(out), `"abc"`)
 
-	assert.ErrorIs(t, OrderPick{Kind: OrderPickUnknown{Value: jsontext.Value(`1`)}}.Validate(false),
-		validator.ErrOneOf)
+	assert.ErrorIs(
+		t,
+		OrderPick{Kind: OrderPick_Unknown{Value: jsontext.Value(`1`)}}.Validate(false),
+		validator.ErrOneOf,
+	)
 	assert.ErrorIs(t, OrderPick{}.Validate(false), validator.ErrNil)
 }
 

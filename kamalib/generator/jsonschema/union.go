@@ -37,7 +37,7 @@ func unionSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 	}
 
 	wrappers := opiter.SlicesValues(names).
-		Map(func(m string) string { return name + m }).
+		Map(func(m string) string { return wrapperName(name, m) }).
 		CollectSlice()
 
 	kind := name + "Kind"
@@ -98,7 +98,7 @@ func unionSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 		)
 	}
 
-	unknown := name + "Unknown"
+	unknown := unknownName(name)
 
 	steps = append(steps,
 		lang.Line(docComment(unknown+" holds a value of "+name+" that no member decodes"+
@@ -112,6 +112,8 @@ func unionSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 		lang.Line(docComment("is"+kind+" marks "+unknown+" as a "+kind+".")),
 		lang.Stmt("func (%s) is%s() {}", unknown, kind),
 	)
+
+	steps = append(steps, accessorSteps(doc, opts, ptr)...)
 
 	unknownErr := lang.Stmt(
 		"return kamaJsonschemaUnknownMember(%s, k.err)", noMatchKind(s),
@@ -183,6 +185,73 @@ func unionSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 	return append(steps, unionUnmarshal(doc, opts, ptr))
 }
 
+// accessorSteps returns the methods of the holder of the union at ptr that
+// read one member without a type switch on Kind: a getter per member and
+// one for the unknown wrapper.
+func accessorSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
+	s, err := at(doc, ptr)
+	if err != nil {
+		return []genStep{lang.Fail(err)}
+	}
+
+	name, err := typeName(doc, opts, ptr)
+	if err != nil {
+		return []genStep{lang.Fail(err)}
+	}
+
+	unknown := unknownName(name)
+
+	getter := func(m, w string, t genExpr, field, text string) genStep {
+		return lang.DocFunc(
+			docComment(getterName(m)+" returns "+text+", or none when v holds another member "+
+				"or none."),
+			lang.Expr("func (v %s) %s() %s[%s]", name, getterName(m), q(optPath, "Option"), t),
+			lang.Stmt("k, ok := v.Kind.(%s)", w),
+			lang.Stmt("return %s(k.%s, ok)", q(optPath, "FromOk"), field),
+		)
+	}
+
+	var steps []genStep
+
+	for i := range members(s) {
+		m, err := memberName(doc, opts, ptr, i)
+		if err != nil {
+			return []genStep{lang.Fail(err)}
+		}
+
+		w := wrapperName(name, m)
+
+		if isNullMember(doc, ptr, i) {
+			// A null member holds no value, so its getter reports only
+			// whether v holds it.
+			steps = append(steps, lang.DocFunc(
+				docComment(getterName(m)+" returns some when v holds "+w+", which stands for "+
+					"null, or none when v holds another member or none."),
+				lang.Expr(
+					"func (v %s) %s() %s[struct{}]",
+					name,
+					getterName(m),
+					q(optPath, "Option"),
+				),
+				lang.Stmt("_, ok := v.Kind.(%s)", w),
+				lang.Stmt("return %s(struct{}{}, ok)", q(optPath, "FromOk")),
+			))
+
+			continue
+		}
+
+		steps = append(steps, getter(
+			m, w, unionMemberType(doc, opts, ptr, i), m,
+			"the "+m+" member v holds in "+w,
+		))
+	}
+
+	return append(steps, getter(
+		"Unknown", unknown, q(jsontextPath, "Value"), "Value",
+		"the raw value v holds in "+unknown,
+	))
+}
+
 // unionUnmarshal returns UnmarshalJSONFrom of the union at ptr: the members
 // the value may match decode it in schema order, and with Options.Validate
 // a member decoding it must pass the Validate of its wrapper too. An anyOf
@@ -208,7 +277,7 @@ func unionUnmarshal(doc *jsonschema.Schema, opts Options, ptr string) genStep {
 	// and the unknown member keeps a copy.
 	setUnknown := func(reason genExpr) genStep {
 		return lang.Stmt(
-			"*v = %s{Kind: %sUnknown{Value: raw.Clone(), err: %s}}", name, name, reason,
+			"*v = %s{Kind: %s{Value: raw.Clone(), err: %s}}", name, unknownName(name), reason,
 		)
 	}
 	body := []genStep{
@@ -231,9 +300,9 @@ func unionUnmarshal(doc *jsonschema.Schema, opts Options, ptr string) genStep {
 			return lang.Fail(err)
 		}
 
-		kind := lang.Expr("%s{%s: m}", name+m, m)
+		kind := lang.Expr("%s{%s: m}", wrapperName(name, m), m)
 		if isNullMember(doc, ptr, i) {
-			kind = lang.Expr("%s{}", name+m)
+			kind = lang.Expr("%s{}", wrapperName(name, m))
 		}
 
 		found := lang.Steps(
@@ -309,7 +378,10 @@ func unionUnmarshal(doc *jsonschema.Schema, opts Options, ptr string) genStep {
 
 			if probeArgs(doc, opts, ptr, i) != nil {
 				then = lang.If(
-					lang.Expr("err := %s(raw).Validate(false); err != nil", probeName(name+m)),
+					lang.Expr(
+						"err := %s(raw).Validate(false); err != nil",
+						probeName(wrapperName(name, m)),
+					),
 					failed,
 					then,
 				)
@@ -359,8 +431,8 @@ func unionUnmarshal(doc *jsonschema.Schema, opts Options, ptr string) genStep {
 		both = ", or two members match,"
 	}
 
-	text += " A value no member matches" + both + " gives " + name +
-		"Unknown, which Validate reports."
+	text += " A value no member matches" + both + " gives " + unknownName(name) +
+		", which Validate reports."
 
 	if opts.Validate {
 		text += " A member failing on a stub of the validator generator gives the error of " +

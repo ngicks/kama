@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T10:12:36Z
+// generated: 2026-11-27T09:59:11Z
 
 package validation
 
@@ -365,9 +365,9 @@ func (v OrderTypedValue) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *OrderPickOption1) Validate(stopOnFirstError bool) error {
+func (v *OrderPick_Option1) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *OrderPickOption1")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *OrderPick_Option1")
 	}
 	var errs []error
 	if err := validator.Field(v.Option1.Validate(stopOnFirstError), "Option1"); err != nil {
@@ -386,9 +386,9 @@ func (v *OrderPickOption1) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *OrderPickOption1) ValidateShallow(stopOnFirstError bool) error {
+func (v *OrderPick_Option1) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *OrderPickOption1")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *OrderPick_Option1")
 	}
 	return nil
 }
@@ -397,9 +397,9 @@ func (v *OrderPickOption1) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *OrderPickOption2) Validate(stopOnFirstError bool) error {
+func (v *OrderPick_Option2) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *OrderPickOption2")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *OrderPick_Option2")
 	}
 	var errs []error
 	if err := validator.Field(v.Option2.Validate(stopOnFirstError), "Option2"); err != nil {
@@ -418,9 +418,9 @@ func (v *OrderPickOption2) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *OrderPickOption2) ValidateShallow(stopOnFirstError bool) error {
+func (v *OrderPick_Option2) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *OrderPickOption2")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *OrderPick_Option2")
 	}
 	return nil
 }

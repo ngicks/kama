@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T08:15:34Z
+// generated: 2026-11-27T09:58:41Z
 
 package multikind
 
@@ -67,9 +67,9 @@ func (v *Cell) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *CellValueString) Validate(stopOnFirstError bool) error {
+func (v *CellValue_String) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellValueString")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellValue_String")
 	}
 	return nil
 }
@@ -79,7 +79,7 @@ func (v *CellValueString) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *CellValueString) ValidateShallow(stopOnFirstError bool) error {
+func (v *CellValue_String) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -87,9 +87,9 @@ func (v *CellValueString) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *CellValueInteger) Validate(stopOnFirstError bool) error {
+func (v *CellValue_Integer) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellValueInteger")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellValue_Integer")
 	}
 	return nil
 }
@@ -99,7 +99,7 @@ func (v *CellValueInteger) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *CellValueInteger) ValidateShallow(stopOnFirstError bool) error {
+func (v *CellValue_Integer) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -107,9 +107,9 @@ func (v *CellValueInteger) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *CellValueBoolean) Validate(stopOnFirstError bool) error {
+func (v *CellValue_Boolean) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellValueBoolean")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellValue_Boolean")
 	}
 	return nil
 }
@@ -119,7 +119,7 @@ func (v *CellValueBoolean) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *CellValueBoolean) ValidateShallow(stopOnFirstError bool) error {
+func (v *CellValue_Boolean) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -127,9 +127,9 @@ func (v *CellValueBoolean) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *CellLabelString) Validate(stopOnFirstError bool) error {
+func (v *CellLabel_String) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellLabelString")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellLabel_String")
 	}
 	return nil
 }
@@ -139,7 +139,7 @@ func (v *CellLabelString) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *CellLabelString) ValidateShallow(stopOnFirstError bool) error {
+func (v *CellLabel_String) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -147,9 +147,9 @@ func (v *CellLabelString) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *CellLabelNumber) Validate(stopOnFirstError bool) error {
+func (v *CellLabel_Number) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellLabelNumber")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellLabel_Number")
 	}
 	return nil
 }
@@ -159,7 +159,7 @@ func (v *CellLabelNumber) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *CellLabelNumber) ValidateShallow(stopOnFirstError bool) error {
+func (v *CellLabel_Number) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -167,9 +167,9 @@ func (v *CellLabelNumber) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *CellLabelNull) Validate(stopOnFirstError bool) error {
+func (v *CellLabel_Null) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellLabelNull")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellLabel_Null")
 	}
 	return nil
 }
@@ -179,6 +179,6 @@ func (v *CellLabelNull) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *CellLabelNull) ValidateShallow(stopOnFirstError bool) error {
+func (v *CellLabel_Null) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }

@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T08:16:06Z
+// generated: 2026-11-27T09:59:09Z
 
 package typedkeywords
 
@@ -146,9 +146,9 @@ func (v OrderKind) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *ShapeCircle) Validate(stopOnFirstError bool) error {
+func (v *Shape_Circle) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ShapeCircle")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *Shape_Circle")
 	}
 	var errs []error
 	if err := rawjson.Encoded((*v), func(m jsontext.Value) error {
@@ -177,9 +177,9 @@ func (v *ShapeCircle) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *ShapeCircle) ValidateShallow(stopOnFirstError bool) error {
+func (v *Shape_Circle) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *ShapeCircle")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *Shape_Circle")
 	}
 	var errs []error
 	if err := rawjson.Encoded((*v), func(m jsontext.Value) error {
@@ -199,9 +199,9 @@ func (v *ShapeCircle) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *ShapeSquare) Validate(stopOnFirstError bool) error {
+func (v *Shape_Square) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ShapeSquare")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *Shape_Square")
 	}
 	var errs []error
 	if err := rawjson.Encoded((*v), func(m jsontext.Value) error {
@@ -230,9 +230,9 @@ func (v *ShapeSquare) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *ShapeSquare) ValidateShallow(stopOnFirstError bool) error {
+func (v *Shape_Square) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *ShapeSquare")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *Shape_Square")
 	}
 	var errs []error
 	if err := rawjson.Encoded((*v), func(m jsontext.Value) error {
@@ -252,7 +252,7 @@ func (v *ShapeSquare) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v shapeCircleProbe) Validate(stopOnFirstError bool) error {
+func (v shape_CircleProbe) Validate(stopOnFirstError bool) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, nil, rawjson.Property("r", func(m jsontext.Value) error {
 		return rawjson.Kind(m, "number")
@@ -270,7 +270,7 @@ func (v shapeCircleProbe) Validate(stopOnFirstError bool) error {
 // tell unevaluatedProperties and unevaluatedItems. A nil ev records nothing.
 //
 //kama:generated kama:validate
-func (v shapeCircleProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
+func (v shape_CircleProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, ev, rawjson.Property("r", func(m jsontext.Value) error {
 		return rawjson.Kind(m, "number")
@@ -287,7 +287,7 @@ func (v shapeCircleProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.E
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v shapeSquareProbe) Validate(stopOnFirstError bool) error {
+func (v shape_SquareProbe) Validate(stopOnFirstError bool) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, nil, rawjson.Property("side", func(m jsontext.Value) error {
 		return rawjson.Kind(m, "number")
@@ -305,7 +305,7 @@ func (v shapeSquareProbe) Validate(stopOnFirstError bool) error {
 // tell unevaluatedProperties and unevaluatedItems. A nil ev records nothing.
 //
 //kama:generated kama:validate
-func (v shapeSquareProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
+func (v shape_SquareProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, ev, rawjson.Property("side", func(m jsontext.Value) error {
 		return rawjson.Kind(m, "number")

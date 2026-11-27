@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T10:12:03Z
+// generated: 2026-11-27T09:58:36Z
 
 package decoding
 
@@ -151,9 +151,9 @@ func (v *Root) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootUPoint) Validate(stopOnFirstError bool) error {
+func (v *RootU_Point) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootUPoint")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootU_Point")
 	}
 	var errs []error
 	if err := validator.Field(v.Point.Validate(stopOnFirstError), "Point"); err != nil {
@@ -172,9 +172,9 @@ func (v *RootUPoint) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *RootUPoint) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootU_Point) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *RootUPoint")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *RootU_Point")
 	}
 	return nil
 }
@@ -183,9 +183,9 @@ func (v *RootUPoint) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootUString) Validate(stopOnFirstError bool) error {
+func (v *RootU_String) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootUString")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootU_String")
 	}
 	return nil
 }
@@ -195,7 +195,7 @@ func (v *RootUString) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *RootUString) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootU_String) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -203,7 +203,7 @@ func (v *RootUString) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v rootUPointProbe) Validate(stopOnFirstError bool) error {
+func (v rootU_PointProbe) Validate(stopOnFirstError bool) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, nil, rawjson.Property("x", func(m jsontext.Value) error {
 		return kamaValidateAll(stopOnFirstError, rawjson.Kind(m, "integer"), rawjson.Compare(m, ">=", "0"))
@@ -223,7 +223,7 @@ func (v rootUPointProbe) Validate(stopOnFirstError bool) error {
 // tell unevaluatedProperties and unevaluatedItems. A nil ev records nothing.
 //
 //kama:generated kama:validate
-func (v rootUPointProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
+func (v rootU_PointProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, ev, rawjson.Property("x", func(m jsontext.Value) error {
 		return kamaValidateAll(stopOnFirstError, rawjson.Kind(m, "integer"), rawjson.Compare(m, ">=", "0"))
@@ -337,9 +337,9 @@ func (v *RootAllOption2) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootTwiceObject) Validate(stopOnFirstError bool) error {
+func (v *RootTwice_Object) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootTwiceObject")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootTwice_Object")
 	}
 	var errs []error
 	if err := validator.Field(v.Object.Validate(stopOnFirstError), "Object"); err != nil {
@@ -358,9 +358,9 @@ func (v *RootTwiceObject) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *RootTwiceObject) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootTwice_Object) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *RootTwiceObject")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *RootTwice_Object")
 	}
 	return nil
 }
@@ -369,9 +369,9 @@ func (v *RootTwiceObject) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootTwiceString) Validate(stopOnFirstError bool) error {
+func (v *RootTwice_String) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootTwiceString")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootTwice_String")
 	}
 	return nil
 }
@@ -381,7 +381,7 @@ func (v *RootTwiceString) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *RootTwiceString) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootTwice_String) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 

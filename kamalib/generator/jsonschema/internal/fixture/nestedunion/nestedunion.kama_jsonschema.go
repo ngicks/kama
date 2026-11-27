@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-26T08:15:35Z
+// generated: 2026-11-27T09:58:42Z
 
 package nestedunion
 
@@ -70,146 +70,174 @@ type Any struct {
 	Kind AnyKind
 }
 
-// AnyKind is implemented by AnyAnyLeft and AnyAnyRight only.
+// AnyKind is implemented by Any_AnyLeft and Any_AnyRight only.
 //
 //kama:generated kama:jsonschema
 type AnyKind interface {
 	isAnyKind()
 }
 
-// AnyAnyLeft holds the AnyLeft member of Any.
+// Any_AnyLeft holds the AnyLeft member of Any.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type AnyAnyLeft struct {
+type Any_AnyLeft struct {
 	AnyLeft AnyLeft
 }
 
-// isAnyKind marks AnyAnyLeft as a AnyKind.
+// isAnyKind marks Any_AnyLeft as a AnyKind.
 //
 //kama:generated kama:jsonschema
-func (AnyAnyLeft) isAnyKind() {}
+func (Any_AnyLeft) isAnyKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v AnyAnyLeft) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Any_AnyLeft) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.AnyLeft)
 }
 
-// AnyAnyRight holds the AnyRight member of Any.
+// Any_AnyRight holds the AnyRight member of Any.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type AnyAnyRight struct {
+type Any_AnyRight struct {
 	AnyRight AnyRight
 }
 
-// isAnyKind marks AnyAnyRight as a AnyKind.
+// isAnyKind marks Any_AnyRight as a AnyKind.
 //
 //kama:generated kama:jsonschema
-func (AnyAnyRight) isAnyKind() {}
+func (Any_AnyRight) isAnyKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v AnyAnyRight) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Any_AnyRight) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.AnyRight)
 }
 
-// AnyUnknown holds a value of Any that no member decodes. UnmarshalJSONFrom
-// yields it instead of failing, and Validate reports it with the reasons
-// decoding left in it. MarshalJSONTo writes Value as it is.
+// Any_Unknown holds a value of Any that no member decodes.
+// UnmarshalJSONFrom yields it instead of failing, and Validate reports it
+// with the reasons decoding left in it. MarshalJSONTo writes Value as it
+// is.
 //
 //kama:generated kama:jsonschema
-type AnyUnknown struct {
+type Any_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isAnyKind marks AnyUnknown as a AnyKind.
+// isAnyKind marks Any_Unknown as a AnyKind.
 //
 //kama:generated kama:jsonschema
-func (AnyUnknown) isAnyKind() {}
+func (Any_Unknown) isAnyKind() {}
+
+// GetAnyLeft returns the AnyLeft member v holds in Any_AnyLeft, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Any) GetAnyLeft() opt.Option[AnyLeft] {
+	k, ok := v.Kind.(Any_AnyLeft)
+	return opt.FromOk(k.AnyLeft, ok)
+}
+
+// GetAnyRight returns the AnyRight member v holds in Any_AnyRight, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Any) GetAnyRight() opt.Option[AnyRight] {
+	k, ok := v.Kind.(Any_AnyRight)
+	return opt.FromOk(k.AnyRight, ok)
+}
+
+// GetUnknown returns the raw value v holds in Any_Unknown, or none when v
+// holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Any) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(Any_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v Any) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case AnyAnyLeft, AnyAnyRight:
+	case Any_AnyLeft, Any_AnyRight:
 		return json.MarshalEncode(enc, k)
-	case AnyUnknown:
+	case Any_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "Any holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. AnyUnknown and a
+// of its wrapper, which the validator generator writes. Any_Unknown and a
 // nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v Any) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case AnyAnyLeft:
+	case Any_AnyLeft:
 		return k.Validate(stopOnFirstError)
-	case AnyAnyRight:
+	case Any_AnyRight:
 		return k.Validate(stopOnFirstError)
-	case AnyUnknown:
+	case Any_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
 	}
 	return validator.New(validator.ErrNil, "Any holds no member")
 }
 
-// anyAnyLeftProbe is the raw value the union at #/$defs/Any tests before
+// any_AnyLeftProbe is the raw value the union at #/$defs/Any tests before
 // decoding it as its AnyLeft member. Its validators are the keywords of the
 // member that need no decoding of a nested value, so a value they reject
 // costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("l", kind("string")))
-type anyAnyLeftProbe jsontext.Value
+type any_AnyLeftProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v anyAnyLeftProbe) RawJson() jsontext.Value {
+func (v any_AnyLeftProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
-// anyAnyRightProbe is the raw value the union at #/$defs/Any tests before
+// any_AnyRightProbe is the raw value the union at #/$defs/Any tests before
 // decoding it as its AnyRight member. Its validators are the keywords of
 // the member that need no decoding of a nested value, so a value they
 // reject costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("r", kind("string")))
-type anyAnyRightProbe jsontext.Value
+type any_AnyRightProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v anyAnyRightProbe) RawJson() jsontext.Value {
+func (v any_AnyRightProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
 // ValidateShallow is Validate for a decoded Any. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports AnyUnknown and a nil Kind only.
+// ValidateShallow reports Any_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v Any) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case AnyAnyLeft, AnyAnyRight:
+	case Any_AnyLeft, Any_AnyRight:
 		return nil
-	case AnyUnknown:
+	case Any_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
 	}
 	return validator.New(validator.ErrNil, "Any holds no member")
@@ -217,7 +245,7 @@ func (v Any) ValidateShallow(stopOnFirstError bool) error {
 
 // UnmarshalJSONFrom decodes v from the first member the value matches. A
 // member matches when it decodes the value and its wrapper passes
-// ValidateShallow. A value no member matches gives AnyUnknown, which
+// ValidateShallow. A value no member matches gives Any_Unknown, which
 // Validate reports. A member failing on a stub of the validator generator
 // gives the error of the stub, since the stub tells nothing of the value.
 //
@@ -229,40 +257,40 @@ func (v *Any) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 	var errs []error
 	if raw.Kind() == jsontext.KindBeginObject {
-		if err := anyAnyLeftProbe(raw).Validate(false); err != nil {
+		if err := any_AnyLeftProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member AnyLeft: %w", err))
 		} else {
 			var m AnyLeft
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member AnyLeft: %w", err))
 			} else {
-				if err := (&AnyAnyLeft{AnyLeft: m}).ValidateShallow(false); err != nil {
+				if err := (&Any_AnyLeft{AnyLeft: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member AnyLeft: %w", err))
 				} else {
-					*v = Any{Kind: AnyAnyLeft{AnyLeft: m}}
+					*v = Any{Kind: Any_AnyLeft{AnyLeft: m}}
 					return nil
 				}
 			}
 		}
 	}
 	if raw.Kind() == jsontext.KindBeginObject {
-		if err := anyAnyRightProbe(raw).Validate(false); err != nil {
+		if err := any_AnyRightProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member AnyRight: %w", err))
 		} else {
 			var m AnyRight
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member AnyRight: %w", err))
 			} else {
-				if err := (&AnyAnyRight{AnyRight: m}).ValidateShallow(false); err != nil {
+				if err := (&Any_AnyRight{AnyRight: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member AnyRight: %w", err))
 				} else {
-					*v = Any{Kind: AnyAnyRight{AnyRight: m}}
+					*v = Any{Kind: Any_AnyRight{AnyRight: m}}
 					return nil
 				}
 			}
 		}
 	}
-	*v = Any{Kind: AnyUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOr, errs)}}
+	*v = Any{Kind: Any_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOr, errs)}}
 	if err := kamaJsonschemaStubbed(errs); err != nil {
 		return err
 	}
@@ -359,147 +387,175 @@ type Tagged struct {
 	Kind TaggedKind
 }
 
-// TaggedKind is implemented by TaggedTaggedLeft and TaggedTaggedRight only.
+// TaggedKind is implemented by Tagged_TaggedLeft and Tagged_TaggedRight
+// only.
 //
 //kama:generated kama:jsonschema
 type TaggedKind interface {
 	isTaggedKind()
 }
 
-// TaggedTaggedLeft holds the TaggedLeft member of Tagged.
+// Tagged_TaggedLeft holds the TaggedLeft member of Tagged.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type TaggedTaggedLeft struct {
+type Tagged_TaggedLeft struct {
 	TaggedLeft TaggedLeft
 }
 
-// isTaggedKind marks TaggedTaggedLeft as a TaggedKind.
+// isTaggedKind marks Tagged_TaggedLeft as a TaggedKind.
 //
 //kama:generated kama:jsonschema
-func (TaggedTaggedLeft) isTaggedKind() {}
+func (Tagged_TaggedLeft) isTaggedKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v TaggedTaggedLeft) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Tagged_TaggedLeft) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.TaggedLeft)
 }
 
-// TaggedTaggedRight holds the TaggedRight member of Tagged.
+// Tagged_TaggedRight holds the TaggedRight member of Tagged.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type TaggedTaggedRight struct {
+type Tagged_TaggedRight struct {
 	TaggedRight TaggedRight
 }
 
-// isTaggedKind marks TaggedTaggedRight as a TaggedKind.
+// isTaggedKind marks Tagged_TaggedRight as a TaggedKind.
 //
 //kama:generated kama:jsonschema
-func (TaggedTaggedRight) isTaggedKind() {}
+func (Tagged_TaggedRight) isTaggedKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v TaggedTaggedRight) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Tagged_TaggedRight) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.TaggedRight)
 }
 
-// TaggedUnknown holds a value of Tagged that no member decodes, or that two
-// members decode. UnmarshalJSONFrom yields it instead of failing, and
+// Tagged_Unknown holds a value of Tagged that no member decodes, or that
+// two members decode. UnmarshalJSONFrom yields it instead of failing, and
 // Validate reports it with the reasons decoding left in it. MarshalJSONTo
 // writes Value as it is.
 //
 //kama:generated kama:jsonschema
-type TaggedUnknown struct {
+type Tagged_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isTaggedKind marks TaggedUnknown as a TaggedKind.
+// isTaggedKind marks Tagged_Unknown as a TaggedKind.
 //
 //kama:generated kama:jsonschema
-func (TaggedUnknown) isTaggedKind() {}
+func (Tagged_Unknown) isTaggedKind() {}
+
+// GetTaggedLeft returns the TaggedLeft member v holds in Tagged_TaggedLeft,
+// or none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Tagged) GetTaggedLeft() opt.Option[TaggedLeft] {
+	k, ok := v.Kind.(Tagged_TaggedLeft)
+	return opt.FromOk(k.TaggedLeft, ok)
+}
+
+// GetTaggedRight returns the TaggedRight member v holds in
+// Tagged_TaggedRight, or none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Tagged) GetTaggedRight() opt.Option[TaggedRight] {
+	k, ok := v.Kind.(Tagged_TaggedRight)
+	return opt.FromOk(k.TaggedRight, ok)
+}
+
+// GetUnknown returns the raw value v holds in Tagged_Unknown, or none when
+// v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Tagged) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(Tagged_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v Tagged) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case TaggedTaggedLeft, TaggedTaggedRight:
+	case Tagged_TaggedLeft, Tagged_TaggedRight:
 		return json.MarshalEncode(enc, k)
-	case TaggedUnknown:
+	case Tagged_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "Tagged holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. TaggedUnknown and a
-// nil Kind are errors.
+// of its wrapper, which the validator generator writes. Tagged_Unknown and
+// a nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v Tagged) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case TaggedTaggedLeft:
+	case Tagged_TaggedLeft:
 		return k.Validate(stopOnFirstError)
-	case TaggedTaggedRight:
+	case Tagged_TaggedRight:
 		return k.Validate(stopOnFirstError)
-	case TaggedUnknown:
+	case Tagged_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Tagged holds no member")
 }
 
-// taggedTaggedLeftProbe is the raw value the union at #/$defs/Tagged tests
+// tagged_TaggedLeftProbe is the raw value the union at #/$defs/Tagged tests
 // before decoding it as its TaggedLeft member. Its validators are the
 // keywords of the member that need no decoding of a nested value, so a
 // value they reject costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("kind", const("left")))
-type taggedTaggedLeftProbe jsontext.Value
+type tagged_TaggedLeftProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v taggedTaggedLeftProbe) RawJson() jsontext.Value {
+func (v tagged_TaggedLeftProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
-// taggedTaggedRightProbe is the raw value the union at #/$defs/Tagged tests
-// before decoding it as its TaggedRight member. Its validators are the
-// keywords of the member that need no decoding of a nested value, so a
+// tagged_TaggedRightProbe is the raw value the union at #/$defs/Tagged
+// tests before decoding it as its TaggedRight member. Its validators are
+// the keywords of the member that need no decoding of a nested value, so a
 // value they reject costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("kind", const("right")))
-type taggedTaggedRightProbe jsontext.Value
+type tagged_TaggedRightProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v taggedTaggedRightProbe) RawJson() jsontext.Value {
+func (v tagged_TaggedRightProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
 // ValidateShallow is Validate for a decoded Tagged. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports TaggedUnknown and a nil Kind only.
+// ValidateShallow reports Tagged_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v Tagged) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case TaggedTaggedLeft, TaggedTaggedRight:
+	case Tagged_TaggedLeft, Tagged_TaggedRight:
 		return nil
-	case TaggedUnknown:
+	case Tagged_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Tagged holds no member")
@@ -508,7 +564,7 @@ func (v Tagged) ValidateShallow(stopOnFirstError bool) error {
 // UnmarshalJSONFrom decodes v from the only member the value matches. A
 // member matches when it decodes the value and its wrapper passes
 // ValidateShallow. A value no member matches, or two members match, gives
-// TaggedUnknown, which Validate reports. A member failing on a stub of the
+// Tagged_Unknown, which Validate reports. A member failing on a stub of the
 // validator generator gives the error of the stub, since the stub tells
 // nothing of the value.
 //
@@ -522,47 +578,47 @@ func (v *Tagged) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var name string
 	var errs []error
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaMemberEquals(raw, "kind", "\"left\"") && kamaJsonschemaHasMembers(raw, "kind") {
-		if err := taggedTaggedLeftProbe(raw).Validate(false); err != nil {
+		if err := tagged_TaggedLeftProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member TaggedLeft: %w", err))
 		} else {
 			var m TaggedLeft
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member TaggedLeft: %w", err))
 			} else {
-				if err := (&TaggedTaggedLeft{TaggedLeft: m}).ValidateShallow(false); err != nil {
+				if err := (&Tagged_TaggedLeft{TaggedLeft: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member TaggedLeft: %w", err))
 				} else {
 					if found != nil {
-						*v = Tagged{Kind: TaggedUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, TaggedLeft", name)}}
+						*v = Tagged{Kind: Tagged_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, TaggedLeft", name)}}
 						return nil
 					}
-					found, name = TaggedTaggedLeft{TaggedLeft: m}, "TaggedLeft"
+					found, name = Tagged_TaggedLeft{TaggedLeft: m}, "TaggedLeft"
 				}
 			}
 		}
 	}
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaMemberEquals(raw, "kind", "\"right\"") && kamaJsonschemaHasMembers(raw, "kind") {
-		if err := taggedTaggedRightProbe(raw).Validate(false); err != nil {
+		if err := tagged_TaggedRightProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member TaggedRight: %w", err))
 		} else {
 			var m TaggedRight
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member TaggedRight: %w", err))
 			} else {
-				if err := (&TaggedTaggedRight{TaggedRight: m}).ValidateShallow(false); err != nil {
+				if err := (&Tagged_TaggedRight{TaggedRight: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member TaggedRight: %w", err))
 				} else {
 					if found != nil {
-						*v = Tagged{Kind: TaggedUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, TaggedRight", name)}}
+						*v = Tagged{Kind: Tagged_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, TaggedRight", name)}}
 						return nil
 					}
-					found, name = TaggedTaggedRight{TaggedRight: m}, "TaggedRight"
+					found, name = Tagged_TaggedRight{TaggedRight: m}, "TaggedRight"
 				}
 			}
 		}
 	}
 	if found == nil {
-		*v = Tagged{Kind: TaggedUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
+		*v = Tagged{Kind: Tagged_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
 		if err := kamaJsonschemaStubbed(errs); err != nil {
 			return err
 		}
@@ -664,148 +720,175 @@ type Overlap struct {
 	Kind OverlapKind
 }
 
-// OverlapKind is implemented by OverlapOverlapLeft and OverlapOverlapRight
-// only.
+// OverlapKind is implemented by Overlap_OverlapLeft and
+// Overlap_OverlapRight only.
 //
 //kama:generated kama:jsonschema
 type OverlapKind interface {
 	isOverlapKind()
 }
 
-// OverlapOverlapLeft holds the OverlapLeft member of Overlap.
+// Overlap_OverlapLeft holds the OverlapLeft member of Overlap.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type OverlapOverlapLeft struct {
+type Overlap_OverlapLeft struct {
 	OverlapLeft OverlapLeft
 }
 
-// isOverlapKind marks OverlapOverlapLeft as a OverlapKind.
+// isOverlapKind marks Overlap_OverlapLeft as a OverlapKind.
 //
 //kama:generated kama:jsonschema
-func (OverlapOverlapLeft) isOverlapKind() {}
+func (Overlap_OverlapLeft) isOverlapKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v OverlapOverlapLeft) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Overlap_OverlapLeft) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.OverlapLeft)
 }
 
-// OverlapOverlapRight holds the OverlapRight member of Overlap.
+// Overlap_OverlapRight holds the OverlapRight member of Overlap.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type OverlapOverlapRight struct {
+type Overlap_OverlapRight struct {
 	OverlapRight OverlapRight
 }
 
-// isOverlapKind marks OverlapOverlapRight as a OverlapKind.
+// isOverlapKind marks Overlap_OverlapRight as a OverlapKind.
 //
 //kama:generated kama:jsonschema
-func (OverlapOverlapRight) isOverlapKind() {}
+func (Overlap_OverlapRight) isOverlapKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v OverlapOverlapRight) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Overlap_OverlapRight) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.OverlapRight)
 }
 
-// OverlapUnknown holds a value of Overlap that no member decodes, or that
+// Overlap_Unknown holds a value of Overlap that no member decodes, or that
 // two members decode. UnmarshalJSONFrom yields it instead of failing, and
 // Validate reports it with the reasons decoding left in it. MarshalJSONTo
 // writes Value as it is.
 //
 //kama:generated kama:jsonschema
-type OverlapUnknown struct {
+type Overlap_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isOverlapKind marks OverlapUnknown as a OverlapKind.
+// isOverlapKind marks Overlap_Unknown as a OverlapKind.
 //
 //kama:generated kama:jsonschema
-func (OverlapUnknown) isOverlapKind() {}
+func (Overlap_Unknown) isOverlapKind() {}
+
+// GetOverlapLeft returns the OverlapLeft member v holds in
+// Overlap_OverlapLeft, or none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Overlap) GetOverlapLeft() opt.Option[OverlapLeft] {
+	k, ok := v.Kind.(Overlap_OverlapLeft)
+	return opt.FromOk(k.OverlapLeft, ok)
+}
+
+// GetOverlapRight returns the OverlapRight member v holds in
+// Overlap_OverlapRight, or none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Overlap) GetOverlapRight() opt.Option[OverlapRight] {
+	k, ok := v.Kind.(Overlap_OverlapRight)
+	return opt.FromOk(k.OverlapRight, ok)
+}
+
+// GetUnknown returns the raw value v holds in Overlap_Unknown, or none when
+// v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Overlap) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(Overlap_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v Overlap) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case OverlapOverlapLeft, OverlapOverlapRight:
+	case Overlap_OverlapLeft, Overlap_OverlapRight:
 		return json.MarshalEncode(enc, k)
-	case OverlapUnknown:
+	case Overlap_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "Overlap holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. OverlapUnknown and
+// of its wrapper, which the validator generator writes. Overlap_Unknown and
 // a nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v Overlap) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case OverlapOverlapLeft:
+	case Overlap_OverlapLeft:
 		return k.Validate(stopOnFirstError)
-	case OverlapOverlapRight:
+	case Overlap_OverlapRight:
 		return k.Validate(stopOnFirstError)
-	case OverlapUnknown:
+	case Overlap_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Overlap holds no member")
 }
 
-// overlapOverlapLeftProbe is the raw value the union at #/$defs/Overlap
+// overlap_OverlapLeftProbe is the raw value the union at #/$defs/Overlap
 // tests before decoding it as its OverlapLeft member. Its validators are
 // the keywords of the member that need no decoding of a nested value, so a
 // value they reject costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("l", kind("string")))
-type overlapOverlapLeftProbe jsontext.Value
+type overlap_OverlapLeftProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v overlapOverlapLeftProbe) RawJson() jsontext.Value {
+func (v overlap_OverlapLeftProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
-// overlapOverlapRightProbe is the raw value the union at #/$defs/Overlap
+// overlap_OverlapRightProbe is the raw value the union at #/$defs/Overlap
 // tests before decoding it as its OverlapRight member. Its validators are
 // the keywords of the member that need no decoding of a nested value, so a
 // value they reject costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("l", kind("integer")))
-type overlapOverlapRightProbe jsontext.Value
+type overlap_OverlapRightProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v overlapOverlapRightProbe) RawJson() jsontext.Value {
+func (v overlap_OverlapRightProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
 // ValidateShallow is Validate for a decoded Overlap. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports OverlapUnknown and a nil Kind only.
+// ValidateShallow reports Overlap_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v Overlap) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case OverlapOverlapLeft, OverlapOverlapRight:
+	case Overlap_OverlapLeft, Overlap_OverlapRight:
 		return nil
-	case OverlapUnknown:
+	case Overlap_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Overlap holds no member")
@@ -814,8 +897,8 @@ func (v Overlap) ValidateShallow(stopOnFirstError bool) error {
 // UnmarshalJSONFrom decodes v from the only member the value matches. A
 // member matches when it decodes the value and its wrapper passes
 // ValidateShallow. A value no member matches, or two members match, gives
-// OverlapUnknown, which Validate reports. A member failing on a stub of the
-// validator generator gives the error of the stub, since the stub tells
+// Overlap_Unknown, which Validate reports. A member failing on a stub of
+// the validator generator gives the error of the stub, since the stub tells
 // nothing of the value.
 //
 //kama:generated kama:jsonschema
@@ -828,47 +911,47 @@ func (v *Overlap) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var name string
 	var errs []error
 	if raw.Kind() == jsontext.KindBeginObject {
-		if err := overlapOverlapLeftProbe(raw).Validate(false); err != nil {
+		if err := overlap_OverlapLeftProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member OverlapLeft: %w", err))
 		} else {
 			var m OverlapLeft
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member OverlapLeft: %w", err))
 			} else {
-				if err := (&OverlapOverlapLeft{OverlapLeft: m}).ValidateShallow(false); err != nil {
+				if err := (&Overlap_OverlapLeft{OverlapLeft: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member OverlapLeft: %w", err))
 				} else {
 					if found != nil {
-						*v = Overlap{Kind: OverlapUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, OverlapLeft", name)}}
+						*v = Overlap{Kind: Overlap_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, OverlapLeft", name)}}
 						return nil
 					}
-					found, name = OverlapOverlapLeft{OverlapLeft: m}, "OverlapLeft"
+					found, name = Overlap_OverlapLeft{OverlapLeft: m}, "OverlapLeft"
 				}
 			}
 		}
 	}
 	if raw.Kind() == jsontext.KindBeginObject {
-		if err := overlapOverlapRightProbe(raw).Validate(false); err != nil {
+		if err := overlap_OverlapRightProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member OverlapRight: %w", err))
 		} else {
 			var m OverlapRight
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member OverlapRight: %w", err))
 			} else {
-				if err := (&OverlapOverlapRight{OverlapRight: m}).ValidateShallow(false); err != nil {
+				if err := (&Overlap_OverlapRight{OverlapRight: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member OverlapRight: %w", err))
 				} else {
 					if found != nil {
-						*v = Overlap{Kind: OverlapUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, OverlapRight", name)}}
+						*v = Overlap{Kind: Overlap_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, OverlapRight", name)}}
 						return nil
 					}
-					found, name = OverlapOverlapRight{OverlapRight: m}, "OverlapRight"
+					found, name = Overlap_OverlapRight{OverlapRight: m}, "OverlapRight"
 				}
 			}
 		}
 	}
 	if found == nil {
-		*v = Overlap{Kind: OverlapUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
+		*v = Overlap{Kind: Overlap_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
 		if err := kamaJsonschemaStubbed(errs); err != nil {
 			return err
 		}

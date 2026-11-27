@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T08:15:48Z
+// generated: 2026-11-27T09:58:54Z
 
 package oneof
 
@@ -116,9 +116,9 @@ func (v *Zoo) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *ZooMixedString) Validate(stopOnFirstError bool) error {
+func (v *ZooMixed_String) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooMixedString")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooMixed_String")
 	}
 	return nil
 }
@@ -128,7 +128,7 @@ func (v *ZooMixedString) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *ZooMixedString) ValidateShallow(stopOnFirstError bool) error {
+func (v *ZooMixed_String) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -136,9 +136,9 @@ func (v *ZooMixedString) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *ZooMixedInteger) Validate(stopOnFirstError bool) error {
+func (v *ZooMixed_Integer) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooMixedInteger")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooMixed_Integer")
 	}
 	return nil
 }
@@ -148,7 +148,7 @@ func (v *ZooMixedInteger) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *ZooMixedInteger) ValidateShallow(stopOnFirstError bool) error {
+func (v *ZooMixed_Integer) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -156,9 +156,9 @@ func (v *ZooMixedInteger) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *ZooMixedObject) Validate(stopOnFirstError bool) error {
+func (v *ZooMixed_Object) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooMixedObject")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooMixed_Object")
 	}
 	var errs []error
 	if err := validator.Field(v.Object.Validate(stopOnFirstError), "Object"); err != nil {
@@ -177,9 +177,9 @@ func (v *ZooMixedObject) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *ZooMixedObject) ValidateShallow(stopOnFirstError bool) error {
+func (v *ZooMixed_Object) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *ZooMixedObject")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *ZooMixed_Object")
 	}
 	return nil
 }
@@ -208,9 +208,9 @@ func (v *ZooMixedObjectValue) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *ZooAmountInteger) Validate(stopOnFirstError bool) error {
+func (v *ZooAmount_Integer) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooAmountInteger")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooAmount_Integer")
 	}
 	return nil
 }
@@ -220,7 +220,7 @@ func (v *ZooAmountInteger) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *ZooAmountInteger) ValidateShallow(stopOnFirstError bool) error {
+func (v *ZooAmount_Integer) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -228,9 +228,9 @@ func (v *ZooAmountInteger) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *ZooAmountNumber) Validate(stopOnFirstError bool) error {
+func (v *ZooAmount_Number) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooAmountNumber")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *ZooAmount_Number")
 	}
 	return nil
 }
@@ -240,7 +240,7 @@ func (v *ZooAmountNumber) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *ZooAmountNumber) ValidateShallow(stopOnFirstError bool) error {
+func (v *ZooAmount_Number) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -248,9 +248,9 @@ func (v *ZooAmountNumber) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *PetCat) Validate(stopOnFirstError bool) error {
+func (v *Pet_Cat) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *PetCat")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *Pet_Cat")
 	}
 	var errs []error
 	if err := validator.Field(v.Cat.Validate(stopOnFirstError), "Cat"); err != nil {
@@ -269,9 +269,9 @@ func (v *PetCat) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *PetCat) ValidateShallow(stopOnFirstError bool) error {
+func (v *Pet_Cat) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *PetCat")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *Pet_Cat")
 	}
 	return nil
 }
@@ -280,9 +280,9 @@ func (v *PetCat) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *PetDog) Validate(stopOnFirstError bool) error {
+func (v *Pet_Dog) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *PetDog")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *Pet_Dog")
 	}
 	var errs []error
 	if err := validator.Field(v.Dog.Validate(stopOnFirstError), "Dog"); err != nil {
@@ -301,9 +301,9 @@ func (v *PetDog) Validate(stopOnFirstError bool) error {
 // calls a Validate that has one.
 //
 //kama:generated kama:validate
-func (v *PetDog) ValidateShallow(stopOnFirstError bool) error {
+func (v *Pet_Dog) ValidateShallow(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *PetDog")
+		return validator.New(validator.ErrNilReceiver, "ValidateShallow on a nil *Pet_Dog")
 	}
 	return nil
 }
@@ -312,7 +312,7 @@ func (v *PetDog) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v petCatProbe) Validate(stopOnFirstError bool) error {
+func (v pet_CatProbe) Validate(stopOnFirstError bool) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, nil, rawjson.Property("kind", func(m jsontext.Value) error {
 		return rawjson.Const(m, "\"cat\"")
@@ -332,7 +332,7 @@ func (v petCatProbe) Validate(stopOnFirstError bool) error {
 // tell unevaluatedProperties and unevaluatedItems. A nil ev records nothing.
 //
 //kama:generated kama:validate
-func (v petCatProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
+func (v pet_CatProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, ev, rawjson.Property("kind", func(m jsontext.Value) error {
 		return rawjson.Const(m, "\"cat\"")
@@ -351,7 +351,7 @@ func (v petCatProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evalua
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v petDogProbe) Validate(stopOnFirstError bool) error {
+func (v pet_DogProbe) Validate(stopOnFirstError bool) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, nil, rawjson.Property("kind", func(m jsontext.Value) error {
 		return rawjson.Const(m, "\"dog\"")
@@ -371,7 +371,7 @@ func (v petDogProbe) Validate(stopOnFirstError bool) error {
 // tell unevaluatedProperties and unevaluatedItems. A nil ev records nothing.
 //
 //kama:generated kama:validate
-func (v petDogProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
+func (v pet_DogProbe) ValidateEvaluated(stopOnFirstError bool, ev *rawjson.Evaluated) error {
 	var errs []error
 	if err := rawjson.Properties(v, stopOnFirstError, ev, rawjson.Property("kind", func(m jsontext.Value) error {
 		return rawjson.Const(m, "\"dog\"")

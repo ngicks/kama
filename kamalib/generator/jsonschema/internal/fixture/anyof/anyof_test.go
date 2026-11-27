@@ -28,11 +28,11 @@ func TestDecode(t *testing.T) {
 			"first member wins and keeps the members of the others",
 			`{"label":{"name":"a","tag":"b"},"value":"s"}`,
 			Doc{
-				Label: Label{Kind: LabelNamed{Named: Named{
+				Label: Label{Kind: Label_Named{Named: Named{
 					Name:                 "a",
 					AdditionalProperties: map[string]jsontext.Value{"tag": jsontext.Value(`"b"`)},
 				}}},
-				Value: DocValue{Kind: DocValueString{String: "s"}},
+				Value: DocValue{Kind: DocValue_String{String: "s"}},
 			},
 			`{"label":{"name":"a","tag":"b"},"value":"s"}`,
 		},
@@ -40,8 +40,8 @@ func TestDecode(t *testing.T) {
 			"second member",
 			`{"label":{"tag":"b"},"value":3}`,
 			Doc{
-				Label: Label{Kind: LabelTagged{Tagged: Tagged{Tag: "b"}}},
-				Value: DocValue{Kind: DocValueInteger{Integer: 3}},
+				Label: Label{Kind: Label_Tagged{Tagged: Tagged{Tag: "b"}}},
+				Value: DocValue{Kind: DocValue_Integer{Integer: 3}},
 			},
 			`{"label":{"tag":"b"},"value":3}`,
 		},
@@ -49,9 +49,9 @@ func TestDecode(t *testing.T) {
 			"null member",
 			`{"label":{"name":"a"},"value":null,"alt":null}`,
 			Doc{
-				Label: Label{Kind: LabelNamed{Named: Named{Name: "a"}}},
-				Value: DocValue{Kind: DocValueNull{}},
-				Alt:   opt.Some(DocValue{Kind: DocValueNull{}}),
+				Label: Label{Kind: Label_Named{Named: Named{Name: "a"}}},
+				Value: DocValue{Kind: DocValue_Null{}},
+				Alt:   opt.Some(DocValue{Kind: DocValue_Null{}}),
 			},
 			`{"label":{"name":"a"},"value":null,"alt":null}`,
 		},
@@ -59,9 +59,9 @@ func TestDecode(t *testing.T) {
 			"optional union",
 			`{"label":{"name":"a"},"value":null,"alt":"x"}`,
 			Doc{
-				Label: Label{Kind: LabelNamed{Named: Named{Name: "a"}}},
-				Value: DocValue{Kind: DocValueNull{}},
-				Alt:   opt.Some(DocValue{Kind: DocValueString{String: "x"}}),
+				Label: Label{Kind: Label_Named{Named: Named{Name: "a"}}},
+				Value: DocValue{Kind: DocValue_Null{}},
+				Alt:   opt.Some(DocValue{Kind: DocValue_String{String: "x"}}),
 			},
 			`{"label":{"name":"a"},"value":null,"alt":"x"}`,
 		},
@@ -129,7 +129,7 @@ func TestDecodeError(t *testing.T) {
 }
 
 func TestMarshalNilKind(t *testing.T) {
-	_, err := json.Marshal(Doc{Label: Label{Kind: LabelNamed{}}})
+	_, err := json.Marshal(Doc{Label: Label{Kind: Label_Named{}}})
 	assert.ErrorIs(t, err, validator.ErrNil)
 }
 

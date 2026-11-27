@@ -22,7 +22,7 @@ func TestDecode(t *testing.T) {
 	assert.DeepEqual(
 		t,
 		v.Kind,
-		EitherKind(EitherLeft{Left: EitherLeftValue{
+		EitherKind(Either_Left{Left: EitherLeftValue{
 			L:                    opt.Some("a"),
 			AdditionalProperties: map[string]jsontext.Value{"r": jsontext.Value("1")},
 		}}),
@@ -36,7 +36,7 @@ func TestDecodeBothMatch(t *testing.T) {
 	var v Either
 	assert.NilError(t, json.Unmarshal([]byte(`{}`), &v))
 
-	_, ok := v.Kind.(EitherUnknown)
+	_, ok := v.Kind.(Either_Unknown)
 	assert.Assert(t, ok, "%T", v.Kind)
 
 	err := v.Validate(false)

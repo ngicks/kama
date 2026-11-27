@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-26T08:15:49Z
+// generated: 2026-11-27T09:58:55Z
 
 package oneofoverlap
 
@@ -26,98 +26,125 @@ type Either struct {
 	Kind EitherKind
 }
 
-// EitherKind is implemented by EitherLeft and EitherRight only.
+// EitherKind is implemented by Either_Left and Either_Right only.
 //
 //kama:generated kama:jsonschema
 type EitherKind interface {
 	isEitherKind()
 }
 
-// EitherLeft holds the Left member of Either.
+// Either_Left holds the Left member of Either.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type EitherLeft struct {
+type Either_Left struct {
 	Left EitherLeftValue
 }
 
-// isEitherKind marks EitherLeft as a EitherKind.
+// isEitherKind marks Either_Left as a EitherKind.
 //
 //kama:generated kama:jsonschema
-func (EitherLeft) isEitherKind() {}
+func (Either_Left) isEitherKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v EitherLeft) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Either_Left) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Left)
 }
 
-// EitherRight holds the Right member of Either.
+// Either_Right holds the Right member of Either.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type EitherRight struct {
+type Either_Right struct {
 	Right EitherRightValue
 }
 
-// isEitherKind marks EitherRight as a EitherKind.
+// isEitherKind marks Either_Right as a EitherKind.
 //
 //kama:generated kama:jsonschema
-func (EitherRight) isEitherKind() {}
+func (Either_Right) isEitherKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v EitherRight) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Either_Right) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Right)
 }
 
-// EitherUnknown holds a value of Either that no member decodes, or that two
-// members decode. UnmarshalJSONFrom yields it instead of failing, and
+// Either_Unknown holds a value of Either that no member decodes, or that
+// two members decode. UnmarshalJSONFrom yields it instead of failing, and
 // Validate reports it with the reasons decoding left in it. MarshalJSONTo
 // writes Value as it is.
 //
 //kama:generated kama:jsonschema
-type EitherUnknown struct {
+type Either_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isEitherKind marks EitherUnknown as a EitherKind.
+// isEitherKind marks Either_Unknown as a EitherKind.
 //
 //kama:generated kama:jsonschema
-func (EitherUnknown) isEitherKind() {}
+func (Either_Unknown) isEitherKind() {}
+
+// GetLeft returns the Left member v holds in Either_Left, or none when v
+// holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Either) GetLeft() opt.Option[EitherLeftValue] {
+	k, ok := v.Kind.(Either_Left)
+	return opt.FromOk(k.Left, ok)
+}
+
+// GetRight returns the Right member v holds in Either_Right, or none when v
+// holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Either) GetRight() opt.Option[EitherRightValue] {
+	k, ok := v.Kind.(Either_Right)
+	return opt.FromOk(k.Right, ok)
+}
+
+// GetUnknown returns the raw value v holds in Either_Unknown, or none when
+// v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Either) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(Either_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v Either) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case EitherLeft, EitherRight:
+	case Either_Left, Either_Right:
 		return json.MarshalEncode(enc, k)
-	case EitherUnknown:
+	case Either_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "Either holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. EitherUnknown and a
-// nil Kind are errors.
+// of its wrapper, which the validator generator writes. Either_Unknown and
+// a nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v Either) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case EitherLeft:
+	case Either_Left:
 		return k.Validate(stopOnFirstError)
-	case EitherRight:
+	case Either_Right:
 		return k.Validate(stopOnFirstError)
-	case EitherUnknown:
+	case Either_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Either holds no member")
@@ -125,14 +152,14 @@ func (v Either) Validate(stopOnFirstError bool) error {
 
 // ValidateShallow is Validate for a decoded Either. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports EitherUnknown and a nil Kind only.
+// ValidateShallow reports Either_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v Either) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case EitherLeft, EitherRight:
+	case Either_Left, Either_Right:
 		return nil
-	case EitherUnknown:
+	case Either_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Either holds no member")
@@ -141,7 +168,7 @@ func (v Either) ValidateShallow(stopOnFirstError bool) error {
 // UnmarshalJSONFrom decodes v from the only member the value matches. A
 // member matches when it decodes the value and its wrapper passes
 // ValidateShallow. A value no member matches, or two members match, gives
-// EitherUnknown, which Validate reports. A member failing on a stub of the
+// Either_Unknown, which Validate reports. A member failing on a stub of the
 // validator generator gives the error of the stub, since the stub tells
 // nothing of the value.
 //
@@ -159,14 +186,14 @@ func (v *Either) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 			errs = append(errs, fmt.Errorf("member Left: %w", err))
 		} else {
-			if err := (&EitherLeft{Left: m}).ValidateShallow(false); err != nil {
+			if err := (&Either_Left{Left: m}).ValidateShallow(false); err != nil {
 				errs = append(errs, fmt.Errorf("member Left: %w", err))
 			} else {
 				if found != nil {
-					*v = Either{Kind: EitherUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Left", name)}}
+					*v = Either{Kind: Either_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Left", name)}}
 					return nil
 				}
-				found, name = EitherLeft{Left: m}, "Left"
+				found, name = Either_Left{Left: m}, "Left"
 			}
 		}
 	}
@@ -175,19 +202,19 @@ func (v *Either) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 			errs = append(errs, fmt.Errorf("member Right: %w", err))
 		} else {
-			if err := (&EitherRight{Right: m}).ValidateShallow(false); err != nil {
+			if err := (&Either_Right{Right: m}).ValidateShallow(false); err != nil {
 				errs = append(errs, fmt.Errorf("member Right: %w", err))
 			} else {
 				if found != nil {
-					*v = Either{Kind: EitherUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Right", name)}}
+					*v = Either{Kind: Either_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Right", name)}}
 					return nil
 				}
-				found, name = EitherRight{Right: m}, "Right"
+				found, name = Either_Right{Right: m}, "Right"
 			}
 		}
 	}
 	if found == nil {
-		*v = Either{Kind: EitherUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
+		*v = Either{Kind: Either_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
 		if err := kamaJsonschemaStubbed(errs); err != nil {
 			return err
 		}

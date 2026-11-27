@@ -338,10 +338,13 @@ func roundTrip(b []byte, tag string, x int64) error {
 	all := r.All.Value()
 	strs := []string{
 		r.S, r.When.Value(), only[string](r.Stamps.Value()), r.Arr[0], r.Oarr.Value()[0],
-		all.Option2.Q.Value(), r.Twice.Value().Kind.(RootTwiceString).String,
+		all.Option2.Q.Value(), r.Twice.Value().Kind.(RootTwice_String).String,
 	}
 	points := []Point{
-		r.Obj, r.Items.Value()[0], only[Point](r.Dict.Value()), r.U.Value().Kind.(RootUPoint).Point,
+		r.Obj,
+		r.Items.Value()[0],
+		only[Point](r.Dict.Value()),
+		r.U.Value().Kind.(RootU_Point).Point,
 		all.Option1.P.Value(),
 	}
 
@@ -478,7 +481,7 @@ func TestRequiredTwice(t *testing.T) {
 	assert.NilError(t, json.Unmarshal(doc(map[string]string{"twice": `{"x":1}`}), &r))
 	assert.NilError(t, r.Validate(false))
 
-	_, ok := r.Twice.Value().Kind.(RootTwiceObject)
+	_, ok := r.Twice.Value().Kind.(RootTwice_Object)
 	assert.Assert(t, ok, "%T", r.Twice.Value().Kind)
 }
 
@@ -646,7 +649,7 @@ func TestUnionMemberRecorded(t *testing.T) {
 	err := json.Unmarshal(doc(map[string]string{"twice": `{"x":"bad"}`}), &r)
 	assert.Assert(t, err != nil)
 
-	unknown, ok := r.Twice.Value().Kind.(RootTwiceUnknown)
+	unknown, ok := r.Twice.Value().Kind.(RootTwice_Unknown)
 	assert.Assert(t, ok, "%T", r.Twice.Value().Kind)
 	assert.Equal(t, string(unknown.Value), `{"x":"bad"}`)
 

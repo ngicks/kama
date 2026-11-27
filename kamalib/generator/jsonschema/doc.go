@@ -204,9 +204,11 @@
 // The root takes Options.TypeName, else its title. A schema under $defs
 // takes its name there. An object property takes the name of its object
 // followed by its own name, items "Item" and additionalProperties "Value".
-// A member of a union takes the name of its wrapper followed by "Value",
-// and a member of an allOf the name of its object followed by the member
-// name. The value of a nullable value and the member of an allOf of one
+// The wrapper of a member of a union takes the name of the union, an
+// underscore and the member name, as Pet_Cat. A member of a union takes the
+// name of the union followed by the member name and "Value", and a member of
+// an allOf the name of its object followed by the member name. The value of a nullable value and
+// the member of an allOf of one
 // member take the name of the schema holding them, followed by "Value" when
 // that schema is the root, whose type already takes the name. A $ref takes
 // the type of the schema it names; a reference declares nothing.
@@ -229,9 +231,10 @@
 // it takes the first of AdditionalProperties, AdditionalProperties_2,
 // AdditionalProperties_3, ... that no field and no generated method takes,
 // so a property additionalProperties keeps the name AdditionalProperties.
-// A
-// union named Pet declares PetKind and PetUnknown besides its wrappers, so
-// a member titled Unknown collides too.
+// A union named Pet declares PetKind and Pet_Unknown besides its wrappers,
+// and its holder declares the method GetUnknown, so a member titled Unknown
+// collides too. A getter colliding with another member of the holder is an
+// error wrapping ErrConflict as well.
 //
 // # Objects
 //
@@ -510,8 +513,33 @@
 //
 //	type Pet struct{ Kind PetKind }
 //	type PetKind interface{ isPetKind() }
-//	type PetCat struct{ Cat Cat }
-//	type PetDog struct{ Dog Dog }
+//	type Pet_Cat struct{ Cat Cat }
+//	type Pet_Dog struct{ Dog Dog }
+//	type Pet_Unknown struct{ Value jsontext.Value; ... }
+//
+// The interface is sealed: its only method is unexported, so no type
+// outside the generated package implements it. A caller handles every
+// member with a type switch on Kind:
+//
+//	switch k := pet.Kind.(type) {
+//	case Pet_Cat:
+//		// k.Cat
+//	case Pet_Dog:
+//		// k.Dog
+//	case Pet_Unknown:
+//		// k.Value
+//	}
+//
+// The holder has a getter per member as a shortcut for one member:
+//
+//	func (v Pet) GetCat() opt.Option[Cat]
+//	func (v Pet) GetDog() opt.Option[Dog]
+//	func (v Pet) GetUnknown() opt.Option[jsontext.Value]
+//
+// A getter returns the value of its member when the holder holds that
+// member, and none otherwise. GetUnknown returns the raw value of
+// Pet_Unknown. The getter of a member of type null returns
+// opt.Option[struct{}], which is some when the holder holds that member.
 //
 // A member is named by the schema its $ref names, else by its title, else
 // by its kind, such as String or Object, when no other member without a
@@ -526,7 +554,7 @@
 // missing and, under additionalProperties false, when the value holds a
 // member the object does not declare. Before a member that reaches a
 // reference decodes the value, an unexported probe of raw JSON text, such
-// as petCatProbe, checks the keywords of the member that need no decoding
+// as pet_CatProbe, checks the keywords of the member that need no decoding
 // of a nested value: those of the member itself that hold no subschema,
 // and the properties whose schemas reach no reference. The remaining
 // members decode the value in schema order, and a member that decodes it
@@ -536,7 +564,7 @@
 // without trying later members.
 //
 // Decoding a union never fails on the selection. A value no member matches,
-// or that two members of a oneOf match, gives the wrapper PetUnknown,
+// or that two members of a oneOf match, gives the wrapper Pet_Unknown,
 // holding the value as jsontext.Value and the error of the selection.
 // Validate of the holder returns that error, which holds the error of
 // every member tried or names the two members matching, and so does its
@@ -545,7 +573,7 @@
 // Kind is an error wrapping validator.ErrNil. The decoder of a struct holding the union reports it
 // through its ValidateShallow. A union decoded alone reports it only when
 // Validate is called. Marshaling writes the member the holder holds, the
-// value of PetUnknown as it is.
+// value of Pet_Unknown as it is.
 //
 // The holder has a Validate of its own, which calls the Validate of the
 // wrapper it holds, and a ValidateShallow, which takes the wrapper as valid,

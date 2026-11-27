@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-26T08:15:24Z
+// generated: 2026-11-27T09:58:34Z
 
 package decodecost
 
@@ -156,147 +156,174 @@ type Chosen struct {
 	Kind ChosenKind
 }
 
-// ChosenKind is implemented by ChosenNonNegative and ChosenNegative only.
+// ChosenKind is implemented by Chosen_NonNegative and Chosen_Negative only.
 //
 //kama:generated kama:jsonschema
 type ChosenKind interface {
 	isChosenKind()
 }
 
-// ChosenNonNegative holds the NonNegative member of Chosen.
+// Chosen_NonNegative holds the NonNegative member of Chosen.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type ChosenNonNegative struct {
+type Chosen_NonNegative struct {
 	NonNegative NonNegative
 }
 
-// isChosenKind marks ChosenNonNegative as a ChosenKind.
+// isChosenKind marks Chosen_NonNegative as a ChosenKind.
 //
 //kama:generated kama:jsonschema
-func (ChosenNonNegative) isChosenKind() {}
+func (Chosen_NonNegative) isChosenKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v ChosenNonNegative) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Chosen_NonNegative) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.NonNegative)
 }
 
-// ChosenNegative holds the Negative member of Chosen.
+// Chosen_Negative holds the Negative member of Chosen.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type ChosenNegative struct {
+type Chosen_Negative struct {
 	Negative Negative
 }
 
-// isChosenKind marks ChosenNegative as a ChosenKind.
+// isChosenKind marks Chosen_Negative as a ChosenKind.
 //
 //kama:generated kama:jsonschema
-func (ChosenNegative) isChosenKind() {}
+func (Chosen_Negative) isChosenKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v ChosenNegative) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Chosen_Negative) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Negative)
 }
 
-// ChosenUnknown holds a value of Chosen that no member decodes, or that two
-// members decode. UnmarshalJSONFrom yields it instead of failing, and
+// Chosen_Unknown holds a value of Chosen that no member decodes, or that
+// two members decode. UnmarshalJSONFrom yields it instead of failing, and
 // Validate reports it with the reasons decoding left in it. MarshalJSONTo
 // writes Value as it is.
 //
 //kama:generated kama:jsonschema
-type ChosenUnknown struct {
+type Chosen_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isChosenKind marks ChosenUnknown as a ChosenKind.
+// isChosenKind marks Chosen_Unknown as a ChosenKind.
 //
 //kama:generated kama:jsonschema
-func (ChosenUnknown) isChosenKind() {}
+func (Chosen_Unknown) isChosenKind() {}
+
+// GetNonNegative returns the NonNegative member v holds in
+// Chosen_NonNegative, or none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Chosen) GetNonNegative() opt.Option[NonNegative] {
+	k, ok := v.Kind.(Chosen_NonNegative)
+	return opt.FromOk(k.NonNegative, ok)
+}
+
+// GetNegative returns the Negative member v holds in Chosen_Negative, or
+// none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Chosen) GetNegative() opt.Option[Negative] {
+	k, ok := v.Kind.(Chosen_Negative)
+	return opt.FromOk(k.Negative, ok)
+}
+
+// GetUnknown returns the raw value v holds in Chosen_Unknown, or none when
+// v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Chosen) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(Chosen_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v Chosen) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case ChosenNonNegative, ChosenNegative:
+	case Chosen_NonNegative, Chosen_Negative:
 		return json.MarshalEncode(enc, k)
-	case ChosenUnknown:
+	case Chosen_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "Chosen holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. ChosenUnknown and a
-// nil Kind are errors.
+// of its wrapper, which the validator generator writes. Chosen_Unknown and
+// a nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v Chosen) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case ChosenNonNegative:
+	case Chosen_NonNegative:
 		return k.Validate(stopOnFirstError)
-	case ChosenNegative:
+	case Chosen_Negative:
 		return k.Validate(stopOnFirstError)
-	case ChosenUnknown:
+	case Chosen_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Chosen holds no member")
 }
 
-// chosenNonNegativeProbe is the raw value the union at #/$defs/Chosen tests
-// before decoding it as its NonNegative member. Its validators are the
-// keywords of the member that need no decoding of a nested value, so a
+// chosen_NonNegativeProbe is the raw value the union at #/$defs/Chosen
+// tests before decoding it as its NonNegative member. Its validators are
+// the keywords of the member that need no decoding of a nested value, so a
 // value they reject costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("a", kind("integer"), cmp(ge=0)))
-type chosenNonNegativeProbe jsontext.Value
+type chosen_NonNegativeProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v chosenNonNegativeProbe) RawJson() jsontext.Value {
+func (v chosen_NonNegativeProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
-// chosenNegativeProbe is the raw value the union at #/$defs/Chosen tests
+// chosen_NegativeProbe is the raw value the union at #/$defs/Chosen tests
 // before decoding it as its Negative member. Its validators are the
 // keywords of the member that need no decoding of a nested value, so a
 // value they reject costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("a", kind("integer"), cmp(le=-1)))
-type chosenNegativeProbe jsontext.Value
+type chosen_NegativeProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v chosenNegativeProbe) RawJson() jsontext.Value {
+func (v chosen_NegativeProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
 // ValidateShallow is Validate for a decoded Chosen. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports ChosenUnknown and a nil Kind only.
+// ValidateShallow reports Chosen_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v Chosen) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case ChosenNonNegative, ChosenNegative:
+	case Chosen_NonNegative, Chosen_Negative:
 		return nil
-	case ChosenUnknown:
+	case Chosen_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Chosen holds no member")
@@ -305,7 +332,7 @@ func (v Chosen) ValidateShallow(stopOnFirstError bool) error {
 // UnmarshalJSONFrom decodes v from the only member the value matches. A
 // member matches when it decodes the value and its wrapper passes
 // ValidateShallow. A value no member matches, or two members match, gives
-// ChosenUnknown, which Validate reports. A member failing on a stub of the
+// Chosen_Unknown, which Validate reports. A member failing on a stub of the
 // validator generator gives the error of the stub, since the stub tells
 // nothing of the value.
 //
@@ -319,47 +346,47 @@ func (v *Chosen) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var name string
 	var errs []error
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaHasMembers(raw, "a") {
-		if err := chosenNonNegativeProbe(raw).Validate(false); err != nil {
+		if err := chosen_NonNegativeProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member NonNegative: %w", err))
 		} else {
 			var m NonNegative
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member NonNegative: %w", err))
 			} else {
-				if err := (&ChosenNonNegative{NonNegative: m}).ValidateShallow(false); err != nil {
+				if err := (&Chosen_NonNegative{NonNegative: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member NonNegative: %w", err))
 				} else {
 					if found != nil {
-						*v = Chosen{Kind: ChosenUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, NonNegative", name)}}
+						*v = Chosen{Kind: Chosen_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, NonNegative", name)}}
 						return nil
 					}
-					found, name = ChosenNonNegative{NonNegative: m}, "NonNegative"
+					found, name = Chosen_NonNegative{NonNegative: m}, "NonNegative"
 				}
 			}
 		}
 	}
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaHasMembers(raw, "a") {
-		if err := chosenNegativeProbe(raw).Validate(false); err != nil {
+		if err := chosen_NegativeProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member Negative: %w", err))
 		} else {
 			var m Negative
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member Negative: %w", err))
 			} else {
-				if err := (&ChosenNegative{Negative: m}).ValidateShallow(false); err != nil {
+				if err := (&Chosen_Negative{Negative: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Negative: %w", err))
 				} else {
 					if found != nil {
-						*v = Chosen{Kind: ChosenUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Negative", name)}}
+						*v = Chosen{Kind: Chosen_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Negative", name)}}
 						return nil
 					}
-					found, name = ChosenNegative{Negative: m}, "Negative"
+					found, name = Chosen_Negative{Negative: m}, "Negative"
 				}
 			}
 		}
 	}
 	if found == nil {
-		*v = Chosen{Kind: ChosenUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
+		*v = Chosen{Kind: Chosen_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
 		if err := kamaJsonschemaStubbed(errs); err != nil {
 			return err
 		}

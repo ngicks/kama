@@ -20,10 +20,10 @@ func TestSelect(t *testing.T) {
 		{
 			"circle",
 			`{"kind":"circle","radius":1.5}`,
-			ShapeCircle{Circle{Kind: CircleKindCircle, Radius: 1.5}},
+			Shape_Circle{Circle{Kind: CircleKindCircle, Radius: 1.5}},
 		},
-		{"square", `{"side":2}`, ShapeSquare{Square{}}},
-		{"empty square", `{}`, ShapeSquare{}},
+		{"square", `{"side":2}`, Shape_Square{Square{}}},
+		{"empty square", `{}`, Shape_Square{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -56,7 +56,7 @@ func TestPrefilter(t *testing.T) {
 			var v Shape
 			assert.NilError(t, json.Unmarshal([]byte(tc.in), &v))
 
-			u, ok := v.Kind.(ShapeUnknown)
+			u, ok := v.Kind.(Shape_Unknown)
 			assert.Assert(t, ok, "%T", v.Kind)
 			assert.Equal(t, string(u.Value), tc.in)
 
@@ -70,9 +70,9 @@ func TestPrefilter(t *testing.T) {
 
 func kindName(k ShapeKind) string {
 	switch k.(type) {
-	case ShapeCircle:
+	case Shape_Circle:
 		return "circle"
-	case ShapeSquare:
+	case Shape_Square:
 		return "square"
 	}
 

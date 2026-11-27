@@ -50,16 +50,84 @@ func TestSelectedMember(t *testing.T) {
 		"amount":1.5}`,
 	), &v))
 
-	assert.DeepEqual(t, v.Star.Kind, PetCat{Cat: Cat{Kind: "cat", Lives: 9}}, allFields)
-	assert.DeepEqual(t, v.Pets[0].Kind, PetDog{Dog: Dog{Kind: "dog", Good: true}}, allFields)
+	assert.DeepEqual(t, v.Star.Kind, Pet_Cat{Cat: Cat{Kind: "cat", Lives: 9}}, allFields)
+	assert.DeepEqual(t, v.Pets[0].Kind, Pet_Dog{Dog: Dog{Kind: "dog", Good: true}}, allFields)
 	assert.DeepEqual(
 		t,
 		v.Mixed.Kind,
-		ZooMixedObject{Object: ZooMixedObjectValue{Note: "n"}},
+		ZooMixed_Object{Object: ZooMixedObjectValue{Note: "n"}},
 		allFields,
 	)
-	assert.DeepEqual(t, v.Amount.Value().Kind, ZooAmountNumber{Number: 1.5})
+	assert.DeepEqual(t, v.Amount.Value().Kind, ZooAmount_Number{Number: 1.5})
 	assert.Assert(t, v.Favorite.IsNone())
+}
+
+func TestAccessors(t *testing.T) {
+	object := ZooMixedObjectValue{Note: "n"}
+	raw := jsontext.Value(`true`)
+
+	cases := []struct {
+		name    string
+		v       ZooMixed
+		str     opt.Option[string]
+		integer opt.Option[int64]
+		object  opt.Option[ZooMixedObjectValue]
+		unknown opt.Option[jsontext.Value]
+	}{
+		{name: "zero holder"},
+		{
+			name: "string",
+			v:    ZooMixed{Kind: ZooMixed_String{String: "s"}},
+			str:  opt.Some("s"),
+		},
+		{
+			name:    "integer",
+			v:       ZooMixed{Kind: ZooMixed_Integer{Integer: 5}},
+			integer: opt.Some[int64](5),
+		},
+		{
+			name:   "object",
+			v:      ZooMixed{Kind: ZooMixed_Object{Object: object}},
+			object: opt.Some(object),
+		},
+		{
+			name:    "unknown",
+			v:       ZooMixed{Kind: ZooMixed_Unknown{Value: raw}},
+			unknown: opt.Some(raw),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.DeepEqual(t, tc.v.GetString(), tc.str, allFields)
+			assert.DeepEqual(t, tc.v.GetInteger(), tc.integer, allFields)
+			assert.DeepEqual(t, tc.v.GetObject(), tc.object, allFields)
+			assert.DeepEqual(t, tc.v.GetUnknown(), tc.unknown, allFields)
+		})
+	}
+}
+
+func TestAccessorsOfDecoded(t *testing.T) {
+	var v Zoo
+	assert.NilError(t, json.Unmarshal([]byte(
+		`{"star":{"kind":"cat","lives":9},"pets":[{"kind":"dog","good":true}],"mixed":"s"}`,
+	), &v))
+
+	cat := Cat{Kind: "cat", Lives: 9}
+	dog := Dog{Kind: "dog", Good: true}
+
+	assert.DeepEqual(t, v.Star.GetCat(), opt.Some(cat), allFields)
+	assert.Assert(t, v.Star.GetDog().IsNone())
+	assert.Assert(t, v.Star.GetUnknown().IsNone())
+	assert.DeepEqual(t, v.Pets[0].GetDog(), opt.Some(dog), allFields)
+	assert.Assert(t, v.Pets[0].GetCat().IsNone())
+
+	var unknown Pet
+	assert.NilError(t, json.Unmarshal([]byte(`{"kind":"cow"}`), &unknown))
+	assert.Assert(t, unknown.GetCat().IsNone())
+	assert.Assert(t, unknown.GetDog().IsNone())
+	assert.DeepEqual(
+		t, unknown.GetUnknown(), opt.Some(jsontext.Value(`{"kind":"cow"}`)), allFields,
+	)
 }
 
 func TestDecodeError(t *testing.T) {
@@ -130,21 +198,21 @@ func TestMarshalNilKind(t *testing.T) {
 		name string
 		v    Zoo
 	}{
-		{"field", Zoo{Mixed: ZooMixed{Kind: ZooMixedString{String: "s"}}}},
+		{"field", Zoo{Mixed: ZooMixed{Kind: ZooMixed_String{String: "s"}}}},
 		{
 			"slice element",
 			Zoo{
-				Star:  Pet{Kind: PetCat{Cat: Cat{Kind: "cat"}}},
+				Star:  Pet{Kind: Pet_Cat{Cat: Cat{Kind: "cat"}}},
 				Pets:  []Pet{{}},
-				Mixed: ZooMixed{Kind: ZooMixedString{String: "s"}},
+				Mixed: ZooMixed{Kind: ZooMixed_String{String: "s"}},
 			},
 		},
 		{
 			"optional",
 			Zoo{
-				Star:     Pet{Kind: PetCat{Cat: Cat{Kind: "cat"}}},
+				Star:     Pet{Kind: Pet_Cat{Cat: Cat{Kind: "cat"}}},
 				Favorite: opt.Some(Pet{}),
-				Mixed:    ZooMixed{Kind: ZooMixedString{String: "s"}},
+				Mixed:    ZooMixed{Kind: ZooMixed_String{String: "s"}},
 			},
 		},
 	}

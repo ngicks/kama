@@ -44,8 +44,8 @@ func TestNested(t *testing.T) {
 	))
 	assert.DeepEqual(t, r.Matrix.Value(), Matrix{{1.5}})
 	assert.Equal(t, r.Color.Value(), ColorRed)
-	assert.Equal(t, r.Either.Value().Kind, RootEitherKind(RootEitherInteger{Integer: 3}))
-	assert.DeepEqual(t, r.List.Value().Kind, RootListKind(RootListArray{Array: []int64{4}}))
+	assert.Equal(t, r.Either.Value().Kind, RootEitherKind(RootEither_Integer{Integer: 3}))
+	assert.DeepEqual(t, r.List.Value().Kind, RootListKind(RootList_Array{Array: []int64{4}}))
 	assert.DeepEqual(t, r.AdditionalProperties, map[string]int64{"n": 5})
 }
 

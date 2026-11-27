@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-26T08:15:44Z
+// generated: 2026-11-27T09:58:50Z
 
 package nullraw
 
@@ -100,98 +100,125 @@ type RootD struct {
 	Kind RootDKind
 }
 
-// RootDKind is implemented by RootDOption1 and RootDInteger only.
+// RootDKind is implemented by RootD_Option1 and RootD_Integer only.
 //
 //kama:generated kama:jsonschema
 type RootDKind interface {
 	isRootDKind()
 }
 
-// RootDOption1 holds the Option1 member of RootD.
+// RootD_Option1 holds the Option1 member of RootD.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type RootDOption1 struct {
+type RootD_Option1 struct {
 	Option1 jsontext.Value
 }
 
-// isRootDKind marks RootDOption1 as a RootDKind.
+// isRootDKind marks RootD_Option1 as a RootDKind.
 //
 //kama:generated kama:jsonschema
-func (RootDOption1) isRootDKind() {}
+func (RootD_Option1) isRootDKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v RootDOption1) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v RootD_Option1) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Option1)
 }
 
-// RootDInteger holds the Integer member of RootD.
+// RootD_Integer holds the Integer member of RootD.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type RootDInteger struct {
+type RootD_Integer struct {
 	Integer int64
 }
 
-// isRootDKind marks RootDInteger as a RootDKind.
+// isRootDKind marks RootD_Integer as a RootDKind.
 //
 //kama:generated kama:jsonschema
-func (RootDInteger) isRootDKind() {}
+func (RootD_Integer) isRootDKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v RootDInteger) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v RootD_Integer) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Integer)
 }
 
-// RootDUnknown holds a value of RootD that no member decodes.
+// RootD_Unknown holds a value of RootD that no member decodes.
 // UnmarshalJSONFrom yields it instead of failing, and Validate reports it
 // with the reasons decoding left in it. MarshalJSONTo writes Value as it
 // is.
 //
 //kama:generated kama:jsonschema
-type RootDUnknown struct {
+type RootD_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isRootDKind marks RootDUnknown as a RootDKind.
+// isRootDKind marks RootD_Unknown as a RootDKind.
 //
 //kama:generated kama:jsonschema
-func (RootDUnknown) isRootDKind() {}
+func (RootD_Unknown) isRootDKind() {}
+
+// GetOption1 returns the Option1 member v holds in RootD_Option1, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v RootD) GetOption1() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(RootD_Option1)
+	return opt.FromOk(k.Option1, ok)
+}
+
+// GetInteger returns the Integer member v holds in RootD_Integer, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v RootD) GetInteger() opt.Option[int64] {
+	k, ok := v.Kind.(RootD_Integer)
+	return opt.FromOk(k.Integer, ok)
+}
+
+// GetUnknown returns the raw value v holds in RootD_Unknown, or none when v
+// holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v RootD) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(RootD_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v RootD) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case RootDOption1, RootDInteger:
+	case RootD_Option1, RootD_Integer:
 		return json.MarshalEncode(enc, k)
-	case RootDUnknown:
+	case RootD_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "RootD holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. RootDUnknown and a
+// of its wrapper, which the validator generator writes. RootD_Unknown and a
 // nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v RootD) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case RootDOption1:
+	case RootD_Option1:
 		return k.Validate(stopOnFirstError)
-	case RootDInteger:
+	case RootD_Integer:
 		return k.Validate(stopOnFirstError)
-	case RootDUnknown:
+	case RootD_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
 	}
 	return validator.New(validator.ErrNil, "RootD holds no member")
@@ -199,14 +226,14 @@ func (v RootD) Validate(stopOnFirstError bool) error {
 
 // ValidateShallow is Validate for a decoded RootD. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports RootDUnknown and a nil Kind only.
+// ValidateShallow reports RootD_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v RootD) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case RootDOption1, RootDInteger:
+	case RootD_Option1, RootD_Integer:
 		return nil
-	case RootDUnknown:
+	case RootD_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
 	}
 	return validator.New(validator.ErrNil, "RootD holds no member")
@@ -214,7 +241,7 @@ func (v RootD) ValidateShallow(stopOnFirstError bool) error {
 
 // UnmarshalJSONFrom decodes v from the first member the value matches. A
 // member matches when it decodes the value and its wrapper passes
-// ValidateShallow. A value no member matches gives RootDUnknown, which
+// ValidateShallow. A value no member matches gives RootD_Unknown, which
 // Validate reports. A member failing on a stub of the validator generator
 // gives the error of the stub, since the stub tells nothing of the value.
 //
@@ -230,10 +257,10 @@ func (v *RootD) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 			errs = append(errs, fmt.Errorf("member Option1: %w", err))
 		} else {
-			if err := (&RootDOption1{Option1: m}).ValidateShallow(false); err != nil {
+			if err := (&RootD_Option1{Option1: m}).ValidateShallow(false); err != nil {
 				errs = append(errs, fmt.Errorf("member Option1: %w", err))
 			} else {
-				*v = RootD{Kind: RootDOption1{Option1: m}}
+				*v = RootD{Kind: RootD_Option1{Option1: m}}
 				return nil
 			}
 		}
@@ -246,16 +273,16 @@ func (v *RootD) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 			if m, err := wire.Int64.Value(w); err != nil {
 				errs = append(errs, fmt.Errorf("member Integer: %w", err))
 			} else {
-				if err := (&RootDInteger{Integer: m}).ValidateShallow(false); err != nil {
+				if err := (&RootD_Integer{Integer: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Integer: %w", err))
 				} else {
-					*v = RootD{Kind: RootDInteger{Integer: m}}
+					*v = RootD{Kind: RootD_Integer{Integer: m}}
 					return nil
 				}
 			}
 		}
 	}
-	*v = RootD{Kind: RootDUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOr, errs)}}
+	*v = RootD{Kind: RootD_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOr, errs)}}
 	if err := kamaJsonschemaStubbed(errs); err != nil {
 		return err
 	}

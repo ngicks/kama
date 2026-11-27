@@ -179,10 +179,10 @@ func TestGenerateDirectives(t *testing.T) {
 			}}`,
 			[]string{
 				"//kama:generated kama:jsonschema\n//kama:validate props(field(\"a\", cmp(ge=0)))\n" +
-					"type rootAProbe jsontext.Value\n",
+					"type root_AProbe jsontext.Value\n",
 				"//kama:generated kama:jsonschema\n//kama:validate members(ge=2)\n" +
-					"type rootBProbe jsontext.Value\n",
-				"if err := rootAProbe(raw).Validate(false); err != nil {",
+					"type root_BProbe jsontext.Value\n",
+				"if err := root_AProbe(raw).Validate(false); err != nil {",
 			},
 		},
 		{

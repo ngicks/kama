@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-26T08:15:47Z
+// generated: 2026-11-27T09:58:53Z
 
 package oneof
 
@@ -76,123 +76,159 @@ type ZooMixed struct {
 	Kind ZooMixedKind
 }
 
-// ZooMixedKind is implemented by ZooMixedString, ZooMixedInteger and
-// ZooMixedObject only.
+// ZooMixedKind is implemented by ZooMixed_String, ZooMixed_Integer and
+// ZooMixed_Object only.
 //
 //kama:generated kama:jsonschema
 type ZooMixedKind interface {
 	isZooMixedKind()
 }
 
-// ZooMixedString holds the String member of ZooMixed.
+// ZooMixed_String holds the String member of ZooMixed.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type ZooMixedString struct {
+type ZooMixed_String struct {
 	String string
 }
 
-// isZooMixedKind marks ZooMixedString as a ZooMixedKind.
+// isZooMixedKind marks ZooMixed_String as a ZooMixedKind.
 //
 //kama:generated kama:jsonschema
-func (ZooMixedString) isZooMixedKind() {}
+func (ZooMixed_String) isZooMixedKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v ZooMixedString) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v ZooMixed_String) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.String)
 }
 
-// ZooMixedInteger holds the Integer member of ZooMixed.
+// ZooMixed_Integer holds the Integer member of ZooMixed.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type ZooMixedInteger struct {
+type ZooMixed_Integer struct {
 	Integer int64
 }
 
-// isZooMixedKind marks ZooMixedInteger as a ZooMixedKind.
+// isZooMixedKind marks ZooMixed_Integer as a ZooMixedKind.
 //
 //kama:generated kama:jsonschema
-func (ZooMixedInteger) isZooMixedKind() {}
+func (ZooMixed_Integer) isZooMixedKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v ZooMixedInteger) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v ZooMixed_Integer) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Integer)
 }
 
-// ZooMixedObject holds the Object member of ZooMixed.
+// ZooMixed_Object holds the Object member of ZooMixed.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type ZooMixedObject struct {
+type ZooMixed_Object struct {
 	Object ZooMixedObjectValue
 }
 
-// isZooMixedKind marks ZooMixedObject as a ZooMixedKind.
+// isZooMixedKind marks ZooMixed_Object as a ZooMixedKind.
 //
 //kama:generated kama:jsonschema
-func (ZooMixedObject) isZooMixedKind() {}
+func (ZooMixed_Object) isZooMixedKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v ZooMixedObject) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v ZooMixed_Object) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Object)
 }
 
-// ZooMixedUnknown holds a value of ZooMixed that no member decodes, or that
-// two members decode. UnmarshalJSONFrom yields it instead of failing, and
-// Validate reports it with the reasons decoding left in it. MarshalJSONTo
-// writes Value as it is.
+// ZooMixed_Unknown holds a value of ZooMixed that no member decodes, or
+// that two members decode. UnmarshalJSONFrom yields it instead of failing,
+// and Validate reports it with the reasons decoding left in it.
+// MarshalJSONTo writes Value as it is.
 //
 //kama:generated kama:jsonschema
-type ZooMixedUnknown struct {
+type ZooMixed_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isZooMixedKind marks ZooMixedUnknown as a ZooMixedKind.
+// isZooMixedKind marks ZooMixed_Unknown as a ZooMixedKind.
 //
 //kama:generated kama:jsonschema
-func (ZooMixedUnknown) isZooMixedKind() {}
+func (ZooMixed_Unknown) isZooMixedKind() {}
+
+// GetString returns the String member v holds in ZooMixed_String, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v ZooMixed) GetString() opt.Option[string] {
+	k, ok := v.Kind.(ZooMixed_String)
+	return opt.FromOk(k.String, ok)
+}
+
+// GetInteger returns the Integer member v holds in ZooMixed_Integer, or
+// none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v ZooMixed) GetInteger() opt.Option[int64] {
+	k, ok := v.Kind.(ZooMixed_Integer)
+	return opt.FromOk(k.Integer, ok)
+}
+
+// GetObject returns the Object member v holds in ZooMixed_Object, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v ZooMixed) GetObject() opt.Option[ZooMixedObjectValue] {
+	k, ok := v.Kind.(ZooMixed_Object)
+	return opt.FromOk(k.Object, ok)
+}
+
+// GetUnknown returns the raw value v holds in ZooMixed_Unknown, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v ZooMixed) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(ZooMixed_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v ZooMixed) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case ZooMixedString, ZooMixedInteger, ZooMixedObject:
+	case ZooMixed_String, ZooMixed_Integer, ZooMixed_Object:
 		return json.MarshalEncode(enc, k)
-	case ZooMixedUnknown:
+	case ZooMixed_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "ZooMixed holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. ZooMixedUnknown and
-// a nil Kind are errors.
+// of its wrapper, which the validator generator writes. ZooMixed_Unknown
+// and a nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v ZooMixed) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case ZooMixedString:
+	case ZooMixed_String:
 		return k.Validate(stopOnFirstError)
-	case ZooMixedInteger:
+	case ZooMixed_Integer:
 		return k.Validate(stopOnFirstError)
-	case ZooMixedObject:
+	case ZooMixed_Object:
 		return k.Validate(stopOnFirstError)
-	case ZooMixedUnknown:
+	case ZooMixed_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "ZooMixed holds no member")
@@ -200,14 +236,14 @@ func (v ZooMixed) Validate(stopOnFirstError bool) error {
 
 // ValidateShallow is Validate for a decoded ZooMixed. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports ZooMixedUnknown and a nil Kind only.
+// ValidateShallow reports ZooMixed_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v ZooMixed) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case ZooMixedString, ZooMixedInteger, ZooMixedObject:
+	case ZooMixed_String, ZooMixed_Integer, ZooMixed_Object:
 		return nil
-	case ZooMixedUnknown:
+	case ZooMixed_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "ZooMixed holds no member")
@@ -216,7 +252,7 @@ func (v ZooMixed) ValidateShallow(stopOnFirstError bool) error {
 // UnmarshalJSONFrom decodes v from the only member the value matches. A
 // member matches when it decodes the value and its wrapper passes
 // ValidateShallow. A value no member matches, or two members match, gives
-// ZooMixedUnknown, which Validate reports. A member failing on a stub of
+// ZooMixed_Unknown, which Validate reports. A member failing on a stub of
 // the validator generator gives the error of the stub, since the stub tells
 // nothing of the value.
 //
@@ -237,14 +273,14 @@ func (v *ZooMixed) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 			if m, err := wire.String.Value(w); err != nil {
 				errs = append(errs, fmt.Errorf("member String: %w", err))
 			} else {
-				if err := (&ZooMixedString{String: m}).ValidateShallow(false); err != nil {
+				if err := (&ZooMixed_String{String: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member String: %w", err))
 				} else {
 					if found != nil {
-						*v = ZooMixed{Kind: ZooMixedUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, String", name)}}
+						*v = ZooMixed{Kind: ZooMixed_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, String", name)}}
 						return nil
 					}
-					found, name = ZooMixedString{String: m}, "String"
+					found, name = ZooMixed_String{String: m}, "String"
 				}
 			}
 		}
@@ -257,14 +293,14 @@ func (v *ZooMixed) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 			if m, err := wire.Int64.Value(w); err != nil {
 				errs = append(errs, fmt.Errorf("member Integer: %w", err))
 			} else {
-				if err := (&ZooMixedInteger{Integer: m}).ValidateShallow(false); err != nil {
+				if err := (&ZooMixed_Integer{Integer: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Integer: %w", err))
 				} else {
 					if found != nil {
-						*v = ZooMixed{Kind: ZooMixedUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Integer", name)}}
+						*v = ZooMixed{Kind: ZooMixed_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Integer", name)}}
 						return nil
 					}
-					found, name = ZooMixedInteger{Integer: m}, "Integer"
+					found, name = ZooMixed_Integer{Integer: m}, "Integer"
 				}
 			}
 		}
@@ -274,19 +310,19 @@ func (v *ZooMixed) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 			errs = append(errs, fmt.Errorf("member Object: %w", err))
 		} else {
-			if err := (&ZooMixedObject{Object: m}).ValidateShallow(false); err != nil {
+			if err := (&ZooMixed_Object{Object: m}).ValidateShallow(false); err != nil {
 				errs = append(errs, fmt.Errorf("member Object: %w", err))
 			} else {
 				if found != nil {
-					*v = ZooMixed{Kind: ZooMixedUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Object", name)}}
+					*v = ZooMixed{Kind: ZooMixed_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Object", name)}}
 					return nil
 				}
-				found, name = ZooMixedObject{Object: m}, "Object"
+				found, name = ZooMixed_Object{Object: m}, "Object"
 			}
 		}
 	}
 	if found == nil {
-		*v = ZooMixed{Kind: ZooMixedUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
+		*v = ZooMixed{Kind: ZooMixed_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
 		if err := kamaJsonschemaStubbed(errs); err != nil {
 			return err
 		}
@@ -344,7 +380,7 @@ type ZooAmount struct {
 	Kind ZooAmountKind
 }
 
-// ZooAmountKind is implemented by ZooAmountInteger and ZooAmountNumber
+// ZooAmountKind is implemented by ZooAmount_Integer and ZooAmount_Number
 // only.
 //
 //kama:generated kama:jsonschema
@@ -352,91 +388,118 @@ type ZooAmountKind interface {
 	isZooAmountKind()
 }
 
-// ZooAmountInteger holds the Integer member of ZooAmount.
+// ZooAmount_Integer holds the Integer member of ZooAmount.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type ZooAmountInteger struct {
+type ZooAmount_Integer struct {
 	Integer int64
 }
 
-// isZooAmountKind marks ZooAmountInteger as a ZooAmountKind.
+// isZooAmountKind marks ZooAmount_Integer as a ZooAmountKind.
 //
 //kama:generated kama:jsonschema
-func (ZooAmountInteger) isZooAmountKind() {}
+func (ZooAmount_Integer) isZooAmountKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v ZooAmountInteger) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v ZooAmount_Integer) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Integer)
 }
 
-// ZooAmountNumber holds the Number member of ZooAmount.
+// ZooAmount_Number holds the Number member of ZooAmount.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type ZooAmountNumber struct {
+type ZooAmount_Number struct {
 	Number float64
 }
 
-// isZooAmountKind marks ZooAmountNumber as a ZooAmountKind.
+// isZooAmountKind marks ZooAmount_Number as a ZooAmountKind.
 //
 //kama:generated kama:jsonschema
-func (ZooAmountNumber) isZooAmountKind() {}
+func (ZooAmount_Number) isZooAmountKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v ZooAmountNumber) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v ZooAmount_Number) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Number)
 }
 
-// ZooAmountUnknown holds a value of ZooAmount that no member decodes, or
+// ZooAmount_Unknown holds a value of ZooAmount that no member decodes, or
 // that two members decode. UnmarshalJSONFrom yields it instead of failing,
 // and Validate reports it with the reasons decoding left in it.
 // MarshalJSONTo writes Value as it is.
 //
 //kama:generated kama:jsonschema
-type ZooAmountUnknown struct {
+type ZooAmount_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isZooAmountKind marks ZooAmountUnknown as a ZooAmountKind.
+// isZooAmountKind marks ZooAmount_Unknown as a ZooAmountKind.
 //
 //kama:generated kama:jsonschema
-func (ZooAmountUnknown) isZooAmountKind() {}
+func (ZooAmount_Unknown) isZooAmountKind() {}
+
+// GetInteger returns the Integer member v holds in ZooAmount_Integer, or
+// none when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v ZooAmount) GetInteger() opt.Option[int64] {
+	k, ok := v.Kind.(ZooAmount_Integer)
+	return opt.FromOk(k.Integer, ok)
+}
+
+// GetNumber returns the Number member v holds in ZooAmount_Number, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v ZooAmount) GetNumber() opt.Option[float64] {
+	k, ok := v.Kind.(ZooAmount_Number)
+	return opt.FromOk(k.Number, ok)
+}
+
+// GetUnknown returns the raw value v holds in ZooAmount_Unknown, or none
+// when v holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v ZooAmount) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(ZooAmount_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v ZooAmount) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case ZooAmountInteger, ZooAmountNumber:
+	case ZooAmount_Integer, ZooAmount_Number:
 		return json.MarshalEncode(enc, k)
-	case ZooAmountUnknown:
+	case ZooAmount_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "ZooAmount holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. ZooAmountUnknown
+// of its wrapper, which the validator generator writes. ZooAmount_Unknown
 // and a nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v ZooAmount) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case ZooAmountInteger:
+	case ZooAmount_Integer:
 		return k.Validate(stopOnFirstError)
-	case ZooAmountNumber:
+	case ZooAmount_Number:
 		return k.Validate(stopOnFirstError)
-	case ZooAmountUnknown:
+	case ZooAmount_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "ZooAmount holds no member")
@@ -444,14 +507,14 @@ func (v ZooAmount) Validate(stopOnFirstError bool) error {
 
 // ValidateShallow is Validate for a decoded ZooAmount. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports ZooAmountUnknown and a nil Kind only.
+// ValidateShallow reports ZooAmount_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v ZooAmount) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case ZooAmountInteger, ZooAmountNumber:
+	case ZooAmount_Integer, ZooAmount_Number:
 		return nil
-	case ZooAmountUnknown:
+	case ZooAmount_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "ZooAmount holds no member")
@@ -460,7 +523,7 @@ func (v ZooAmount) ValidateShallow(stopOnFirstError bool) error {
 // UnmarshalJSONFrom decodes v from the only member the value matches. A
 // member matches when it decodes the value and its wrapper passes
 // ValidateShallow. A value no member matches, or two members match, gives
-// ZooAmountUnknown, which Validate reports. A member failing on a stub of
+// ZooAmount_Unknown, which Validate reports. A member failing on a stub of
 // the validator generator gives the error of the stub, since the stub tells
 // nothing of the value.
 //
@@ -481,14 +544,14 @@ func (v *ZooAmount) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 			if m, err := wire.Int64.Value(w); err != nil {
 				errs = append(errs, fmt.Errorf("member Integer: %w", err))
 			} else {
-				if err := (&ZooAmountInteger{Integer: m}).ValidateShallow(false); err != nil {
+				if err := (&ZooAmount_Integer{Integer: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Integer: %w", err))
 				} else {
 					if found != nil {
-						*v = ZooAmount{Kind: ZooAmountUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Integer", name)}}
+						*v = ZooAmount{Kind: ZooAmount_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Integer", name)}}
 						return nil
 					}
-					found, name = ZooAmountInteger{Integer: m}, "Integer"
+					found, name = ZooAmount_Integer{Integer: m}, "Integer"
 				}
 			}
 		}
@@ -501,20 +564,20 @@ func (v *ZooAmount) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 			if m, err := wire.Float64.Value(w); err != nil {
 				errs = append(errs, fmt.Errorf("member Number: %w", err))
 			} else {
-				if err := (&ZooAmountNumber{Number: m}).ValidateShallow(false); err != nil {
+				if err := (&ZooAmount_Number{Number: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Number: %w", err))
 				} else {
 					if found != nil {
-						*v = ZooAmount{Kind: ZooAmountUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Number", name)}}
+						*v = ZooAmount{Kind: ZooAmount_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Number", name)}}
 						return nil
 					}
-					found, name = ZooAmountNumber{Number: m}, "Number"
+					found, name = ZooAmount_Number{Number: m}, "Number"
 				}
 			}
 		}
 	}
 	if found == nil {
-		*v = ZooAmount{Kind: ZooAmountUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
+		*v = ZooAmount{Kind: ZooAmount_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
 		if err := kamaJsonschemaStubbed(errs); err != nil {
 			return err
 		}
@@ -532,147 +595,174 @@ type Pet struct {
 	Kind PetKind
 }
 
-// PetKind is implemented by PetCat and PetDog only.
+// PetKind is implemented by Pet_Cat and Pet_Dog only.
 //
 //kama:generated kama:jsonschema
 type PetKind interface {
 	isPetKind()
 }
 
-// PetCat holds the Cat member of Pet.
+// Pet_Cat holds the Cat member of Pet.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type PetCat struct {
+type Pet_Cat struct {
 	Cat Cat
 }
 
-// isPetKind marks PetCat as a PetKind.
+// isPetKind marks Pet_Cat as a PetKind.
 //
 //kama:generated kama:jsonschema
-func (PetCat) isPetKind() {}
+func (Pet_Cat) isPetKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v PetCat) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Pet_Cat) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Cat)
 }
 
-// PetDog holds the Dog member of Pet.
+// Pet_Dog holds the Dog member of Pet.
 //
 //kama:generated kama:jsonschema
 //kama:validate hook=False
 //kama:validate decoded
-type PetDog struct {
+type Pet_Dog struct {
 	Dog Dog
 }
 
-// isPetKind marks PetDog as a PetKind.
+// isPetKind marks Pet_Dog as a PetKind.
 //
 //kama:generated kama:jsonschema
-func (PetDog) isPetKind() {}
+func (Pet_Dog) isPetKind() {}
 
 // MarshalJSONTo encodes the member v holds, which the validators of the
 // value encoded as JSON check.
 //
 //kama:generated kama:jsonschema
-func (v PetDog) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (v Pet_Dog) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Dog)
 }
 
-// PetUnknown holds a value of Pet that no member decodes, or that two
+// Pet_Unknown holds a value of Pet that no member decodes, or that two
 // members decode. UnmarshalJSONFrom yields it instead of failing, and
 // Validate reports it with the reasons decoding left in it. MarshalJSONTo
 // writes Value as it is.
 //
 //kama:generated kama:jsonschema
-type PetUnknown struct {
+type Pet_Unknown struct {
 	Value jsontext.Value
 	err   error
 }
 
-// isPetKind marks PetUnknown as a PetKind.
+// isPetKind marks Pet_Unknown as a PetKind.
 //
 //kama:generated kama:jsonschema
-func (PetUnknown) isPetKind() {}
+func (Pet_Unknown) isPetKind() {}
+
+// GetCat returns the Cat member v holds in Pet_Cat, or none when v holds
+// another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Pet) GetCat() opt.Option[Cat] {
+	k, ok := v.Kind.(Pet_Cat)
+	return opt.FromOk(k.Cat, ok)
+}
+
+// GetDog returns the Dog member v holds in Pet_Dog, or none when v holds
+// another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Pet) GetDog() opt.Option[Dog] {
+	k, ok := v.Kind.(Pet_Dog)
+	return opt.FromOk(k.Dog, ok)
+}
+
+// GetUnknown returns the raw value v holds in Pet_Unknown, or none when v
+// holds another member or none.
+//
+//kama:generated kama:jsonschema
+func (v Pet) GetUnknown() opt.Option[jsontext.Value] {
+	k, ok := v.Kind.(Pet_Unknown)
+	return opt.FromOk(k.Value, ok)
+}
 
 // MarshalJSONTo encodes the member v holds. A nil Kind is an error.
 //
 //kama:generated kama:jsonschema
 func (v Pet) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case PetCat, PetDog:
+	case Pet_Cat, Pet_Dog:
 		return json.MarshalEncode(enc, k)
-	case PetUnknown:
+	case Pet_Unknown:
 		return enc.WriteValue(k.Value)
 	}
 	return validator.New(validator.ErrNil, "Pet holds no member")
 }
 
 // Validate reports why the member v holds is invalid, through the Validate
-// of its wrapper, which the validator generator writes. PetUnknown and a
+// of its wrapper, which the validator generator writes. Pet_Unknown and a
 // nil Kind are errors.
 //
 //kama:generated kama:jsonschema
 func (v Pet) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case PetCat:
+	case Pet_Cat:
 		return k.Validate(stopOnFirstError)
-	case PetDog:
+	case Pet_Dog:
 		return k.Validate(stopOnFirstError)
-	case PetUnknown:
+	case Pet_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Pet holds no member")
 }
 
-// petCatProbe is the raw value the union at #/$defs/Pet tests before
+// pet_CatProbe is the raw value the union at #/$defs/Pet tests before
 // decoding it as its Cat member. Its validators are the keywords of the
 // member that need no decoding of a nested value, so a value they reject
 // costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("kind", const("cat")), field("lives", kind("integer")))
-type petCatProbe jsontext.Value
+type pet_CatProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v petCatProbe) RawJson() jsontext.Value {
+func (v pet_CatProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
-// petDogProbe is the raw value the union at #/$defs/Pet tests before
+// pet_DogProbe is the raw value the union at #/$defs/Pet tests before
 // decoding it as its Dog member. Its validators are the keywords of the
 // member that need no decoding of a nested value, so a value they reject
 // costs no decoding.
 //
 //kama:generated kama:jsonschema
 //kama:validate props(field("kind", const("dog")), field("good", kind("boolean")))
-type petDogProbe jsontext.Value
+type pet_DogProbe jsontext.Value
 
 // RawJson returns v as raw JSON text, which tells the validators to check v
 // as JSON Schema does.
 //
 //kama:generated kama:jsonschema
-func (v petDogProbe) RawJson() jsontext.Value {
+func (v pet_DogProbe) RawJson() jsontext.Value {
 	return jsontext.Value(v)
 }
 
 // ValidateShallow is Validate for a decoded Pet. The decoder yields a
 // member only after the member passed ValidateShallow of its wrapper, so
-// ValidateShallow reports PetUnknown and a nil Kind only.
+// ValidateShallow reports Pet_Unknown and a nil Kind only.
 //
 //kama:generated kama:jsonschema
 func (v Pet) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case PetCat, PetDog:
+	case Pet_Cat, Pet_Dog:
 		return nil
-	case PetUnknown:
+	case Pet_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOneOf, k.err)
 	}
 	return validator.New(validator.ErrNil, "Pet holds no member")
@@ -681,7 +771,7 @@ func (v Pet) ValidateShallow(stopOnFirstError bool) error {
 // UnmarshalJSONFrom decodes v from the only member the value matches. A
 // member matches when it decodes the value and its wrapper passes
 // ValidateShallow. A value no member matches, or two members match, gives
-// PetUnknown, which Validate reports. A member failing on a stub of the
+// Pet_Unknown, which Validate reports. A member failing on a stub of the
 // validator generator gives the error of the stub, since the stub tells
 // nothing of the value.
 //
@@ -695,47 +785,47 @@ func (v *Pet) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var name string
 	var errs []error
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaMemberEquals(raw, "kind", "\"cat\"") && kamaJsonschemaHasMembers(raw, "kind", "lives") {
-		if err := petCatProbe(raw).Validate(false); err != nil {
+		if err := pet_CatProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member Cat: %w", err))
 		} else {
 			var m Cat
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member Cat: %w", err))
 			} else {
-				if err := (&PetCat{Cat: m}).ValidateShallow(false); err != nil {
+				if err := (&Pet_Cat{Cat: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Cat: %w", err))
 				} else {
 					if found != nil {
-						*v = Pet{Kind: PetUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Cat", name)}}
+						*v = Pet{Kind: Pet_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Cat", name)}}
 						return nil
 					}
-					found, name = PetCat{Cat: m}, "Cat"
+					found, name = Pet_Cat{Cat: m}, "Cat"
 				}
 			}
 		}
 	}
 	if raw.Kind() == jsontext.KindBeginObject && kamaJsonschemaMemberEquals(raw, "kind", "\"dog\"") && kamaJsonschemaHasMembers(raw, "kind", "good") {
-		if err := petDogProbe(raw).Validate(false); err != nil {
+		if err := pet_DogProbe(raw).Validate(false); err != nil {
 			errs = append(errs, fmt.Errorf("member Dog: %w", err))
 		} else {
 			var m Dog
 			if err := kamaJsonschemaUnmarshal(dec, raw, &m); err != nil {
 				errs = append(errs, fmt.Errorf("member Dog: %w", err))
 			} else {
-				if err := (&PetDog{Dog: m}).ValidateShallow(false); err != nil {
+				if err := (&Pet_Dog{Dog: m}).ValidateShallow(false); err != nil {
 					errs = append(errs, fmt.Errorf("member Dog: %w", err))
 				} else {
 					if found != nil {
-						*v = Pet{Kind: PetUnknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Dog", name)}}
+						*v = Pet{Kind: Pet_Unknown{Value: raw.Clone(), err: validator.New(validator.ErrOneOf, "value matches %s, Dog", name)}}
 						return nil
 					}
-					found, name = PetDog{Dog: m}, "Dog"
+					found, name = Pet_Dog{Dog: m}, "Dog"
 				}
 			}
 		}
 	}
 	if found == nil {
-		*v = Pet{Kind: PetUnknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
+		*v = Pet{Kind: Pet_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOneOf, errs)}}
 		if err := kamaJsonschemaStubbed(errs); err != nil {
 			return err
 		}

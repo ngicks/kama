@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T10:12:16Z
+// generated: 2026-11-27T09:58:50Z
 
 package nullraw
 
@@ -228,9 +228,9 @@ func (v *Root) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootDOption1) Validate(stopOnFirstError bool) error {
+func (v *RootD_Option1) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootDOption1")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootD_Option1")
 	}
 	return nil
 }
@@ -240,7 +240,7 @@ func (v *RootDOption1) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *RootDOption1) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootD_Option1) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 
@@ -248,9 +248,9 @@ func (v *RootDOption1) ValidateShallow(stopOnFirstError bool) error {
 // error found, otherwise every error joined, or nil when there is none.
 //
 //kama:generated kama:validate
-func (v *RootDInteger) Validate(stopOnFirstError bool) error {
+func (v *RootD_Integer) Validate(stopOnFirstError bool) error {
 	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootDInteger")
+		return validator.New(validator.ErrNilReceiver, "Validate on a nil *RootD_Integer")
 	}
 	return nil
 }
@@ -260,7 +260,7 @@ func (v *RootDInteger) Validate(stopOnFirstError bool) error {
 // as valid.
 //
 //kama:generated kama:validate
-func (v *RootDInteger) ValidateShallow(stopOnFirstError bool) error {
+func (v *RootD_Integer) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 

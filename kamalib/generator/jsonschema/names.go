@@ -45,8 +45,8 @@ func goName(s string) (string, bool) {
 //   - a schema under $defs takes its name there;
 //   - a property takes the name of its object followed by its own name, an
 //     items schema "Item" and an additionalProperties schema "Value";
-//   - a member of a union takes the name of its wrapper followed by
-//     "Value", one of an allOf the name of its field;
+//   - a member of a union takes the name of the union followed by the
+//     member name and "Value", one of an allOf the name of its field;
 //   - the value of a nullable union and the member of an allOf of one
 //     member take the name of the schema holding them.
 func typeName(doc *jsonschema.Schema, opts Options, ptr string) (string, error) {
@@ -364,6 +364,19 @@ func kindName(k string) string {
 	n, _ := goName(k)
 	return n
 }
+
+// wrapperName names the wrapper of the member m of the union named union.
+// The separator keeps a wrapper apart from a type named by the plain
+// concatenation, such as a definition PetCat next to the member Cat of the
+// union Pet.
+func wrapperName(union, m string) string { return union + "_" + m }
+
+// unknownName names the wrapper of a value of the union named union that
+// no member matches.
+func unknownName(union string) string { return wrapperName(union, "Unknown") }
+
+// getterName names the method of a union holder that returns its member m.
+func getterName(m string) string { return "Get" + m }
 
 // wireName names the struct the type name decodes through.
 func wireName(name string) string { return unexported(name) + "Wire" }
