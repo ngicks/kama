@@ -51,21 +51,31 @@ func bundle(doc *jsonschema.Schema, opts Options) (*jsonschema.Schema, error) {
 				"reference %q joins a boolean schema with another document", ref)
 		}
 
-		id, err := jsonschema.BaseUri(loaded, uri, "")
+		e, err := embedded(loaded, uri)
 		if err != nil {
 			return nil, unsupported(child(ptr, kw), "reference %q: %v", ref, err)
 		}
 
-		embedded := *loaded
-		embedded.Id = opt.Some(id)
-
 		root := *doc
-		root.Defs = append(
-			slices.Clip(doc.Defs),
-			jsonschema.NamedSchema{Name: uri, Schema: &embedded},
-		)
+		root.Defs = append(slices.Clip(doc.Defs), jsonschema.NamedSchema{Name: uri, Schema: e})
 		doc = &root
 	}
+}
+
+// embedded returns doc, the document of the retrieval URI uri, as it is
+// embedded under $defs of a root: with its own $id resolved against uri,
+// or uri when it has none, so the references inside it resolve as they
+// would in its own document.
+func embedded(doc *jsonschema.Schema, uri string) (*jsonschema.Schema, error) {
+	id, err := jsonschema.BaseUri(doc, uri, "")
+	if err != nil {
+		return nil, err
+	}
+
+	e := *doc
+	e.Id = opt.Some(id)
+
+	return &e, nil
 }
 
 // missingDocument returns the first reference of doc, as the pointer of the
@@ -126,8 +136,10 @@ func isResource(doc *jsonschema.Schema, uri string) bool {
 // embeddedDocument returns the retrieval URI of the document bundle
 // embedded at ptr, a schema under $defs of the root, or "" when ptr is no
 // such schema. A key of $defs of the root names an embedded document when
-// its schema declares $id and the key is an absolute URI or that $id, as
-// bundle keys and marks them.
+// its schema declares $id and the key is an absolute URI, a URI reference
+// whose path starts with /, or that $id, as bundle keys and marks them. A
+// retrieval URI resolved against an empty base starts with /, and the
+// document under it may declare an $id of its own.
 func embeddedDocument(doc *jsonschema.Schema, ptr string) string {
 	rest, ok := strings.CutPrefix(ptr, "/$defs/")
 	if !ok || strings.Contains(rest, "/") {
@@ -142,7 +154,8 @@ func embeddedDocument(doc *jsonschema.Schema, ptr string) string {
 	}
 
 	s, ok := doc.Defs.Get(key)
-	if !ok || s == nil || s.Id.IsNone() || !u.IsAbs() && s.Id.Value() != key {
+	if !ok || s == nil || s.Id.IsNone() ||
+		!u.IsAbs() && !strings.HasPrefix(key, "/") && s.Id.Value() != key {
 		return ""
 	}
 

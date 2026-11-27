@@ -196,7 +196,8 @@ func TestProcRunRemoteUnmapped(t *testing.T) {
 		`#/properties/a/$ref: reference "https://example.com/schemas/a.json#/$defs/b" to `+
 			`"https://example.com/schemas/a.json": no remote covers the URI; `+
 			"the generator reads local files only and fetches nothing, "+
-			"so map the URI to a file of the out with the remotes param")
+			"so map the URI to a file of the out with the remotes param "+
+			"or with the uri of a set of the documents param")
 }
 
 const procSchema = `{

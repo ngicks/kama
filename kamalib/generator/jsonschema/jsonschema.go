@@ -2,6 +2,7 @@ package jsonschema
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"go/token"
@@ -82,6 +83,11 @@ type Options struct {
 	// generator gives one, as described under Validation in the package
 	// documentation.
 	Validate bool
+	// Collection tells that Doc is a collection of documents rather than a
+	// document: its root holds nothing but $defs, whose every schema is a
+	// document embedded as References describes, keyed by its retrieval
+	// URI. The root then declares no type, and TypeName must be empty.
+	Collection bool
 	// ExternalTest tells that Package is an external test package, which
 	// shares its directory with the package it tests. Its generated files
 	// are test files, as in zz_gen.helper.kama_jsonschema_test.go.
@@ -145,6 +151,10 @@ func generate(env base.Env, doc *jsonschema.Schema, opts Options) ([]base.Output
 	}
 
 	if err := checkTypeName(opts.TypeName); err != nil {
+		return nil, nil, err
+	}
+
+	if err := checkCollection(doc, opts); err != nil {
 		return nil, nil, err
 	}
 
@@ -239,6 +249,48 @@ func unknownKeywords(doc *jsonschema.Schema) []error {
 	}
 
 	return warnings
+}
+
+// checkCollection reports a doc Options.Collection marks that is no
+// collection, and a TypeName given for one.
+func checkCollection(doc *jsonschema.Schema, opts Options) error {
+	if !opts.Collection || doc == nil {
+		return nil
+	}
+
+	if opts.TypeName != "" {
+		return fmt.Errorf(
+			"%w: type name %q for a collection of documents",
+			ErrOptions,
+			opts.TypeName,
+		)
+	}
+
+	rest := *doc
+	rest.Defs = nil
+
+	b, err := jsonv2.Marshal(rest)
+	if err != nil || string(b) != "{}" {
+		return fmt.Errorf("%w: the root of a collection holds more than $defs", ErrOptions)
+	}
+
+	for _, d := range doc.Defs {
+		if embeddedDocument(doc, child("", "$defs", d.Name)) == "" {
+			return fmt.Errorf(
+				"%w: $defs/%s of the root of a collection is no embedded document",
+				ErrOptions,
+				d.Name,
+			)
+		}
+	}
+
+	return nil
+}
+
+// definesRoot reports whether the root of doc declares the type of a root
+// that declares none of its own shape, as described under Shapes.
+func definesRoot(doc *jsonschema.Schema, opts Options) bool {
+	return !opts.Collection && !declares(doc, "")
 }
 
 // checkTypeName reports name when it is neither empty nor an exported Go

@@ -81,8 +81,10 @@ func check(doc *jsonschema.Schema, opts Options) error {
 		}
 	}
 
-	if _, err := typeName(doc, opts, ""); err != nil {
-		errs = append(errs, err)
+	if !opts.Collection {
+		if _, err := typeName(doc, opts, ""); err != nil {
+			errs = append(errs, err)
+		}
 	}
 
 	if err := errors.Join(errs...); err != nil {
@@ -114,7 +116,7 @@ func checkTypes(doc *jsonschema.Schema, opts Options) error {
 		}
 	}
 
-	if !declares(doc, "") {
+	if definesRoot(doc, opts) {
 		spell(definedType(doc, opts, ""))
 	}
 
@@ -557,7 +559,7 @@ func checkNames(doc *jsonschema.Schema, opts Options) error {
 		declared[name] = at
 	}
 
-	if !declares(doc, "") {
+	if definesRoot(doc, opts) {
 		if name, err := typeName(doc, opts, ""); err == nil {
 			declare(name, "")
 		}

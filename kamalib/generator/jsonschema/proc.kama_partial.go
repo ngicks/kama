@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-25T04:15:00Z
+// generated: 2026-11-27T11:21:15Z
 
 package jsonschema
 
@@ -14,11 +14,12 @@ import "github.com/ngicks/option/und"
 //
 //kama:generated kama:partial
 type ProcParamPartial struct {
-	TypeName      und.Und[string]   `json:"type_name,omitzero"`
-	Remotes       und.Und[[]Remote] `json:"remotes,omitzero"`
-	AssertFormats und.Und[bool]     `json:"assert_formats,omitzero"`
-	Validate      und.Und[bool]     `json:"validate,omitzero"`
-	Unknown       map[string]any    `json:",embed"`
+	TypeName      und.Und[string]        `json:"type_name,omitzero"`
+	Documents     und.Und[[]DocumentSet] `json:"documents,omitzero"`
+	Remotes       und.Und[[]Remote]      `json:"remotes,omitzero"`
+	AssertFormats und.Und[bool]          `json:"assert_formats,omitzero"`
+	Validate      und.Und[bool]          `json:"validate,omitzero"`
+	Unknown       map[string]any         `json:",embed"`
 }
 
 // FromValue sets every field of p to the partial form of the field of v.
@@ -27,6 +28,7 @@ type ProcParamPartial struct {
 //kama:generated kama:partial
 func (p *ProcParamPartial) FromValue(v ProcParam) {
 	p.TypeName = und.Defined(v.TypeName)
+	p.Documents = und.WrapSlice(v.Documents).CollapseToNull()
 	p.Remotes = und.WrapSlice(v.Remotes).CollapseToNull()
 	p.AssertFormats = und.Defined(v.AssertFormats)
 	p.Validate = und.Defined(v.Validate)
@@ -40,6 +42,7 @@ func (p *ProcParamPartial) FromValue(v ProcParam) {
 func (p ProcParamPartial) ToValue() ProcParam {
 	var v ProcParam
 	v.TypeName = p.TypeName.Value()
+	v.Documents = p.Documents.Value()
 	v.Remotes = p.Remotes.Value()
 	v.AssertFormats = p.AssertFormats.Value()
 	v.Validate = p.Validate.Value()
@@ -54,6 +57,9 @@ func (p ProcParamPartial) ToValue() ProcParam {
 func (p ProcParamPartial) Merge(r ProcParamPartial) ProcParamPartial {
 	if !r.TypeName.IsUndefined() {
 		p.TypeName = r.TypeName
+	}
+	if !r.Documents.IsUndefined() {
+		p.Documents = r.Documents
 	}
 	if !r.Remotes.IsUndefined() {
 		p.Remotes = r.Remotes

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ngicks/opiter"
 	"github.com/ngicks/option/und"
 	"golang.org/x/tools/go/packages"
 
@@ -34,10 +35,13 @@ func init() { workflow.Register(GeneratorId().ProcKind(), NewProc) }
 //
 //kama:partial
 type ProcParam struct {
-	// TypeName names the Go type of the root schema of every package as it
-	// is written, so it must be an exported Go identifier. Empty takes the
-	// title of each root schema.
+	// TypeName names the Go type of the root schema of every package naming
+	// one schema file as it is written, so it must be an exported Go
+	// identifier. Empty takes the title of each root schema.
 	TypeName string `json:"type_name"`
+	// Documents generate the types of sets of schema files into the
+	// packages of the directories they name.
+	Documents []DocumentSet `json:"documents"`
 	// Remotes map the URIs of other documents a reference may name to the
 	// files of the out of the proc holding them. The generator never fetches a
 	// document from the network.
@@ -85,14 +89,19 @@ func (p *ProcParamPartial) UnknownKeys() [][]string {
 		paths = append(paths, unknownkey.Paths(r.Unknown, "remotes", strconv.Itoa(i))...)
 	}
 
+	for i, d := range p.Documents.Value() {
+		paths = append(paths, unknownkey.Paths(d.Unknown, "documents", strconv.Itoa(i))...)
+	}
+
 	return paths
 }
 
 // proc runs Generator on the schema file of each package its in loaded and
-// stages the files in the directory of the package in its out, as
-// base.Proc does. The schema files are read from its out, so a file staged
-// by an earlier step is read too. Its stale check covers the Go files of
-// the directories of the packages.
+// on each set of documents its param names, and stages the files in the
+// directory of the package in its out, as base.Proc does. The schema files
+// are read from its out, so a file staged by an earlier step is read too.
+// Its stale check covers the Go files of the directories of the packages
+// and of the out_dir of each set.
 //
 //	Param(ProcParamPartial) error
 //	In(*gopackages.Packages)
@@ -108,10 +117,10 @@ var proc = base.Proc[ProcParamPartial, ProcParam, *gopackages.Packages, procIn]{
 // jsonschema.generate in workflow.DefaultRegistry.
 func NewProc() workflow.Proc { return proc }
 
-// documents finds the schema file of a package. The file is decoded from
+// schemaFiles finds the schema file of a package. The file is decoded from
 // its raw bytes, so it holds JSON whatever its name. A path a directive
 // names may end in # and a JSON pointer naming the schema inside the file.
-var documents = func() genopt.DocumentLoader {
+var schemaFiles = func() genopt.DocumentLoader {
 	l := base.NewDocumentLoader(GeneratorId(), fileloader.FormatJson)
 	l.Fragments = true
 
@@ -130,6 +139,10 @@ type procIn struct {
 
 func checkParam(p ProcParam) error {
 	if err := checkTypeName(p.TypeName); err != nil {
+		return err
+	}
+
+	if err := checkDocumentSets(p.Documents); err != nil {
 		return err
 	}
 
@@ -154,10 +167,15 @@ func procInput(
 		}
 	}
 
+	scope.Dirs = opiter.SlicesValues(p.Documents).
+		Map(func(d DocumentSet) string { return path.Clean(d.OutDir) }).
+		AppendSeq(scope.Dirs)
+
 	return in, scope, nil
 }
 
-// generatePackages runs Generate on the schema file of each package of in.
+// generatePackages runs Generate on the schema file of each package of in
+// and on the documents of each out_dir of the documents param.
 func generatePackages(
 	ctx context.Context,
 	env base.Env,
@@ -166,6 +184,14 @@ func generatePackages(
 	return func(yield func(base.Output, error) bool) {
 		for _, pkg := range in.pkgs {
 			for out, err := range generatePackage(ctx, env, in, pkg) {
+				if !yield(out, err) {
+					return
+				}
+			}
+		}
+
+		for _, dir := range outDirs(in.param.Documents) {
+			for out, err := range generateDocumentSets(ctx, env, in, dir) {
 				if !yield(out, err) {
 					return
 				}
@@ -185,7 +211,7 @@ func generatePackage(
 	pkg *packages.Package,
 ) iter.Seq2[base.Output, error] {
 	return func(yield func(base.Output, error) bool) {
-		docs, err := documents.Documents(env.Out, in.root, pkg)
+		docs, err := schemaFiles.Documents(env.Out, in.root, pkg)
 
 		switch {
 		case err != nil:
@@ -238,7 +264,7 @@ func generatePackage(
 			TypeName:      in.param.TypeName,
 			Schema:        schema,
 			Dir:           dir,
-			Load:          remoteLoader(env.Out, in.param.Remotes),
+			Load:          remoteLoader(env.Out, remotes(in.param)),
 			AssertFormats: in.param.AssertFormats,
 			Validate:      in.param.Validate,
 			ExternalTest:  gopkg.IsExternalTest(pkg),
@@ -313,7 +339,8 @@ func remoteLoader(fsys fs.FS, remotes []Remote) func(string) (*jsonschema.Schema
 		if file == "" {
 			return nil, errors.New(
 				"no remote covers the URI; the generator reads local files only and fetches " +
-					"nothing, so map the URI to a file of the out with the remotes param",
+					"nothing, so map the URI to a file of the out with the remotes param " +
+					"or with the uri of a set of the documents param",
 			)
 		}
 

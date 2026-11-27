@@ -69,7 +69,7 @@ func render(doc *jsonschema.Schema, opts Options) ([]base.Part, *importdecl.Map,
 
 	var steps []genStep
 
-	if !declares(doc, "") {
+	if definesRoot(doc, opts) {
 		steps = definedSteps(doc, opts, "")
 	}
 
