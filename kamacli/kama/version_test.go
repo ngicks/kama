@@ -86,6 +86,7 @@ func TestNextDevelVersion(t *testing.T) {
 		{"v0.2.0", "devel", "v0.2.1-devel"},
 		{"v0.2.0+meta", "devel", "v0.2.1-devel"},
 		{"1.2.3", "dev", "1.2.4-dev"},
+		{"v1.2.3.1", "devel", "v1.2.4.0-devel"},
 	}
 
 	for _, c := range cases {

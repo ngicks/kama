@@ -1,6 +1,84 @@
 // Package kama is the service behind the kama binary.
+//
+// The binary has these subcommands:
+//
+//	kama run [spec]                       run a workflow spec
+//	kama bump-libver [flags] [<module>]   cut a release of a Go module
+//	kama config [--format tmpl]           print the resolved configuration
+//	kama version                          print the version
+//
+// The global flags are -C/--chdir, --config, --log and --log-level.
+//
+// # Run
+//
+// [Run] runs a workflow spec with kamasimple.Run, with every proc kamalib
+// registers. The spec is the argument of run, else run.spec of the config,
+// which defaults to kama.yaml in the working directory.
+//
+// # Bump-libver
+//
+// [BumpLibver] cuts a release of a Go module. It finds the version by its
+// mark: the string spec tagged //kama:textmod <id>, format="ver" in the
+// packages of the module, with the id libver by default. The textmod
+// generator of kamalib reads and rewrites the spec; [BumpVersion] computes
+// the new version in Go.
+//
+// The flags give the new version:
+//
+//	--target major|minor|patch|extra   increment that component, reset the
+//	                                   lower ones to 0, keep the pre-release
+//	--target prerelease                increment the last identifier of the
+//	                                   pre-release, which must be a number
+//	--release                          drop the pre-release and the build
+//	                                   metadata, after --target if given
+//	--set <version>                    give the new version instead
+//
+// The release then follows these steps, every check running before the
+// first change:
+//
+//  1. Require the repository root, a clean work tree and an absent tag.
+//  2. Rewrite the version. Commit "👷: start <tag> development cycle" for a
+//     development version, else commit "🔖: release <tag>" and tag it
+//     <module>/<version>, or <version> for the root module.
+//  3. After a final release, rewrite the version to the next development
+//     version, the patch incremented with the devel suffix or --next, and
+//     commit "👷: start <tag> development cycle".
+//  4. Push the branch and the tag to the remote unless --skip-push.
+//
+// --dry-run prints the versions and the steps and changes nothing.
+// --no-commit only rewrites the version. --id, --devel-suffix, --remote
+// and --skip-push override the config.
+//
+// Some runs, with the devel suffix devel:
+//
+//	current       flags                     new           tagged  next
+//	v0.1.0-devel  --release                 v0.1.0        yes     v0.1.1-devel
+//	v0.1.0-devel  --target minor --release  v0.2.0        yes     v0.2.1-devel
+//	v0.1.0-devel  --target minor            v0.2.0-devel  no      none
+//	v1.0.0-rc.1   --target prerelease       v1.0.0-rc.2   yes     none
+//	v1.2.3        --target extra            v1.2.3.1      yes     v1.2.4.0-devel
+//
+// # Configuration
+//
+// [LoadConfig] merges defaults < config file < environment < explicitly
+// set flags. Each layer is a [ConfigPartial], the partial variant the
+// partial generator of kamalib derives from [Config], and the layers merge
+// through its Merge method. The config file is $KAMA_CONF or config.yaml,
+// config.yml or config.json under os.UserConfigDir()/kama, the first
+// present. A key of the file that names no field is warned about. The
+// variables of the environment are named by the env and envPrefix tags of
+// Config with the prefix KAMA_, as KAMA_BUMP_LIBVER_REMOTE.
+//
+// # Generated code
+//
+// The workflow of kamacli/kama.yaml generates ConfigPartial with its flag
+// methods and writes the field tree of Config into the help text of the
+// config subcommand. Regenerate after changing Config:
+//
+//	go generate ./kama
+//
+// in kamacli. The go:generate directive of doc.go runs kama-simple of
+// kamalib, not kama itself, since kama needs the generated files to build.
 package kama
 
-// kama-simple, not kama, runs the workflow of kama.yaml: kama needs the
-// files the workflow generates to build.
 //go:generate go run github.com/ngicks/kama/kamalib/cmd/kama-simple -C ..
