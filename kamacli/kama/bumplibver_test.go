@@ -231,6 +231,18 @@ func TestBumpLibverDevelBump(t *testing.T) {
 	assert.Equal(t, r.remoteRefs(), "refs/heads/main")
 }
 
+func TestBumpLibverPreReleaseOfDevel(t *testing.T) {
+	r := defaultRepo(t)
+
+	res, err := r.bump(BumpLibverOption{Target: TargetPreRelease})
+	assert.NilError(t, err)
+	assert.Equal(t, res.New.String(), "v0.1.0-devel.1")
+	assert.Equal(t, res.Tag, "")
+	assert.Assert(t, !res.HasNext)
+	assert.DeepEqual(t, r.log(), []string{"👷: start v0.1.0-devel.1 development cycle", "init"})
+	assert.Equal(t, r.git(r.dir, "tag", "--list"), "")
+}
+
 func TestBumpLibverNoCommit(t *testing.T) {
 	r := defaultRepo(t)
 
@@ -342,11 +354,6 @@ func TestBumpLibverErrors(t *testing.T) {
 			name: "short next",
 			opt:  BumpLibverOption{Release: true, Next: "v0.2-devel"},
 			err:  "--next v0.2-devel",
-		},
-		{
-			name: "prerelease of devel",
-			opt:  BumpLibverOption{Target: TargetPreRelease},
-			err:  `the last identifier "devel" of the pre-release "devel" is not a non-negative integer`,
 		},
 		{
 			name: "next no devel",

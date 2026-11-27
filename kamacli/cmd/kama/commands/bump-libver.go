@@ -38,8 +38,9 @@ The new version comes from the current one:
       increments that component and resets every lower one to 0; extra on a
       version of three components appends .1. The pre-release is kept.
   --target prerelease
-      increments the last dot-separated identifier of the pre-release. The
-      identifier must be a non-negative integer: rc.1 gives rc.2.
+      increments the last dot-separated identifier of the pre-release when it
+      is a non-negative integer, and appends .1 otherwise: rc.1 gives rc.2,
+      and rc gives rc.1. A version without a pre-release is an error.
   --release
       drops the pre-release and the build metadata, after --target if given.
       On vX.Y.Z-devel, --release alone gives vX.Y.Z.

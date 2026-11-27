@@ -47,8 +47,9 @@ func ParseTarget(s string) (Target, error) {
 // lower component cur has to 0. A component cur lacks is added as exver adds
 // it: extra on v1.2.3 gives v1.2.3.1. They keep the pre-release and the
 // build metadata. prerelease increments the last dot-separated identifier of
-// the pre-release. The identifier must be a non-negative integer: rc.1 gives
-// rc.2.
+// the pre-release when it is a non-negative integer, and appends .1
+// otherwise: rc.1 gives rc.2, and rc gives rc.1. A version without a
+// pre-release is an error.
 // TargetNone changes nothing.
 func BumpVersion(cur exver.Version, target Target, release bool) (exver.Version, error) {
 	next, err := bumpTarget(cur, target)
@@ -113,7 +114,7 @@ func setComponent(c exver.Core, idx int, n uint16) (exver.Core, error) {
 
 func bumpPreRelease(pre string) (string, error) {
 	if pre == "" {
-		return "", errors.New("the version has no pre-release")
+		return "", errors.New("the version has no pre-release to bump; give --set to add one")
 	}
 
 	i := strings.LastIndexByte(pre, '.')
@@ -121,11 +122,7 @@ func bumpPreRelease(pre string) (string, error) {
 
 	n, err := strconv.ParseUint(last, 10, 64)
 	if err != nil {
-		return "", fmt.Errorf(
-			"the last identifier %q of the pre-release %q is not a non-negative integer",
-			last,
-			pre,
-		)
+		return pre + ".1", nil
 	}
 
 	return head + strconv.FormatUint(n+1, 10), nil
