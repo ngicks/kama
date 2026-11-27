@@ -19,7 +19,7 @@ type BumpLibverOption struct {
 	Dir string
 	// Module is the directory of the Go module to release, slash-separated
 	// and relative to Dir. Empty means the module at Dir. The tag of a
-	// module in a subdirectory is prefixed with it, as sub/v1.2.0.
+	// module in a subdirectory is prefixed with it: sub/v1.2.0.
 	Module string
 	// Target is the component to bump.
 	Target Target
@@ -163,8 +163,8 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 		return res, nil
 	}
 
-	// A dry run checks nothing in the repository, so that it previews a
-	// release from a dirty work tree too.
+	// A dry run checks nothing in the repository. It previews a release from
+	// a dirty work tree too.
 	if !opt.DryRun {
 		if err := checkRepository(ctx, git, dir, res.Tag); err != nil {
 			return res, err
@@ -267,7 +267,7 @@ func versionChange(opt BumpLibverOption) (func(exver.Version) (exver.Version, er
 			return nil, errors.New("--set excludes --target and --release")
 		}
 
-		v, err := exver.Parse(opt.Set)
+		v, err := parseFullVersion(opt.Set)
 		if err != nil {
 			return nil, fmt.Errorf("--set %s: %w", opt.Set, err)
 		}
@@ -289,7 +289,7 @@ func nextVersion(v exver.Version, opt BumpLibverOption) (exver.Version, error) {
 		return NextDevelVersion(v, opt.Config.DevelSuffix)
 	}
 
-	next, err := exver.Parse(opt.Next)
+	next, err := parseFullVersion(opt.Next)
 	if err != nil {
 		return exver.Version{}, fmt.Errorf("--next %s: %w", opt.Next, err)
 	}
@@ -302,6 +302,21 @@ func nextVersion(v exver.Version, opt BumpLibverOption) (exver.Version, error) {
 	}
 
 	return next, nil
+}
+
+// parseFullVersion parses s and requires the major, minor and patch
+// components a Go module version has.
+func parseFullVersion(s string) (exver.Version, error) {
+	v, err := exver.Parse(s)
+	if err != nil {
+		return exver.Version{}, err
+	}
+
+	if v.Core().Len() < 3 {
+		return exver.Version{}, errors.New("want major, minor and patch")
+	}
+
+	return v, nil
 }
 
 // checkRepository requires dir to be the root of the work tree, the work

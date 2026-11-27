@@ -3,20 +3,30 @@ package kama
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/ngicks/opiter"
 	"gotest.tools/v3/assert"
 
 	"github.com/ngicks/kama/kamalib/generator/textmod"
 )
 
-// testGit runs git apart from the configuration of the user: no global or
-// system config, a fixed identity and no signing.
+// testGit runs git apart from the configuration of the user and from the
+// repository a caller may run in: it drops every GIT_ variable, such as the
+// GIT_DIR a git hook exports, and sets no global or system config, a fixed
+// identity and no signing.
 func testGit() Git {
-	run := ExecGit(
+	env := opiter.WrapSeq(slices.Values(os.Environ())).
+		Filter(func(kv string) bool { return !strings.HasPrefix(kv, "GIT_") }).
+		CollectSlice()
+
+	env = append(env,
 		"GIT_CONFIG_GLOBAL="+os.DevNull,
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=kama test",
@@ -27,11 +37,27 @@ func testGit() Git {
 	)
 
 	return func(ctx context.Context, dir string, args ...string) (string, error) {
-		return run(ctx, dir, append([]string{
+		args = append([]string{
 			"-c", "commit.gpgsign=false",
 			"-c", "tag.gpgsign=false",
 			"-c", "init.defaultBranch=main",
-		}, args...)...)
+		}, args...)
+
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir = dir
+		cmd.Env = env
+
+		out, err := cmd.Output()
+		if err != nil {
+			var stderr []byte
+			if ee, ok := errors.AsType[*exec.ExitError](err); ok {
+				stderr = ee.Stderr
+			}
+
+			return string(out), fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, stderr)
+		}
+
+		return string(out), nil
 	}
 }
 
@@ -311,6 +337,12 @@ func TestBumpLibverErrors(t *testing.T) {
 			err:  "--set excludes",
 		},
 		{name: "bad set", opt: BumpLibverOption{Set: "nope"}, err: "--set nope"},
+		{name: "short set", opt: BumpLibverOption{Set: "v1.2"}, err: "want major, minor and patch"},
+		{
+			name: "short next",
+			opt:  BumpLibverOption{Release: true, Next: "v0.2-devel"},
+			err:  "--next v0.2-devel",
+		},
 		{
 			name: "prerelease of devel",
 			opt:  BumpLibverOption{Target: TargetPreRelease},

@@ -7,7 +7,9 @@ import (
 	"go/format"
 	"os"
 	"path/filepath"
+	"slices"
 
+	"github.com/ngicks/opiter"
 	"golang.org/x/tools/go/packages"
 
 	"github.com/ngicks/go-common/exver"
@@ -33,9 +35,10 @@ type versionEdit struct {
 	warnings []error
 }
 
-// versionMod is the template of the mod. It hands the current value and
-// its file to the function of the vars, which computes the new version in
-// Go, so textmod both reads and writes the spec its rules pick.
+// versionMod is the template of the mod. It hands the current value and its
+// file to the function change of the vars. The function computes the new
+// version in Go. One textmod run then reads and writes the one spec its rules
+// pick.
 const versionMod = `{{ call .Vars.change .Value .File }}`
 
 // planVersionEdit loads the packages of the module in moduleDir and runs
@@ -142,11 +145,10 @@ func planVersionEdit(
 		}
 	}
 
-	for _, w := range rep.warnings {
-		if !errors.Is(w, textmod.ErrUnusedMod) {
-			ed.warnings = append(ed.warnings, w)
-		}
-	}
+	// The missing spec is the error above. Its warning would repeat it.
+	ed.warnings = opiter.WrapSeq(slices.Values(rep.warnings)).
+		Filter(func(w error) bool { return !errors.Is(w, textmod.ErrUnusedMod) }).
+		CollectSlice()
 
 	return ed, nil
 }
