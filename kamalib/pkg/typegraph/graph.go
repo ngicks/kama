@@ -29,7 +29,8 @@ import (
 )
 
 var (
-	// ErrLoad is returned when a package has load errors.
+	// ErrLoad is returned when a package has an error other than a type
+	// error.
 	ErrLoad = errors.New("typegraph: package load error")
 	// ErrNoTypesInfo is returned when a package is loaded without
 	// packages.NeedTypes or packages.NeedTypesInfo.
@@ -150,12 +151,17 @@ func New(
 	return g, nil
 }
 
+// loadError reports an error of pkg that leaves its syntax trees unknown
+// or incomplete, such as a list or a parse error. A type error leaves them
+// complete and the type information incomplete. The caller tells whether
+// it builds a graph on such a package, and checks the types it reads.
 func loadError(pkg *packages.Package) error {
-	if len(pkg.Errors) > 0 {
-		errs := opiter.SlicesValues(pkg.Errors).
-			Map(func(e packages.Error) error { return e }).
-			CollectSlice()
+	errs := opiter.SlicesValues(pkg.Errors).
+		Filter(func(e packages.Error) bool { return e.Kind != packages.TypeError }).
+		Map(func(e packages.Error) error { return e }).
+		CollectSlice()
 
+	if len(errs) > 0 {
 		return fmt.Errorf("%w: %s: %w", ErrLoad, pkg.PkgPath, errors.Join(errs...))
 	}
 

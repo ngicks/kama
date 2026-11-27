@@ -80,7 +80,9 @@ func (in Input[O, P, T, F]) Scope() Scope {
 // out, so a file staged by an earlier step is read too.
 //
 // The proc rejects packages that hold errors, those of their dependencies
-// included, since the generator reads their types. It reports the warnings
+// included, since the generator reads their types. With the setting
+// allow_type_errors, it warns about them, wrapping [ErrTypeErrors], and
+// runs the generator; the package doc tells the risks. It reports the warnings
 // of loading the options before it runs the generator. The scope of its
 // stale check is the files of the packages the run reads.
 //
@@ -166,6 +168,11 @@ func (p SourceProc[Partial, Param, O, P, T, F]) OptionalType() reflect.Type {
 	return p.proc().OptionalType()
 }
 
+// SettingKeys implements workflow.SettingTaker as [Proc.SettingKeys] does.
+func (p SourceProc[Partial, Param, O, P, T, F]) SettingKeys() []string {
+	return p.proc().SettingKeys()
+}
+
 func (p SourceProc[Partial, Param, O, P, T, F]) Instantiate(
 	ctx context.Context,
 	dryRun bool,
@@ -237,10 +244,6 @@ func (p SourceProc[Partial, Param, O, P, T, F]) input(
 
 	srcPkgs := SourcePackages(pkgs.Pkgs)
 
-	if err := checkTypes(p.Generator.Id, srcPkgs); err != nil {
-		return Input[O, P, T, F]{}, Scope{}, err
-	}
-
 	loaded, err := p.Loader.LoadOptionNamed(out.FS(), out.Root(), srcPkgs, optionFile)
 	if err != nil {
 		if p.LoadError != nil {
@@ -261,16 +264,40 @@ func (p SourceProc[Partial, Param, O, P, T, F]) input(
 	return in, in.Scope(), nil
 }
 
-// generate reports the warnings of loading the options and runs the
-// generator.
+// generate checks the types of the packages, reports the warnings of
+// loading the options and runs the generator.
 func (p SourceProc[Partial, Param, O, P, T, F]) generate(
 	ctx context.Context,
 	env Env,
 	in Input[O, P, T, F],
 ) iter.Seq2[Output, error] {
-	for _, w := range in.Loaded.Warnings {
-		env.Reporter.Warn(w)
-	}
+	return func(yield func(Output, error) bool) {
+		if errs := typeErrors(in.Packages); errs != nil {
+			if !env.AllowTypeErrors {
+				yield(nil, fmt.Errorf(
+					"%w: %s needs packages that type-check; set allow_type_errors on the step "+
+						"or in the defaults of the spec to run on them; "+
+						"the first errors of each package:\n%w",
+					ErrTypeErrors, p.Generator.Id, errs,
+				))
 
-	return p.Generator.Generate(ctx, env, in)
+				return
+			}
+
+			env.Reporter.Warn(fmt.Errorf(
+				"%w: %s runs on them; the first errors of each package:\n%w",
+				ErrTypeErrors, p.Generator.Id, errs,
+			))
+		}
+
+		for _, w := range in.Loaded.Warnings {
+			env.Reporter.Warn(w)
+		}
+
+		for out, err := range p.Generator.Generate(ctx, env, in) {
+			if !yield(out, err) {
+				return
+			}
+		}
+	}
 }

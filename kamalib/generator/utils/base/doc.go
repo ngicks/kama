@@ -104,9 +104,38 @@
 // *fileloader.Document a document generator may take as its in, and
 // overlayfs.copy_down, checking that the staged files compile and writing
 // them into the project. A SourceProc rejects packages that hold errors,
-// which packages.load keeps with its param allow_type_errors, since its
+// which packages.load keeps with the setting allow_type_errors, since its
 // generator reads their types. A generator reading the syntax trees only
 // may take such packages.
+//
+// # Type errors
+//
+// A [Proc] and a [SourceProc] take the setting allow_type_errors, as
+// workflow.SettingTaker describes: a key of the param of a step, else a
+// key of the defaults of the spec. An explicit key of the step, true or
+// false, beats the defaults, and the defaults beat the default, which is
+// strict. The setting reaches the generator as [Env].AllowTypeErrors.
+// packages.load and overlayfs.copy_down take it too.
+//
+// With the setting, a SourceProc warns about the errors of its packages,
+// wrapping [ErrTypeErrors] and naming the first three errors of each
+// package, and runs its generator. Without it, the warning is the error of
+// the run. The mode lets a generator regenerate its output while the
+// package does not type-check: a renamed field leaves its stale output
+// referring to the old name, and deleted output leaves the hand-written
+// code referring to names that no longer exist. The generators leave out
+// the declarations a registered generator marked, [TypeGraph] among them,
+// so stale output is never read as the source.
+//
+// The risk is a hole in the type information: a type the checker could
+// not resolve is types.Typ[types.Invalid], alone or inside another type.
+// A generator built on the framework must never produce output from such a
+// type. Before it reads the types of its targets, it calls [CheckTargets]
+// on them, or typequery.CheckValid on each type it reads, and fails the
+// run with an error naming the target and the field. typeprint rejects the
+// invalid type too, so a type printed through filescope never spells it.
+// A generator reading the syntax trees only, or the package paths and
+// directories only, as contextkey and jsonschema do, has nothing to guard.
 //
 // # Params
 //

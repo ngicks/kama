@@ -103,6 +103,10 @@ func runNode(
 		return reflect.Value{}, fmt.Errorf("%w: %w", ErrParam, err)
 	}
 
+	if err := m.callSettings(n); err != nil {
+		return reflect.Value{}, err
+	}
+
 	m.in.Call(refValues(n.In, values))
 	m.out.Call(refValues(n.Out, values))
 

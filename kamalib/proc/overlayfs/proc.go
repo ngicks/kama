@@ -30,6 +30,10 @@ func init() {
 
 var fsType = reflect.TypeFor[*overlayfs.Fs]()
 
+// ErrUnstagedErrors is wrapped by the warning about the errors of files
+// copy down does not stage, which the setting allow_type_errors tolerates.
+var ErrUnstagedErrors = errors.New("overlayfs: copy down: errors outside the staged files")
+
 // OpenParam configures OpenProc.
 type OpenParam struct {
 	// Root is the project directory. Empty means the working directory.
@@ -227,6 +231,14 @@ func (p *CopyDownParam) UnknownKeys() [][]string { return unknownkey.Paths(p.Unk
 // skipped when no Go file is staged, and when
 // CopyDownParam.FastIgnoreCompileErrors is set.
 //
+// It takes the setting allow_type_errors, as workflow.SettingTaker
+// describes. With it set, the check fails only on the errors of the staged
+// files and on errors that name no file, and it warns about the errors of
+// the other files, wrapping ErrUnstagedErrors. A run regenerating the code
+// of a package whose hand-written code does not compile then copies the
+// regenerated files down, while generated code that does not compile still
+// stops it.
+//
 //	Param(CopyDownParam) error
 //	In(*overlayfs.Fs)
 //	Out()
@@ -246,9 +258,21 @@ func (CopyDownProc) Instantiate(context.Context, bool) (workflow.Instance, error
 
 func (CopyDownProc) CleanUp(context.Context) error { return nil }
 
+// SettingKeys implements workflow.SettingTaker.
+func (CopyDownProc) SettingKeys() []string { return []string{gopackages.AllowTypeErrorsKey} }
+
 type copyDownInstance struct {
 	param CopyDownParam
-	in    *overlayfs.Fs
+	// allowTypeErrors is the setting allow_type_errors of the step.
+	allowTypeErrors bool
+	in              *overlayfs.Fs
+}
+
+func (i *copyDownInstance) Settings(s map[string]any) error {
+	allow, err := workflow.BoolSetting(s, gopackages.AllowTypeErrorsKey)
+	i.allowTypeErrors = allow
+
+	return err
 }
 
 func (i *copyDownInstance) Param(p CopyDownParam) error {
@@ -269,9 +293,9 @@ func (i *copyDownInstance) In(in *overlayfs.Fs) { i.in = in }
 
 func (i *copyDownInstance) Out() {}
 
-func (i *copyDownInstance) Run(ctx context.Context, _ workflow.Reporter) error {
+func (i *copyDownInstance) Run(ctx context.Context, rep workflow.Reporter) error {
 	if !i.param.FastIgnoreCompileErrors {
-		if err := i.checkCompiles(ctx); err != nil {
+		if err := i.checkCompiles(ctx, rep); err != nil {
 			return err
 		}
 	}
@@ -281,7 +305,7 @@ func (i *copyDownInstance) Run(ctx context.Context, _ workflow.Reporter) error {
 
 // checkCompiles fails when a package of the project, staged files included,
 // has an error.
-func (i *copyDownInstance) checkCompiles(ctx context.Context) error {
+func (i *copyDownInstance) checkCompiles(ctx context.Context, rep workflow.Reporter) error {
 	staged, err := i.in.Overlay()
 	if err != nil {
 		return err
@@ -296,14 +320,46 @@ func (i *copyDownInstance) checkCompiles(ctx context.Context) error {
 		return nil
 	}
 
-	_, err = gopackages.Load(ctx, i.in, gopackages.Options{
-		Patterns:   i.param.Patterns,
-		BuildFlags: i.param.BuildFlags,
-		Tests:      i.param.Tests,
+	pkgs, err := gopackages.Load(ctx, i.in, gopackages.Options{
+		Patterns:        i.param.Patterns,
+		BuildFlags:      i.param.BuildFlags,
+		Tests:           i.param.Tests,
+		AllowTypeErrors: i.allowTypeErrors,
 	})
 	if err != nil {
 		return fmt.Errorf("overlayfs: copy down: staged files do not compile: %w", err)
 	}
 
+	if !i.allowTypeErrors {
+		return nil
+	}
+
+	inStaged, outside := gopackages.PackageErrors{}, gopackages.PackageErrors{}
+
+	for path, errs := range gopackages.Errors(pkgs) {
+		for _, e := range errs {
+			if e.Pos == "" || inStagedFile(e.Pos, staged) {
+				inStaged[path] = append(inStaged[path], e)
+			} else {
+				outside[path] = append(outside[path], e)
+			}
+		}
+	}
+
+	for path, errs := range opiter.MapsSorted(outside) {
+		rep.Warn(fmt.Errorf("%w: %w", ErrUnstagedErrors, gopackages.PackageErrors{path: errs}))
+	}
+
+	if len(inStaged) > 0 {
+		return fmt.Errorf("overlayfs: copy down: staged files do not compile: %w", inStaged)
+	}
+
 	return nil
+}
+
+// inStagedFile reports whether pos, the position of an error as go/packages
+// spells it, as in /abs/a.go:3:5, lies in a file of staged.
+func inStagedFile(pos string, staged map[string][]byte) bool {
+	return opiter.MapsKeys(staged).
+		Any(func(name string) bool { return pos == name || strings.HasPrefix(pos, name+":") })
 }

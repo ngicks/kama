@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 
@@ -24,6 +25,7 @@ import (
 	_ "github.com/ngicks/kama/kamalib/generator/textmod"
 	_ "github.com/ngicks/kama/kamalib/generator/validator"
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
+	"github.com/ngicks/kama/kamalib/pkg/gopackages"
 	_ "github.com/ngicks/kama/kamalib/proc/fileloader"
 	_ "github.com/ngicks/kama/kamalib/proc/gopackages"
 	_ "github.com/ngicks/kama/kamalib/proc/overlayfs"
@@ -43,6 +45,11 @@ type Options struct {
 	// OnWarning drops the warnings, the stale warnings of the generators
 	// among them; cli.Progress writes them out.
 	Progress workflow.ProgressControl
+	// AllowTypeErrors sets the setting allow_type_errors in the defaults of
+	// the spec, so that every step taking it keeps and runs on packages that
+	// do not type-check, unless the step sets it to false. False leaves the
+	// defaults of the spec as they are.
+	AllowTypeErrors bool
 }
 
 // Run builds the graph of the spec file of opts and runs it. The steps
@@ -52,6 +59,15 @@ func Run(ctx context.Context, opts Options) error {
 	spec, err := LoadSpec(opts.Spec)
 	if err != nil {
 		return err
+	}
+
+	if opts.AllowTypeErrors {
+		spec.Defaults = maps.Clone(spec.Defaults)
+		if spec.Defaults == nil {
+			spec.Defaults = map[string]any{}
+		}
+
+		spec.Defaults[gopackages.AllowTypeErrorsKey] = true
 	}
 
 	reg := opts.Registry

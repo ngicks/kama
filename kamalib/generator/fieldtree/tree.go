@@ -16,6 +16,7 @@ import (
 
 	"github.com/ngicks/kama/kamalib/generator/fieldtree/ext"
 	"github.com/ngicks/kama/kamalib/generator/genext"
+	"github.com/ngicks/kama/kamalib/pkg/typequery"
 )
 
 // tree returns the tree of t.
@@ -23,6 +24,16 @@ func tree(in Input, t target) (string, error) {
 	typ := types.Unalias(t.obj.Type())
 	if _, ok := typ.Underlying().(*types.Struct); !ok {
 		return "", fmt.Errorf("%w: %s: %s is no struct type", ErrTarget, t.pos, t.obj.Name())
+	}
+
+	// The packages may hold type errors under allow_type_errors. A field
+	// whose type did not resolve must fail the run, not reach the text.
+	if err := checkFields(
+		typ.Underlying().(*types.Struct),
+		t.obj.Name(),
+		map[types.Type]bool{},
+	); err != nil {
+		return "", fmt.Errorf("%w: %s: %w", ErrTarget, t.pos, err)
 	}
 
 	w := walker{
@@ -292,6 +303,58 @@ func (w walker) roleLine(t types.Type, role, expr, key string) line {
 		next:   w.next(held),
 		expr:   next,
 	}
+}
+
+// checkFields reports the first field of st, or of a struct a field of st
+// holds, whose type the type checker could not resolve. name spells the
+// path of st from the target.
+func checkFields(st *types.Struct, name string, seen map[types.Type]bool) error {
+	for f := range st.Fields() {
+		if err := typequery.CheckValid(f.Type()); err != nil {
+			return fmt.Errorf("%s.%s: %w", name, f.Name(), err)
+		}
+
+		inner, ok := heldStruct(f.Type())
+		if !ok || seen[inner] {
+			continue
+		}
+
+		seen[inner] = true
+
+		if err := checkFields(inner, name+"."+f.Name(), seen); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// heldStruct returns the struct t holds through pointers, slices, arrays
+// and map values.
+func heldStruct(t types.Type) (*types.Struct, bool) {
+	// type P *P holds itself; the walk stops at a type it has seen.
+	seen := map[types.Type]bool{}
+
+	for !seen[t] {
+		seen[t] = true
+
+		switch u := t.Underlying().(type) {
+		case *types.Struct:
+			return u, true
+		case *types.Pointer:
+			t = u.Elem()
+		case *types.Slice:
+			t = u.Elem()
+		case *types.Array:
+			t = u.Elem()
+		case *types.Map:
+			t = u.Elem()
+		default:
+			return nil, false
+		}
+	}
+
+	return nil, false
 }
 
 // reach asks the first ext.Reacher of the registry claiming t.

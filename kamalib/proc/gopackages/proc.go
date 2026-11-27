@@ -21,7 +21,7 @@ import (
 func init() { workflow.Register("packages.load", NewProc) }
 
 // ErrPackageErrors is wrapped by the warning about the errors of a package
-// a load with ProcParam.AllowTypeErrors keeps.
+// a load with the setting allow_type_errors keeps.
 var ErrPackageErrors = errors.New("gopackages: package kept with errors")
 
 // Packages is the result of a load.
@@ -37,12 +37,6 @@ type ProcParam struct {
 	BuildFlags []string `json:"build_flags"`
 	// Tests also loads test packages.
 	Tests bool `json:"tests"`
-	// AllowTypeErrors keeps the packages that do not type-check, as
-	// gopackages.Options.AllowTypeErrors tells, and warns about the errors
-	// of each package. A step feeding a generator that reads the syntax
-	// trees only sets it. A generated file that does not compile yet or no
-	// longer compiles then does not stop the generator.
-	AllowTypeErrors bool `json:"allow_type_errors"`
 	// Unknown captures the keys of a param that name no field.
 	Unknown map[string]any `json:",embed"`
 }
@@ -51,9 +45,14 @@ type ProcParam struct {
 func (p *ProcParam) UnknownKeys() [][]string { return unknownkey.Paths(p.Unknown) }
 
 // Proc loads packages from the project as its in shows it, generated files
-// included. With ProcParam.AllowTypeErrors, it warns, wrapping
-// ErrPackageErrors, about the errors of each package it keeps, in package
-// path order. It keeps the packages of the last run, which Packages returns.
+// included. It takes the setting allow_type_errors, as
+// workflow.SettingTaker describes: a step param key or a key of the
+// defaults of the spec. With it set, the proc keeps the packages that do
+// not type-check, as gopackages.Options.AllowTypeErrors tells, and warns,
+// wrapping ErrPackageErrors, about the errors of each package it keeps, in
+// package path order. A generated file that does not compile yet or no
+// longer compiles then does not stop the generators reading the packages. It keeps the packages of
+// the last run, which Packages returns.
 //
 //	Param(ProcParam) error
 //	In(*overlayfs.Fs)
@@ -86,10 +85,15 @@ func (p *Proc) Instantiate(context.Context, bool) (workflow.Instance, error) {
 
 func (*Proc) CleanUp(context.Context) error { return nil }
 
+// SettingKeys implements workflow.SettingTaker.
+func (*Proc) SettingKeys() []string { return []string{gopackages.AllowTypeErrorsKey} }
+
 type instance struct {
 	proc  *Proc
 	param ProcParam
-	fs    *overlayfs.Fs
+	// allowTypeErrors is the setting allow_type_errors of the step.
+	allowTypeErrors bool
+	fs              *overlayfs.Fs
 }
 
 func (i *instance) Param(p ProcParam) error {
@@ -106,6 +110,13 @@ func (i *instance) Param(p ProcParam) error {
 	return nil
 }
 
+func (i *instance) Settings(s map[string]any) error {
+	allow, err := workflow.BoolSetting(s, gopackages.AllowTypeErrorsKey)
+	i.allowTypeErrors = allow
+
+	return err
+}
+
 func (i *instance) In(fs *overlayfs.Fs) { i.fs = fs }
 
 func (i *instance) Out() {}
@@ -119,7 +130,7 @@ func (i *instance) Run(ctx context.Context, rep workflow.Reporter) error {
 		Patterns:        i.param.Patterns,
 		BuildFlags:      i.param.BuildFlags,
 		Tests:           i.param.Tests,
-		AllowTypeErrors: i.param.AllowTypeErrors,
+		AllowTypeErrors: i.allowTypeErrors,
 	})
 	if err != nil {
 		return err

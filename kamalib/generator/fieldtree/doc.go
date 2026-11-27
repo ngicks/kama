@@ -151,6 +151,15 @@
 // order. The first target of an id takes it, and the id given to several
 // targets is warned about with ErrDuplicateId.
 //
+// # Type errors
+//
+// The packages a step loads with the setting allow_type_errors may not
+// type-check. Before it draws a target, the generator checks the type of
+// every field of the target and of every struct a field holds. A field
+// whose type did not resolve fails the run with an error wrapping
+// ErrTarget that names the path of the field, as in Config.Run.Spec, so
+// the tree never prints a hole in the type information.
+//
 // # Proc
 //
 // The proc, the workflow step kind fieldtree.text, takes the packages a

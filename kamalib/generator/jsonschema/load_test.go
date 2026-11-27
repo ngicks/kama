@@ -92,6 +92,7 @@ func TestSpecStrictLoadFails(t *testing.T) {
 		t,
 		f,
 		procpackages.ProcParam{Patterns: []string{"./" + inline(t, "api")}},
+		false,
 		&gentest.RecordReporter{},
 	)
 	assert.ErrorContains(t, err, "undefined: Pet")
@@ -100,6 +101,7 @@ func TestSpecStrictLoadFails(t *testing.T) {
 // loadInstance is an instance of packages.load.
 type loadInstance interface {
 	Param(p procpackages.ProcParam) error
+	Settings(s map[string]any) error
 	In(f *overlayfs.Fs)
 	Out()
 	AsInput() *procpackages.Packages
@@ -121,9 +123,7 @@ func runSpec(t *testing.T, f *overlayfs.Fs, r workflow.Reporter) error {
 
 	patterns := []string{"./" + inline(t, "api")}
 
-	pkgs, err := loadStep(t, f, procpackages.ProcParam{
-		Patterns: patterns, AllowTypeErrors: true,
-	}, r)
+	pkgs, err := loadStep(t, f, procpackages.ProcParam{Patterns: patterns}, true, r)
 	if err != nil {
 		return err
 	}
@@ -137,7 +137,7 @@ func runSpec(t *testing.T, f *overlayfs.Fs, r workflow.Reporter) error {
 		return err
 	}
 
-	pkgs, err = loadStep(t, f, procpackages.ProcParam{Patterns: patterns}, r)
+	pkgs, err = loadStep(t, f, procpackages.ProcParam{Patterns: patterns}, false, r)
 	if err != nil {
 		return err
 	}
@@ -163,6 +163,7 @@ func loadStep(
 	t *testing.T,
 	f *overlayfs.Fs,
 	param procpackages.ProcParam,
+	allowTypeErrors bool,
 	r workflow.Reporter,
 ) (*procpackages.Packages, error) {
 	t.Helper()
@@ -173,6 +174,7 @@ func loadStep(
 	l, ok := inst.(loadInstance)
 	assert.Assert(t, ok, "%T", inst)
 	assert.NilError(t, l.Param(param))
+	assert.NilError(t, l.Settings(map[string]any{"allow_type_errors": allowTypeErrors}))
 	l.In(f)
 
 	if err := l.Run(context.Background(), r); err != nil {

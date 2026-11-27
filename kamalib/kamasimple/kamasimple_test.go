@@ -3,6 +3,7 @@ package kamasimple
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -237,4 +238,41 @@ steps:
 		"workflow: unknown key: steps.types.param.tpye_name",
 		"workflow: unknown key: steps.validate.param.option_flie",
 	})
+}
+
+// TestRunAllowTypeErrors loads a package that does not type-check. The
+// load fails unless Options.AllowTypeErrors sets the setting in the
+// defaults of the spec, and a step setting it to false stays strict.
+func TestRunAllowTypeErrors(t *testing.T) {
+	dir := t.TempDir()
+
+	for name, src := range map[string]string{
+		"go.mod": "module example.com/m\n\ngo 1.22\n",
+		"p/p.go": "package p\n\nvar _ = Gone\n",
+	} {
+		assert.NilError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755))
+		assert.NilError(t, os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644))
+	}
+
+	write := func(param string) string {
+		path := filepath.Join(dir, "spec.yaml")
+		assert.NilError(t, os.WriteFile(path, []byte(fmt.Sprintf(`version: 1
+steps:
+  root: {proc: overlayfs.open, param: {root: %q}}
+  load: {proc: packages.load, in: root, param: {%s}}
+`, dir, param)), 0o644))
+
+		return path
+	}
+
+	err := Run(context.Background(), Options{Spec: write("")})
+	assert.ErrorContains(t, err, "undefined: Gone")
+
+	assert.NilError(t, Run(context.Background(), Options{Spec: write(""), AllowTypeErrors: true}))
+
+	err = Run(context.Background(), Options{
+		Spec:            write("allow_type_errors: false"),
+		AllowTypeErrors: true,
+	})
+	assert.ErrorContains(t, err, "undefined: Gone")
 }

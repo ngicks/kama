@@ -3,6 +3,8 @@ package workflow
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"reflect"
 )
 
@@ -126,6 +128,80 @@ type OptionalTaker interface {
 	// OptionalType returns the type every optional input must be assignable
 	// to, such as any.
 	OptionalType() reflect.Type
+}
+
+// SettingTaker is implemented by a Proc whose steps take settings: keys
+// that Spec.Defaults gives to every step taking them and that the param of
+// a step overrides, as allow_type_errors is.
+//
+// An instance of such a proc has one more method, called after Param:
+//
+//	Settings(s map[string]any) error
+//
+// s holds the value of each key of SettingKeys that the param of the step
+// gives, else the value Spec.Defaults gives. It lacks a key neither gives.
+// The keys are taken out of the param before it is decoded into ParamType,
+// so the param type does not declare them. An error fails the step as an
+// error of Param does.
+type SettingTaker interface {
+	// SettingKeys returns the keys the steps of the proc take.
+	SettingKeys() []string
+}
+
+// BoolSetting returns the bool settings s gives under key, and false when
+// s lacks key. A value other than a bool is an error.
+func BoolSetting(s map[string]any, key string) (bool, error) {
+	v, ok := s[key]
+	if !ok {
+		return false, nil
+	}
+
+	b, ok := v.(bool)
+	if !ok {
+		return false, fmt.Errorf("%s: %v is not a bool", key, v)
+	}
+
+	return b, nil
+}
+
+// settingKeys returns the SettingKeys of p, nil when p takes no settings.
+func settingKeys(p Proc) []string {
+	if s, ok := p.(SettingTaker); ok {
+		return s.SettingKeys()
+	}
+
+	return nil
+}
+
+// splitSettings returns the settings of a step taking keys, from its raw
+// param and from defaults, and the raw param without them. A param other
+// than a table keeps its keys.
+func splitSettings(raw any, keys []string, defaults map[string]any) (map[string]any, any) {
+	if len(keys) == 0 {
+		return nil, raw
+	}
+
+	table, isTable := raw.(map[string]any)
+	if isTable {
+		table = maps.Clone(table)
+	}
+
+	settings := map[string]any{}
+
+	for _, k := range keys {
+		if v, ok := table[k]; ok {
+			settings[k] = v
+			delete(table, k)
+		} else if v, ok := defaults[k]; ok {
+			settings[k] = v
+		}
+	}
+
+	if isTable {
+		return settings, table
+	}
+
+	return settings, raw
 }
 
 // optionalType returns the OptionalType of p, nil when p takes no optional

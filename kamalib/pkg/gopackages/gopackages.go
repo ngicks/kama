@@ -25,6 +25,11 @@ const Mode = packages.NeedName |
 	packages.NeedTypesInfo |
 	packages.NeedModule
 
+// AllowTypeErrorsKey is the key of the setting that keeps packages that
+// do not type-check, as Options.AllowTypeErrors tells. A workflow spec
+// gives it in its defaults or in the param of a step.
+const AllowTypeErrorsKey = "allow_type_errors"
+
 // Options configures Load.
 type Options struct {
 	// Patterns are package patterns.

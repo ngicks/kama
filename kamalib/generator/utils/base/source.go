@@ -96,13 +96,18 @@ func PackageDir(root string, pkg *packages.Package) (string, error) {
 
 func pkgPathOf(p *packages.Package) string { return p.PkgPath }
 
-// shownErrors is the number of errors of each package checkTypes names.
+// ErrTypeErrors is wrapped by the warning about loaded packages holding
+// errors that a step with the setting allow_type_errors runs on.
+var ErrTypeErrors = errors.New("base: packages do not type-check")
+
+// shownErrors is the number of errors of each package typeErrors keeps.
 const shownErrors = 3
 
-// checkTypes reports pkgs or their dependencies holding errors. A load
-// keeping such packages gives incomplete type information, which a
-// generator reading the types would take for the source.
-func checkTypes(id Id, pkgs []*packages.Package) error {
+// typeErrors returns the first errors of each package of pkgs and their
+// dependencies, nil when none holds an error. A load keeping such packages
+// gives incomplete type information, which a generator reading the types
+// would take for the source.
+func typeErrors(pkgs []*packages.Package) gopackages.PackageErrors {
 	errs := gopackages.Errors(pkgs)
 	if len(errs) == 0 {
 		return nil
@@ -112,12 +117,7 @@ func checkTypes(id Id, pkgs []*packages.Package) error {
 		errs[path] = e[:min(len(e), shownErrors)]
 	}
 
-	return fmt.Errorf(
-		"base: %s needs packages that type-check, loaded without allow_type_errors; "+
-			"the first errors of each package:\n%w",
-		id,
-		errs,
-	)
+	return errs
 }
 
 // source returns the package clause and the parts of c, the source of the

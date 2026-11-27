@@ -23,6 +23,7 @@ import (
 
 	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/pkg/dircmnt"
+	"github.com/ngicks/kama/kamalib/pkg/typequery"
 )
 
 // GeneratorId identifies the generator.
@@ -546,7 +547,10 @@ func loadedType(pkg *packages.Package, loaded *ast.File, i int, spec *ast.ValueS
 			break
 		}
 
-		if obj := pkg.TypesInfo.Defs[t.spec.Names[0]]; obj != nil {
+		// A type that did not resolve, kept under allow_type_errors, is no
+		// type: the literal gives the kind.
+		if obj := pkg.TypesInfo.Defs[t.spec.Names[0]]; obj != nil &&
+			typequery.CheckValid(obj.Type()) == nil {
 			return obj.Type()
 		}
 

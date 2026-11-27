@@ -13,9 +13,14 @@ import (
 const SpecVersion = 1
 
 // Spec is the serialized form of a graph.
+//
+//nolint:lll // triple json/yaml/toml tags; one field per line, never wrap tags
 type Spec struct {
 	Version int             `json:"version" yaml:"version" toml:"version"`
 	Steps   map[string]Step `json:"steps" yaml:"steps" toml:"steps"`
+	// Defaults gives settings to every step whose proc takes them, as
+	// SettingTaker describes. A key of the param of a step overrides it.
+	Defaults map[string]any `json:"defaults,omitzero" yaml:"defaults,omitempty" toml:"defaults,omitempty"`
 	// Unknown captures the keys of the spec that name no field.
 	Unknown map[string]any `json:",embed" yaml:",inline" toml:"-"`
 }

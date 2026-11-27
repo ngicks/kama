@@ -35,7 +35,8 @@ var brokenModule = map[string]string{
 
 func TestRunAllowTypeErrors(t *testing.T) {
 	i := &instance{proc: &Proc{}}
-	assert.NilError(t, i.Param(ProcParam{AllowTypeErrors: true}))
+	assert.NilError(t, i.Param(ProcParam{}))
+	assert.NilError(t, i.Settings(map[string]any{"allow_type_errors": true}))
 	i.In(stageModule(t, brokenModule))
 
 	r := &recorder{}

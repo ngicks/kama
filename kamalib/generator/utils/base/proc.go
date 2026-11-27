@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ngicks/kama/kamalib/pkg/genmark"
+	"github.com/ngicks/kama/kamalib/pkg/gopackages"
 	"github.com/ngicks/kama/kamalib/pkg/overlayfs"
 	"github.com/ngicks/kama/kamalib/workflow"
 )
@@ -119,6 +120,12 @@ func (p Proc[Partial, Param, X, I]) Instantiate(context.Context, bool) (workflow
 
 func (Proc[Partial, Param, X, I]) CleanUp(context.Context) error { return nil }
 
+// SettingKeys implements workflow.SettingTaker. A step takes the setting
+// allow_type_errors, which reaches the generator as Env.AllowTypeErrors.
+func (Proc[Partial, Param, X, I]) SettingKeys() []string {
+	return []string{gopackages.AllowTypeErrorsKey}
+}
+
 func takesNoIn[X any]() bool { return reflect.TypeFor[X]() == reflect.TypeFor[None]() }
 
 type procRun[Partial ParamPartial[Partial, Param], Param, X, I any] struct {
@@ -128,6 +135,8 @@ type procRun[Partial ParamPartial[Partial, Param], Param, X, I any] struct {
 	out   *overlayfs.Fs
 	// optional is nil unless the proc takes optional inputs.
 	optional map[string]any
+	// allowTypeErrors is the setting allow_type_errors of the step.
+	allowTypeErrors bool
 }
 
 type inInstance[Partial ParamPartial[Partial, Param], Param, X, I any] struct {
@@ -162,6 +171,13 @@ func (r *procRun[Partial, Param, X, I]) Param(partial Partial) error {
 }
 
 func (r *procRun[Partial, Param, X, I]) Out(f *overlayfs.Fs) { r.out = f }
+
+func (r *procRun[Partial, Param, X, I]) Settings(s map[string]any) error {
+	allow, err := workflow.BoolSetting(s, gopackages.AllowTypeErrorsKey)
+	r.allowTypeErrors = allow
+
+	return err
+}
 
 func (r *procRun[Partial, Param, X, I]) Optional(in map[string]any) { r.optional = in }
 
@@ -202,10 +218,11 @@ func (r *procRun[Partial, Param, X, I]) env(rep workflow.Reporter) Env {
 	}
 
 	return Env{
-		Reporter: rep,
-		Now:      now(),
-		Registry: reg,
-		Out:      r.out.FS(),
-		Optional: r.optional,
+		Reporter:        rep,
+		Now:             now(),
+		Registry:        reg,
+		Out:             r.out.FS(),
+		Optional:        r.optional,
+		AllowTypeErrors: r.allowTypeErrors,
 	}
 }

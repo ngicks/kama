@@ -75,6 +75,9 @@ func (p *Proc) OptionalType() reflect.Type    { return baseProc(nil).OptionalTyp
 func (p *Proc) AsInputType() reflect.Type     { return reflect.TypeFor[Records]() }
 func (p *Proc) CleanUp(context.Context) error { return nil }
 
+// SettingKeys implements workflow.SettingTaker as base.Proc does.
+func (p *Proc) SettingKeys() []string { return baseProc(nil).SettingKeys() }
+
 // Instantiate returns an instance running the generator with a [Replace]
 // of its own, which keeps the records of the run until the instance hands
 // them to p.
@@ -118,6 +121,7 @@ type baseInstance interface {
 	In(pkgs *gopackages.Packages)
 	Out(f *overlayfs.Fs)
 	Optional(in map[string]any)
+	Settings(s map[string]any) error
 	Run(ctx context.Context, r workflow.Reporter) error
 	Files(ctx context.Context, r workflow.Reporter) ([]base.File, error)
 }

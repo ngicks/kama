@@ -190,6 +190,15 @@
 //	//kama:validate unwrap="Get", v=cmp(ge=1)
 //	Size Maybe[int]
 //
+// # Type errors
+//
+// With the setting allow_type_errors, the proc runs on packages that do not
+// type-check, as package base describes. Before it reads a target, the
+// generator checks the target and every type the target reaches through
+// its fields with base.CheckTargets, the types its nested validation reads
+// among them. A field whose type did not resolve fails the run with an
+// error naming the type and the field.
+//
 // # Targets
 //
 // The generator takes targets from the loaded packages only, by directives

@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 
@@ -62,4 +63,77 @@ func TestProcPerStep(t *testing.T) {
 
 	_, ok = g.Proc("c")
 	assert.Assert(t, !ok)
+}
+
+// settingProc takes the setting allow_type_errors and records it.
+type settingProc struct {
+	stepProc
+	got map[string]any
+}
+
+func (*settingProc) ParamType() reflect.Type { return reflect.TypeFor[map[string]any]() }
+func (*settingProc) SettingKeys() []string   { return []string{"allow_type_errors"} }
+
+func (p *settingProc) Instantiate(context.Context, bool) (Instance, error) {
+	return &settingInst{proc: p}, nil
+}
+
+type settingInst struct {
+	proc  *settingProc
+	param map[string]any
+}
+
+func (i *settingInst) Param(p map[string]any) error { i.param = p; return nil }
+func (*settingInst) In()                            {}
+func (*settingInst) Out()                           {}
+func (*settingInst) Run(context.Context, Reporter) error {
+	return nil
+}
+
+func (i *settingInst) Settings(s map[string]any) error {
+	if _, ok := i.param["allow_type_errors"]; ok {
+		return errors.New("the param holds a setting")
+	}
+
+	i.proc.got = s
+
+	return nil
+}
+
+// TestSettings gives a setting through the defaults of a spec, which a
+// step overrides with true or false and another step takes as it is.
+func TestSettings(t *testing.T) {
+	reg := NewRegistry()
+	assert.NilError(t, reg.Register("set", func() Proc { return &settingProc{} }))
+	assert.NilError(t, reg.Register("step", func() Proc { return &stepProc{} }))
+
+	g, err := Spec{
+		Version:  SpecVersion,
+		Defaults: map[string]any{"allow_type_errors": true, "nope": 1},
+		Steps: map[string]Step{
+			"inherit": {Proc: "set", Param: map[string]any{"x": 1}},
+			"strict":  {Proc: "set", Param: map[string]any{"allow_type_errors": false}},
+			"other":   {Proc: "step"},
+		},
+	}.Build(t.Context(), reg)
+	assert.NilError(t, err)
+	assert.NilError(t, g.Run(t.Context(), ProgressControl{}))
+
+	inherit, _ := g.Proc("inherit")
+	strict, _ := g.Proc("strict")
+
+	assert.DeepEqual(t, inherit.(*settingProc).got, map[string]any{"allow_type_errors": true})
+	assert.DeepEqual(t, strict.(*settingProc).got, map[string]any{"allow_type_errors": false})
+
+	assert.Equal(t, len(g.Warnings()), 1, "%v", g.Warnings())
+	assert.ErrorIs(t, g.Warnings()[0], ErrUnknownKey)
+	assert.ErrorContains(t, g.Warnings()[0], "defaults.nope")
+
+	g, err = Spec{Version: SpecVersion, Steps: map[string]Step{"bare": {Proc: "set"}}}.
+		Build(t.Context(), reg)
+	assert.NilError(t, err)
+	assert.NilError(t, g.Run(t.Context(), ProgressControl{}))
+
+	bare, _ := g.Proc("bare")
+	assert.DeepEqual(t, bare.(*settingProc).got, map[string]any{})
 }

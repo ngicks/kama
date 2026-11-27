@@ -50,8 +50,9 @@
 // as the loaded packages hold it, gives the kind when its underlying type
 // is basic. A typed float spelled as an integer is a float, and a typed
 // integer spelled as a float is an integer. Otherwise the literal gives the
-// kind. When the loaded packages hold no type for the spec, a predeclared
-// type spelled on the spec stands in.
+// kind. When the loaded packages hold no type for the spec, or a type that
+// did not resolve as packages loaded with allow_type_errors may hold, a
+// predeclared type spelled on the spec stands in.
 //
 // A string takes a format:
 //

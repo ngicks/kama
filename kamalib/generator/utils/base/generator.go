@@ -37,6 +37,11 @@ type Env struct {
 	// Optional holds the optional inputs of the step, keyed by step name,
 	// for a proc taking them. It is nil otherwise.
 	Optional map[string]any
+	// AllowTypeErrors is the setting allow_type_errors of the step. A
+	// [SourceProc] then warns about packages that do not type-check and
+	// runs its generator on them. A generator loading packages itself
+	// reads it too. The package doc tells what a generator must guard.
+	AllowTypeErrors bool
 }
 
 // Output is a file a run yields. Whole and Composed implement it, and so

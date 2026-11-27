@@ -32,6 +32,31 @@
 // it used. It reports each step's start and end, and the warnings and
 // progress the instances report, to a ProgressControl.
 //
+// # Settings
+//
+// A setting is a key that the spec gives to every step at once and that a
+// step overrides, such as allow_type_errors. Spec.Defaults holds the value
+// of each setting for the run. A proc taking settings implements
+// SettingTaker. Build takes each of its keys out of the param of a step:
+// a key the param gives wins, true or false, else the value of
+// Spec.Defaults applies, else the proc keeps its default. A key of
+// Spec.Defaults that no step takes is warned about as an unknown key, as
+// in defaults.allow_type_errors.
+//
+//	version: 1
+//	defaults:
+//	  allow_type_errors: true
+//	steps:
+//	  load:
+//	    proc: packages.load
+//	    in: root
+//	  strict:
+//	    proc: partial.generate
+//	    in: load
+//	    out: root
+//	    param:
+//	      allow_type_errors: false
+//
 // # Procs and instances
 //
 // A Proc is one step. Build constructs a Proc per step with the
@@ -90,7 +115,10 @@ type Node struct {
 	Proc Proc
 	// Param is the step's param decoded into the proc's ParamType. It is the
 	// zero Value when the proc takes no param.
-	Param    reflect.Value
+	Param reflect.Value
+	// Settings are the settings of the step, as SettingTaker describes. It
+	// is nil when the proc takes none.
+	Settings map[string]any
 	In       []string
 	Out      []string
 	Optional []string
@@ -204,9 +232,18 @@ func (s Spec) Build(ctx context.Context, reg *Registry) (*Graph, error) {
 		})
 	}
 
-	if err := g.dryRun(ctx, s.Steps); err != nil {
+	if err := g.dryRun(ctx, s); err != nil {
 		return nil, err
 	}
+
+	g.warnings = opiter.MapsSorted(s.Defaults).
+		OmitL().
+		Filter(func(k string) bool {
+			return !opiter.SlicesValues(g.nodes).
+				Any(func(n Node) bool { return slices.Contains(settingKeys(n.Proc), k) })
+		}).
+		Map(func(k string) error { return unknownKey([]string{"defaults", k}) }).
+		AppendSeq(g.warnings)
 
 	return g, nil
 }
@@ -340,13 +377,16 @@ func matchRefs(name, list string, refs Names, want []reflect.Type, procs map[str
 // the proc's declared types and passes it its decoded param. It reports
 // every failing step, and adds the unknown keys of the params to the
 // warnings of g.
-func (g *Graph) dryRun(ctx context.Context, steps map[string]Step) error {
+func (g *Graph) dryRun(ctx context.Context, s Spec) error {
 	var errs []error
 
 	for i := range g.nodes {
 		n := &g.nodes[i]
 
-		param, err := decodeParam(steps[n.Name].Param, n.Proc.ParamType())
+		settings, raw := splitSettings(s.Steps[n.Name].Param, settingKeys(n.Proc), s.Defaults)
+		n.Settings = settings
+
+		param, err := decodeParam(raw, n.Proc.ParamType())
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%w: step %q: %w", ErrParam, n.Name, err))
 			continue
@@ -392,6 +432,21 @@ func checkInstance(ctx context.Context, n *Node) error {
 		return fmt.Errorf("%w: %w", ErrParam, err)
 	}
 
+	return m.callSettings(n)
+}
+
+// callSettings passes the settings of n to the instance, when its proc
+// takes settings.
+func (m instanceMethods) callSettings(n *Node) error {
+	if !m.settings.IsValid() {
+		return nil
+	}
+
+	out := m.settings.Call([]reflect.Value{reflect.ValueOf(n.Settings)})
+	if err, _ := reflect.TypeAssert[error](out[0]); err != nil {
+		return fmt.Errorf("%w: settings: %w", ErrParam, err)
+	}
+
 	return nil
 }
 
@@ -403,6 +458,7 @@ type instanceMethods struct {
 	in       reflect.Value
 	out      reflect.Value
 	optional reflect.Value
+	settings reflect.Value
 	asInput  reflect.Value
 }
 
@@ -439,6 +495,19 @@ func methods(inst Instance, p Proc) (instanceMethods, error) {
 	if t := optionalType(p); t != nil {
 		in := []reflect.Type{reflect.MapOf(reflect.TypeFor[string](), t)}
 		if m.optional, err = method(inst, "Optional", in, nil, false); err != nil {
+			return instanceMethods{}, err
+		}
+	}
+
+	if len(settingKeys(p)) > 0 {
+		in := []reflect.Type{reflect.TypeFor[map[string]any]()}
+		if m.settings, err = method(
+			inst,
+			"Settings",
+			in,
+			[]reflect.Type{errorType},
+			false,
+		); err != nil {
 			return instanceMethods{}, err
 		}
 	}
