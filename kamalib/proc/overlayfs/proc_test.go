@@ -127,6 +127,30 @@ func TestOpenSharesFs(t *testing.T) {
 	assert.ErrorIs(t, f1.Write(ctx, "late.go", nil), overlayfs.ErrClosed)
 }
 
+func TestOpenFs(t *testing.T) {
+	ctx := context.Background()
+	p := &OpenProc{}
+
+	_, ok := p.Fs()
+	assert.Assert(t, !ok)
+
+	inst, err := p.Instantiate(ctx, false)
+	assert.NilError(t, err)
+
+	i := inst.(*openInstance)
+	assert.NilError(t, i.Param(OpenParam{Root: t.TempDir()}))
+	assert.NilError(t, i.Run(ctx, gentest.NopReporter{}))
+
+	f, ok := p.Fs()
+	assert.Assert(t, ok)
+	assert.Assert(t, f == i.AsInput())
+
+	assert.NilError(t, p.CleanUp(ctx))
+
+	_, ok = p.Fs()
+	assert.Assert(t, !ok)
+}
+
 func TestOpenFormatter(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()

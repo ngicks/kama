@@ -80,6 +80,16 @@ func (*OpenProc) InTypes() []reflect.Type   { return nil }
 func (*OpenProc) OutTypes() []reflect.Type  { return nil }
 func (*OpenProc) AsInputType() reflect.Type { return fsType }
 
+// Fs returns the filesystem a run of the step opened, and false when no
+// run has opened one. CleanUp closes the filesystem, after which Fs
+// returns false.
+func (p *OpenProc) Fs() (*overlayfs.Fs, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.fs, p.fs != nil
+}
+
 func (p *OpenProc) Instantiate(_ context.Context, dryRun bool) (workflow.Instance, error) {
 	return &openInstance{proc: p, dryRun: dryRun}, nil
 }
