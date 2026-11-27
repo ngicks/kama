@@ -127,14 +127,35 @@
 // one adding to a number or bumping a version, changes the file on every
 // run.
 //
+// # Records and inspect mode
+//
+// A [Replace] runs the generator and keeps a [Record] of every tagged spec
+// the run reads: its id, name, package, file and position, its kind and
+// format, its value before the run, the value the mod computed and whether
+// the literal changed. A spec whose id has no mod, and every spec after
+// the first of a duplicate id, has an After equal to its Before. The
+// records come in the order of the run. A tag that fails has none.
+//
+// [Input].Inspect runs the mods and yields no file. A run in inspect mode
+// without mods reads the tagged values only. A caller reads the current
+// values this way first, computes the new values, and then runs the mods
+// that set them.
+//
 // # Proc
 //
 // The proc, the workflow step kind textmod.replace, takes the packages a
 // packages.load step loaded as its in and the output as its out. Its param
-// has two keys:
+// has three keys:
 //
 //   - mods: a map from an id to the source of its template.
 //   - vars: a map of caller values, which a template reads as .Vars.
+//   - inspect: true runs the step in inspect mode. It stages no file.
+//
+// The [Proc] of a step keeps the records of its last run, which
+// [Proc.Records] returns to Go code holding the graph. The AsInput value of
+// the step is the same [Records]. A later step names it in its optional list and reads it
+// through input, as in {{ (index (input "read") 0).Before.Value }}, or
+// takes it in its in list when its proc takes Records.
 //
 // The step may name steps in its optional list. A template reads the
 // AsInput value of each of them, as it is, by the function input:
@@ -144,7 +165,7 @@
 // key the map lacks, so {{ index (input "tree") "cofig" }} writes an empty
 // string.
 //
-// A key of the param that names neither is warned about. The proc parses
+// A key of the param that names none of them is warned about. The proc parses
 // every template when the param is set. A dry run then reports a template
 // that does not parse. The proc has no stale check. The generator writes
 // no generated mark.

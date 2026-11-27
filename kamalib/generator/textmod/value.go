@@ -2,7 +2,9 @@ package textmod
 
 import (
 	"fmt"
+	"go/ast"
 	"go/constant"
+	"go/parser"
 	"go/token"
 	"go/types"
 	"math"
@@ -78,6 +80,35 @@ func modify(
 	}
 
 	return spell(b.String(), lit, kind, typ, format, cur)
+}
+
+// valueOf returns the value lit spells in kind and format, with a nil
+// Value when it does not parse.
+func valueOf(lit literal, kind Kind, format string) Value {
+	cur, err := current(lit, kind, format)
+	if err != nil {
+		return Value{Literal: lit.text}
+	}
+
+	return Value{Literal: lit.text, Value: cur.value}
+}
+
+// spelledValue returns the value of text, the literal modify spelled for
+// the value of spec.
+func spelledValue(text string, spec *ast.ValueSpec, kind Kind, format string) Value {
+	expr, err := parser.ParseExpr(text)
+	if err != nil {
+		return Value{Literal: text}
+	}
+
+	lit, err := literalOf(
+		&ast.ValueSpec{Names: spec.Names, Type: spec.Type, Values: []ast.Expr{expr}},
+	)
+	if err != nil {
+		return Value{Literal: text}
+	}
+
+	return valueOf(lit, kind, format)
 }
 
 // value is a value of an edited spec: c holds a number or a bool, s a

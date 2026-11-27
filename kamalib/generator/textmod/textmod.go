@@ -30,10 +30,28 @@ func GeneratorId() base.Id { return base.Id{Namespace: "kama", Name: "textmod"} 
 
 func init() { base.MustRegister(GeneratorId()) }
 
-// Generator edits the tagged values of the packages of an Input.
+// Generator edits the tagged values of the packages of an Input. It keeps
+// no records; a [Replace] keeps them.
 func Generator() base.Generator[Input] {
 	return base.Generator[Input]{Id: GeneratorId(), Generate: Generate}
 }
+
+// Replace is a run of the generator that keeps a [Record] of every tagged
+// spec it reads. Its zero value is ready to use. A run replaces the records
+// of the run before, so one Replace serves one run at a time.
+type Replace struct {
+	records Records
+}
+
+// Generator returns the generator whose runs keep their records in rp.
+func (rp *Replace) Generator() base.Generator[Input] {
+	return base.Generator[Input]{Id: GeneratorId(), Generate: rp.generate}
+}
+
+// Records returns the records of the last run, in the order of the run:
+// by package path, then by file, then by position. They are complete once
+// the run is drained without an error. A tag that fails has no record.
+func (rp *Replace) Records() Records { return slices.Clone(rp.records) }
 
 var (
 	// ErrDirective is wrapped by the errors about a directive that does not
@@ -69,6 +87,63 @@ type Input struct {
 	Mods map[string]string
 	// Vars are the caller values a template reads as .Vars.
 	Vars map[string]any
+	// Inspect runs the mods and yields no file. The records of a [Replace]
+	// then tell what the run read and what it would write. Without mods, a
+	// run in inspect mode only reads.
+	Inspect bool
+}
+
+// Record is a spec tagged //kama:textmod that a run read, with what the run
+// wrote over its value. A run returns its records to its caller, which
+// reads them after the run, so they are the result of the run and pass
+// between no two steps of the generator.
+type Record struct {
+	// Id is the id of the directive.
+	Id string
+	// Name is the name the spec declares.
+	Name string
+	// Package is the import path of the package of the spec, and
+	// PackageName its name.
+	Package     string
+	PackageName string
+	// File is the path of the file of the spec, slash-separated and
+	// relative to the root of the output.
+	File string
+	// Line and Column are the position of the directive in File, from 1.
+	Line, Column int
+	// Kind is the kind of the value, and Format the format of a string.
+	Kind   Kind
+	Format string
+	// Before is the value before the run.
+	Before Value
+	// After is the value the mod computed. It equals Before when no mod
+	// applies to the spec or when the mod keeps the value.
+	After Value
+	// Edited tells that the mod changed the literal. In inspect mode no
+	// file is written all the same.
+	Edited bool
+}
+
+// Value is a value of a tagged spec.
+type Value struct {
+	// Literal is the value as the source spells it, with its sign.
+	Literal string
+	// Value is the value as a template reads it in .Value. It is nil when
+	// Literal does not parse in the kind and the format of the spec; a mod
+	// on such a spec fails the run.
+	Value any
+}
+
+// Records are the records of a run.
+type Records []Record
+
+// Lookup returns the record of the spec taking the mod of id: the first
+// one tagged with id in the order of the run.
+func (rs Records) Lookup(id string) (Record, bool) {
+	return opiter.SlicesValues(rs).
+		Filter(func(r Record) bool { return r.Id == id }).
+		First().
+		Unpack()
 }
 
 // Data is the data a template runs on.
@@ -110,21 +185,32 @@ const (
 )
 
 // Generate edits the value of each spec tagged //kama:textmod <id> whose id
-// in.Mods holds, and yields each changed file as a base.Whole.
-// The package doc tells the rules.
-func Generate(_ context.Context, env base.Env, in Input) iter.Seq2[base.Output, error] {
+// in.Mods holds, and yields each changed file as a base.Whole. It yields
+// no file in inspect mode. The package doc tells the rules.
+func Generate(ctx context.Context, env base.Env, in Input) iter.Seq2[base.Output, error] {
+	return (&Replace{}).generate(ctx, env, in)
+}
+
+func (rp *Replace) generate(
+	_ context.Context,
+	env base.Env,
+	in Input,
+) iter.Seq2[base.Output, error] {
 	return func(yield func(base.Output, error) bool) {
+		rp.records = nil
+
 		funcs, err := Funcs(Run{Packages: in.Pkgs, Vars: in.Vars, Inputs: env.Optional})
 		if err != nil {
 			yield(nil, err)
 			return
 		}
 
-		r := run{
-			env:   env,
-			in:    in,
-			mods:  map[string]*template.Template{},
-			found: map[string][]string{},
+		r := &run{
+			env:     env,
+			in:      in,
+			mods:    map[string]*template.Template{},
+			found:   map[string][]string{},
+			records: &rp.records,
 		}
 
 		for _, id := range slices.Sorted(maps.Keys(in.Mods)) {
@@ -188,6 +274,8 @@ type run struct {
 	// found holds the positions of the specs tagged with each id, in the
 	// order of the run. The first one takes the mod.
 	found map[string][]string
+	// records takes the record of each tag as the run reads it.
+	records *Records
 }
 
 // sourceFiles yields the syntax trees of the packages of in under its root,
@@ -234,7 +322,7 @@ type edit struct {
 
 // file edits the tagged specs of loaded, a file of pkg, in its content in
 // the output, and yields the file when it changed.
-func (r run) file(pkg *packages.Package, loaded *ast.File) iter.Seq2[base.Output, error] {
+func (r *run) file(pkg *packages.Package, loaded *ast.File) iter.Seq2[base.Output, error] {
 	return func(yield func(base.Output, error) bool) {
 		rel, _ := relPath(r.in.Root, fileName(pkg, loaded))
 
@@ -287,7 +375,7 @@ func (r run) file(pkg *packages.Package, loaded *ast.File) iter.Seq2[base.Output
 			out = slices.Concat(out[:ed.start], []byte(ed.text), out[ed.end:])
 		}
 
-		if !bytes.Equal(out, src) {
+		if !r.in.Inspect && !bytes.Equal(out, src) {
 			yield(base.Whole{Path: rel, Content: out}, nil)
 		}
 	}
@@ -311,7 +399,7 @@ func (ft fileTarget) position(p token.Pos) string {
 // tag checks t, the i-th tag of the file, and returns the edit of its
 // value when its id has a mod and is found the first time. tagged holds
 // the specs of the file tagged before, with their positions.
-func (r run) tag(
+func (r *run) tag(
 	ft fileTarget,
 	i int,
 	t tag,
@@ -371,16 +459,32 @@ func (r run) tag(
 
 	r.found[d.id] = append(r.found[d.id], pos)
 
+	p := ft.fset.Position(t.comment.Pos())
+	rec := Record{
+		Id:          d.id,
+		Name:        t.spec.Names[0].Name,
+		Package:     ft.pkg.PkgPath,
+		PackageName: ft.pkg.Name,
+		File:        ft.rel,
+		Line:        p.Line,
+		Column:      p.Column,
+		Kind:        kind,
+		Format:      d.format,
+		Before:      valueOf(lit, kind, d.format),
+	}
+	rec.After = rec.Before
+
 	tmpl, ok := r.mods[d.id]
 	if !ok || len(r.found[d.id]) > 1 {
+		*r.records = append(*r.records, rec)
 		return edit{}, false, nil
 	}
 
 	text, err := modify(tmpl, lit, kind, typ, d.format, Data{
 		Id:          d.id,
-		Name:        t.spec.Names[0].Name,
-		Package:     ft.pkg.PkgPath,
-		PackageName: ft.pkg.Name,
+		Name:        rec.Name,
+		Package:     rec.Package,
+		PackageName: rec.PackageName,
 		File:        ft.rel,
 		Kind:        kind,
 		Format:      d.format,
@@ -390,6 +494,13 @@ func (r run) tag(
 	if err != nil {
 		return edit{}, false, fmt.Errorf("%w: %q at %s: %w", ErrMod, d.id, pos, err)
 	}
+
+	if text != lit.text {
+		rec.Edited = true
+		rec.After = spelledValue(text, t.spec, kind, d.format)
+	}
+
+	*r.records = append(*r.records, rec)
 
 	return edit{
 		start: ft.fset.Position(lit.expr.Pos()).Offset,

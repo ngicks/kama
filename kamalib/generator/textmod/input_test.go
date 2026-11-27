@@ -12,6 +12,7 @@ import (
 
 	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/workflow"
 )
 
 type inputPoint struct{ X, Y int }
@@ -83,7 +84,7 @@ func TestCheckParamInput(t *testing.T) {
 	assert.NilError(t, checkParam(ProcParam{
 		Mods: map[string]string{"help": `{{ index (input "tree") "config" }}`},
 	}))
-	assert.Equal(t, proc.OptionalType(), reflect.TypeFor[any]())
+	assert.Equal(t, NewProc().(workflow.OptionalTaker).OptionalType(), reflect.TypeFor[any]())
 }
 
 // TestGenerateReadsOptional runs Generate with the optional inputs of a

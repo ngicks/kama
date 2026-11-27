@@ -19,9 +19,12 @@
 //
 // [BumpLibver] cuts a release of a Go module. It finds the version by its
 // mark: the string spec tagged //kama:textmod <id>, format="ver" in the
-// packages of the module, with the id libver by default. The textmod
-// generator of kamalib reads and rewrites the spec. [BumpVersion] computes
-// the new version in Go.
+// packages of the module, with the id libver by default. A workflow graph
+// built in code runs the textmod generator of kamalib in inspect mode and
+// reads the current version from the records its Proc keeps.
+// [BumpVersion] computes the new version in Go. After every check, another
+// graph runs textmod with a template setting the new version and copies
+// the file down through the formatter of the overlay.
 //
 // The flags give the new version:
 //

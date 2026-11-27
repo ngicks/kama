@@ -108,28 +108,33 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 
 	moduleDir := filepath.Join(dir, filepath.FromSlash(module))
 
-	ed, err := planVersionEdit(ctx, moduleDir, opt.Config.Id, change)
+	tv, err := readVersion(ctx, moduleDir, opt.Config.Id)
+	if err != nil {
+		return BumpLibverResult{}, err
+	}
+
+	next, err := change(tv.current)
 	if err != nil {
 		return BumpLibverResult{}, err
 	}
 
 	res := BumpLibverResult{
-		File:     path.Join(module, ed.file),
-		Current:  ed.current,
-		New:      ed.next,
+		File:     path.Join(module, tv.record.File),
+		Current:  tv.current,
+		New:      next,
 		Remote:   opt.Config.Remote,
-		Warnings: ed.warnings,
+		Warnings: tv.warnings,
 		DryRun:   opt.DryRun,
 		NoCommit: opt.NoCommit,
 		SkipPush: opt.Config.SkipPush,
 	}
 
-	if ed.content == nil {
-		return res, fmt.Errorf("the version in %s is %s already", res.File, ed.current)
+	if !tv.sets(next) {
+		return res, fmt.Errorf("the version in %s is %s already", res.File, tv.current)
 	}
 
 	if opt.NoCommit && !opt.DryRun {
-		return res, ed.apply()
+		return res, writeVersion(ctx, moduleDir, opt.Config.Id, res.New)
 	}
 
 	devel := IsDevelVersion(res.New, opt.Config.DevelSuffix)
@@ -187,19 +192,29 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 		return res, nil
 	}
 
-	return res, release(ctx, git, dir, opt, ed, res)
+	return res, release(ctx, git, dir, moduleDir, opt, res)
 }
 
 // release makes the changes res describes.
 func release(
 	ctx context.Context,
 	git Git,
-	dir string,
+	dir, moduleDir string,
 	opt BumpLibverOption,
-	ed versionEdit,
 	res BumpLibverResult,
 ) error {
-	if err := commitVersion(ctx, git, dir, ed, res.File, res.Commits[0]); err != nil {
+	id := opt.Config.Id
+
+	if err := commitVersion(
+		ctx,
+		git,
+		dir,
+		moduleDir,
+		id,
+		res.New,
+		res.File,
+		res.Commits[0],
+	); err != nil {
 		return err
 	}
 
@@ -210,14 +225,16 @@ func release(
 	}
 
 	if res.HasNext {
-		next, err := planVersionEdit(ctx, ed.moduleDir, opt.Config.Id,
-			func(exver.Version) (exver.Version, error) { return res.Next, nil },
-		)
-		if err != nil {
-			return err
-		}
-
-		if err := commitVersion(ctx, git, dir, next, res.File, res.Commits[1]); err != nil {
+		if err := commitVersion(
+			ctx,
+			git,
+			dir,
+			moduleDir,
+			id,
+			res.Next,
+			res.File,
+			res.Commits[1],
+		); err != nil {
 			return err
 		}
 	}
@@ -242,11 +259,11 @@ func release(
 func commitVersion(
 	ctx context.Context,
 	git Git,
-	dir string,
-	ed versionEdit,
+	dir, moduleDir, id string,
+	v exver.Version,
 	file, msg string,
 ) error {
-	if err := ed.apply(); err != nil {
+	if err := writeVersion(ctx, moduleDir, id, v); err != nil {
 		return err
 	}
 
