@@ -105,6 +105,11 @@
 // give warnings instead of failing the load. The second load keeps the
 // default and fails on any error, since validate.generate reads the types.
 //
+// The proc runs on packages that do not type-check whatever the setting
+// allow_type_errors of its step tells. It reads no type, so a hole in the
+// type information cannot reach its output, and the setting has no effect
+// on it. The load before it decides whether such packages pass.
+//
 // A spec running the proc with validate true needs the validate.generate step.
 // Without it the decoders fail on the stubs of the Validate methods, as
 // Validation describes. With validate false the directives are still

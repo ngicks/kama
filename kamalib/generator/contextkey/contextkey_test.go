@@ -330,6 +330,52 @@ func TestProcRunOnPackagesWithErrors(t *testing.T) {
 	assert.Equal(t, string(got), string(want))
 }
 
+// TestProcIgnoresAllowTypeErrors runs the proc with the setting
+// allow_type_errors false over a package holding an error that no
+// generated name explains. The load warns, and the proc generates.
+func TestProcIgnoresAllowTypeErrors(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"gen/key.go": "package gen\n\n" + keyTypeFunc + "\nvar _ = gone()\n",
+		"gen/kama_contextkey.yaml": "entries:\n" +
+			"  - {file_name: a, name: A, type: string, default_expr: '\"\"'}\n",
+	})
+	ctx := context.Background()
+	r := &gentest.RecordReporter{}
+
+	inst, err := procpackages.NewProc().Instantiate(ctx, false)
+	assert.NilError(t, err)
+
+	l, ok := inst.(interface {
+		Param(p procpackages.ProcParam) error
+		Settings(s map[string]any) error
+		In(f *overlayfs.Fs)
+		AsInput() *procpackages.Packages
+		Run(ctx context.Context, r workflow.Reporter) error
+	})
+	assert.Assert(t, ok, "%T", inst)
+	assert.NilError(t, l.Param(procpackages.ProcParam{Patterns: []string{"./..."}}))
+	assert.NilError(t, l.Settings(map[string]any{"allow_type_errors": true}))
+	l.In(f)
+	assert.NilError(t, l.Run(ctx, r))
+	assert.Equal(t, len(r.Warnings), 1, "%v", r.Warnings)
+	assert.ErrorIs(t, r.Warnings[0], procpackages.ErrPackageErrors)
+	assert.ErrorContains(t, r.Warnings[0], "undefined: gone")
+
+	i, ok := newInstance(t, gentest.Now()).(interface {
+		procInstance
+		Settings(s map[string]any) error
+	})
+	assert.Assert(t, ok)
+	assert.NilError(t, i.Param(param("keyTypeFunc")))
+	assert.NilError(t, i.Settings(map[string]any{"allow_type_errors": false}))
+	i.In(l.AsInput())
+	i.Out(f)
+	assert.NilError(t, i.Run(ctx, r))
+
+	_, err = fs.Stat(f.FS(), "gen/a.kama_contextkey.go")
+	assert.NilError(t, err)
+}
+
 func TestProcRunErrors(t *testing.T) {
 	entry := func(name string) string {
 		return "entries: [{file_name: " + name + ", name: N, type: int, default_expr: '1'}]\n"

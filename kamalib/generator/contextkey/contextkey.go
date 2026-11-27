@@ -57,6 +57,11 @@
 // The final copy_down still checks that the packages compile with the
 // generated files.
 //
+// The proc runs on packages that do not type-check whatever the setting
+// allow_type_errors of its step tells. It reads no type, so a hole in the
+// type information cannot reach its output, and the setting has no effect
+// on it. The load before it decides whether such packages pass.
+//
 // The param of the proc has one key, key_type_func, which is the
 // key_type_func of a template file leaving it out.
 //

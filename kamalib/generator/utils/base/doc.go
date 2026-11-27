@@ -136,6 +136,11 @@
 // invalid type too, so a type printed through filescope never spells it.
 // A generator reading the syntax trees only, or the package paths and
 // directories only, as contextkey and jsonschema do, has nothing to guard.
+// Such a generator built on [Proc] skips [CheckPackages] and runs on
+// packages that do not type-check whatever the setting tells. The load
+// before it decides whether such packages pass. A spec loads the packages
+// for it with allow_type_errors, so that hand-written code referring to
+// output not generated yet does not stop the run.
 //
 // # Params
 //
