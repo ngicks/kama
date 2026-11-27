@@ -10,6 +10,7 @@ import (
 
 	"github.com/ngicks/kama/kamalib/generator/genext"
 	"github.com/ngicks/kama/kamalib/generator/utils/base"
+	pkggopackages "github.com/ngicks/kama/kamalib/pkg/gopackages"
 	"github.com/ngicks/kama/kamalib/pkg/unknownkey"
 	"github.com/ngicks/kama/kamalib/proc/gopackages"
 	"github.com/ngicks/kama/kamalib/workflow"
@@ -79,10 +80,16 @@ func (p *Proc) Instantiate(context.Context, bool) (workflow.Instance, error) {
 
 func (*Proc) CleanUp(context.Context) error { return nil }
 
+// SettingKeys implements workflow.SettingTaker. The step takes the setting
+// allow_type_errors.
+func (*Proc) SettingKeys() []string { return []string{pkggopackages.AllowTypeErrorsKey} }
+
 type instance struct {
 	proc  *Proc
 	param ProcParam
-	pkgs  *gopackages.Packages
+	// allowTypeErrors is the setting allow_type_errors of the step.
+	allowTypeErrors bool
+	pkgs            *gopackages.Packages
 }
 
 func (i *instance) Param(p ProcParam) error {
@@ -105,6 +112,13 @@ func (i *instance) Param(p ProcParam) error {
 	return errors.Join(errs...)
 }
 
+func (i *instance) Settings(s map[string]any) error {
+	allow, err := workflow.BoolSetting(s, pkggopackages.AllowTypeErrorsKey)
+	i.allowTypeErrors = allow
+
+	return err
+}
+
 func (i *instance) In(pkgs *gopackages.Packages) { i.pkgs = pkgs }
 
 func (i *instance) Out() {}
@@ -114,8 +128,13 @@ func (i *instance) AsInput() Texts { return i.proc.texts }
 func (i *instance) Run(_ context.Context, rep workflow.Reporter) error {
 	i.proc.texts, i.proc.drawn = nil, false
 
+	pkgs := base.SourcePackages(i.pkgs.Pkgs)
+	if err := base.CheckPackages(GeneratorId(), pkgs, i.allowTypeErrors, rep.Warn); err != nil {
+		return err
+	}
+
 	out, err := Generate(Input{
-		Pkgs:     base.SourcePackages(i.pkgs.Pkgs),
+		Pkgs:     pkgs,
 		Types:    i.param.Types,
 		Registry: genext.DefaultRegistry(),
 	}, rep.Warn)

@@ -272,22 +272,14 @@ func (p SourceProc[Partial, Param, O, P, T, F]) generate(
 	in Input[O, P, T, F],
 ) iter.Seq2[Output, error] {
 	return func(yield func(Output, error) bool) {
-		if errs := typeErrors(in.Packages); errs != nil {
-			if !env.AllowTypeErrors {
-				yield(nil, fmt.Errorf(
-					"%w: %s needs packages that type-check; set allow_type_errors on the step "+
-						"or in the defaults of the spec to run on them; "+
-						"the first errors of each package:\n%w",
-					ErrTypeErrors, p.Generator.Id, errs,
-				))
-
-				return
-			}
-
-			env.Reporter.Warn(fmt.Errorf(
-				"%w: %s runs on them; the first errors of each package:\n%w",
-				ErrTypeErrors, p.Generator.Id, errs,
-			))
+		if err := CheckPackages(
+			p.Generator.Id,
+			in.Packages,
+			env.AllowTypeErrors,
+			env.Reporter.Warn,
+		); err != nil {
+			yield(nil, err)
+			return
 		}
 
 		for _, w := range in.Loaded.Warnings {

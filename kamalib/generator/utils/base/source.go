@@ -100,6 +100,36 @@ func pkgPathOf(p *packages.Package) string { return p.PkgPath }
 // errors that a step with the setting allow_type_errors runs on.
 var ErrTypeErrors = errors.New("base: packages do not type-check")
 
+// CheckPackages checks that pkgs and their dependencies hold no errors
+// for the generator id, which reads their types. Without allow, it returns
+// an error wrapping [ErrTypeErrors] that names the first errors of each
+// package. With allow, it passes those to warn, when warn is not nil, and
+// returns nil. A generator reading the types of loaded packages calls it
+// with Env.AllowTypeErrors before it reads them; a [SourceProc] calls it
+// for its generator.
+func CheckPackages(id Id, pkgs []*packages.Package, allow bool, warn func(error)) error {
+	errs := typeErrors(pkgs)
+
+	switch {
+	case errs == nil:
+		return nil
+	case !allow:
+		return fmt.Errorf(
+			"%w: %s needs packages that type-check; set allow_type_errors on the step "+
+				"or in the defaults of the spec to run on them; "+
+				"the first errors of each package:\n%w",
+			ErrTypeErrors, id, errs,
+		)
+	case warn != nil:
+		warn(fmt.Errorf(
+			"%w: %s runs on them; the first errors of each package:\n%w",
+			ErrTypeErrors, id, errs,
+		))
+	}
+
+	return nil
+}
+
 // shownErrors is the number of errors of each package typeErrors keeps.
 const shownErrors = 3
 

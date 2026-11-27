@@ -10,6 +10,8 @@ import (
 	"github.com/ngicks/opiter"
 
 	"github.com/ngicks/kama/kamalib/pkg/typegraph"
+
+	"github.com/ngicks/kama/kamalib/pkg/typequery"
 )
 
 // hookName returns the name of the hook of the field v: validate followed
@@ -48,6 +50,10 @@ func (s *selection) checkHook(n *typegraph.Node, v *types.Var) error {
 	}
 
 	sig := sel.Type().(*types.Signature)
+	if err := typequery.CheckValid(sig); err != nil {
+		return fail(fmt.Sprintf("has its hook %s with a type that did not resolve: %v", name, err))
+	}
+
 	if sig.Variadic() || sig.Params().Len() != 1 || !returnsError(sig) ||
 		!types.Identical(sig.Params().At(0).Type(), types.Typ[types.Bool]) {
 		return fail(fmt.Sprintf("has its hook %s with signature %s", name, sig))

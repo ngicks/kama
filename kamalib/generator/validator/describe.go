@@ -173,6 +173,10 @@ func iterated(
 	}
 
 	sig := sel.Type().(*types.Signature)
+	if err := typequery.CheckValid(sig); err != nil {
+		return nil, nil, fmt.Errorf("%s=%q: the method %s of %s: %w", word, method, method, t, err)
+	}
+
 	wrong := fmt.Errorf("%s=%q: method %s of %s has signature %s; want %s",
 		word, method, method, t, sig, shapes[word])
 

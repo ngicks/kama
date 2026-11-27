@@ -153,8 +153,10 @@
 //
 // # Type errors
 //
-// The packages a step loads with the setting allow_type_errors may not
-// type-check. Before it draws a target, the generator checks the type of
+// The proc takes the setting allow_type_errors, as package base describes.
+// Without it, the proc fails on packages that do not type-check. With it,
+// the proc warns about their errors, wrapping base.ErrTypeErrors, and
+// draws. Before it draws a target, the generator checks the type of
 // every field of the target and of every struct a field holds. A field
 // whose type did not resolve fails the run with an error wrapping
 // ErrTarget that names the path of the field, as in Config.Run.Spec, so

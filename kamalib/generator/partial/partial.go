@@ -182,6 +182,18 @@ func Generate(_ context.Context, env base.Env, in Input) iter.Seq2[base.Output, 
 
 		opts := in.Options.WithDefaults()
 
+		// A SourceProc has warned about the errors already. A caller driving
+		// Generate itself gets the strict default of Env.
+		if err := base.CheckPackages(
+			GeneratorId(),
+			in.Packages,
+			env.AllowTypeErrors,
+			nil,
+		); err != nil {
+			yield(nil, err)
+			return
+		}
+
 		sel, err := selectTargets(in.Packages, opts, env.Registry, in.Loaded)
 		if err != nil {
 			yield(nil, err)
