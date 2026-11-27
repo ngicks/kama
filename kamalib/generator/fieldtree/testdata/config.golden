@@ -29,4 +29,6 @@ Config
 ├─ .Raw        []byte                     #                                                    (raw)
 ├─ .Any        any                        #                                                    (any)
 ├─ .Ch         chan int                   #                                                    (Ch)
-└─ .Version    int                        # config version                                     (version)
+├─ .Version    int                        # config version                                     (version)
+└─ .Extra      map[string]int             #                                                    (extra)
+    └─ index .Extra key  int              #   value at key; range .Extra                       (extra[key])

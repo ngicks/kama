@@ -84,7 +84,10 @@
 // The key path comes from a struct tag, json by default: the name before
 // the first comma, or the Go field name when the tag gives none. Nested
 // names are joined by a dot. A field tagged - is left out, and so is an
-// unexported field. An embedded struct, or a pointer to one, whose tag
+// unexported field. With the json tag, an unknown member fallback of
+// encoding/json/v2, a map field that is not embedded and whose tag has the
+// embed option, is left out: it holds the keys no field names. An embedded struct, or a pointer to
+// one, whose tag
 // gives no name lends its fields to the struct holding it, as
 // encoding/json inlines them. Name conflicts between such fields are not
 // resolved. An embedded struct with a name in the tag is a field like any

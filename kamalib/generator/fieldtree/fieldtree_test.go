@@ -71,6 +71,8 @@ type Config struct {
 	Ch chan int
 	Base
 	secret string
+	Unknown map[string]any ` + "`json:\",embed\"`" + `
+	Extra map[string]int ` + "`json:\"extra,omitempty\"`" + `
 }
 
 type Server struct {

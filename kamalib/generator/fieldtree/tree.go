@@ -317,7 +317,11 @@ func (w walker) fields(st *types.Struct, expr, key string, path []types.Type) it
 				continue
 			}
 
-			name, _, _ := strings.Cut(tag, ",")
+			name, opts, _ := strings.Cut(tag, ",")
+
+			if w.key == "json" && fallback(f, opts) {
+				continue
+			}
 
 			if f.Embedded() && name == "" {
 				et := deref(f.Type())
@@ -352,6 +356,15 @@ func (w walker) fields(st *types.Struct, expr, key string, path []types.Type) it
 			}
 		}
 	}
+}
+
+// fallback reports whether f, with the options opts of its json tag, is an
+// unknown member fallback of encoding/json/v2: a map field that is not
+// embedded and has the embed option. It holds the keys no field names, so
+// no key path reaches it.
+func fallback(f *types.Var, opts string) bool {
+	_, isMap := f.Type().Underlying().(*types.Map)
+	return isMap && !f.Embedded() && slices.Contains(strings.Split(opts, ","), "embed")
 }
 
 func joinKey(key, name string) string {
