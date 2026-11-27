@@ -295,3 +295,18 @@ func TestCopyDownAllowTypeErrors(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, string(onDisk), "package p\n\nvar Gen = 1\n")
 }
+
+func TestFailsTolerant(t *testing.T) {
+	staged := map[string][]byte{"/r/p/gen.go": nil}
+
+	for pos, want := range map[string]bool{
+		"":                    true,
+		"-":                   true,
+		"/r/p/gen.go:3:5":     true,
+		"/r/p/gen.go":         true,
+		"/r/p/hand.go:1:9":    false,
+		"/r/p/gen.go.bak:1:1": false,
+	} {
+		assert.Equal(t, failsTolerant(pos, staged), want, "%q", pos)
+	}
+}

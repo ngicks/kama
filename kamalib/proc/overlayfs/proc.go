@@ -249,6 +249,12 @@ func (p *CopyDownParam) UnknownKeys() [][]string { return unknownkey.Paths(p.Unk
 // regenerated files down, while generated code that does not compile still
 // stops it.
 //
+// The check tells the errors apart by the file they lie in, not by their
+// cause. With the setting, an error in a hand-written file passes with a
+// warning even when the staged files caused it: a regenerated file that
+// drops or renames a name a hand-written caller uses copies down, and the
+// caller stops compiling. Read the warnings of a tolerant run.
+//
 //	Param(CopyDownParam) error
 //	In(*overlayfs.Fs)
 //	Out()
@@ -348,7 +354,7 @@ func (i *copyDownInstance) checkCompiles(ctx context.Context, rep workflow.Repor
 
 	for path, errs := range gopackages.Errors(pkgs) {
 		for _, e := range errs {
-			if e.Pos == "" || inStagedFile(e.Pos, staged) {
+			if failsTolerant(e.Pos, staged) {
 				inStaged[path] = append(inStaged[path], e)
 			} else {
 				outside[path] = append(outside[path], e)
@@ -365,6 +371,14 @@ func (i *copyDownInstance) checkCompiles(ctx context.Context, rep workflow.Repor
 	}
 
 	return nil
+}
+
+// failsTolerant reports whether an error at pos, as go/packages spells it,
+// fails the check under allow_type_errors: it names no file, or it lies in
+// a file of staged. go/packages spells an error at no position as "-", or
+// leaves the position empty.
+func failsTolerant(pos string, staged map[string][]byte) bool {
+	return pos == "" || pos == "-" || inStagedFile(pos, staged)
 }
 
 // inStagedFile reports whether pos, the position of an error as go/packages
