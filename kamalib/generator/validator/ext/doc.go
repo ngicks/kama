@@ -288,7 +288,9 @@
 // and unevalitems. Its operands check jsontext.Value, the type RawJson
 // returns, and the generated code passes them each member or element in a
 // function literal. ref and decode apply a type of the generated package
-// to the value, as $ref applies a schema.
+// or of another loaded package to the value, as $ref applies a schema.
+// Resolver.Package gives a rule the packages of the run, in which ref and
+// decode look up a type of another package.
 //
 // A validator reporting what it evaluated implements Annotator. unevalprops
 // and unevalitems run their first operand, the scope, through Annotate

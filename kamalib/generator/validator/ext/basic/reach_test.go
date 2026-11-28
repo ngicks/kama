@@ -36,7 +36,9 @@ func TestReachParse(t *testing.T) {
 		{`props(match("("))`, "does not compile"},
 		{`contains(ge=-1)`, "is negative"},
 		{`unevalprops`, "want the operand scope first"},
-		{`ref("a.B")`, "is no type name"},
+		{`ref("a.B")`, `package "a" is not loaded`},
+		{`ref("a/b")`, "is no type name"},
+		{`ref("B.")`, "is no type name"},
 		{`decode`, "want a type name"},
 	} {
 		_, err := resolve(t, tc.text, reg)

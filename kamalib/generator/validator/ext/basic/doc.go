@@ -193,10 +193,13 @@
 // directive does, as not const(5) reporting want the value to fail
 // const(5).
 //
-// ref takes the name of a type of the generated package defined over raw
-// JSON text, as in ref("Tree"), and calls Validate of the value converted
-// to it. decode takes the name of a type whose decoder validates, as in
-// decode("Pet"), and decodes the value into it. Both apply to raw JSON text
+// ref takes the name of a type defined over raw JSON text, as in
+// ref("Tree"), and calls Validate of the value converted to it. decode
+// takes the name of a type whose decoder validates, as in decode("Pet"),
+// and decodes the value into it. A bare name names a type of the generated
+// package. A name qualified by an import path, as in
+// ref("example.com/schema/v1.Item"), names an exported type of a package
+// the run loaded; the last dot after the last slash ends the path. Both apply to raw JSON text
 // only and record nothing for unevalprops and unevalitems.
 //
 // props takes entries: field("<name>", <v>, ...) applies the operands to

@@ -44,16 +44,29 @@ type Scope struct {
 //
 // require are the paths of packages the file spells by path rather than
 // through a type of pkg. A package pkg does not import, directly or not,
-// is unknown otherwise.
-func New(pkg *packages.Package, reserve, require []string) (*Scope, error) {
+// is unknown otherwise. Such a package takes its name from known, the
+// other packages the caller loaded, else the last element of its path.
+func New(
+	pkg *packages.Package,
+	reserve, require []string,
+	known ...*types.Package,
+) (*Scope, error) {
 	parser := importdecl.NewParser(pkg.Types)
 	parser.Reserve(types.Universe.Names()...)
 	parser.Reserve(pkg.Types.Scope().Names()...)
 	parser.Reserve(reserve...)
 
 	for _, path := range require {
+		name := filepath.Base(path)
+
+		for _, k := range known {
+			if k.Path() == path {
+				name = k.Name()
+			}
+		}
+
 		err := parser.Require(importdecl.Import{
-			Package: importdecl.Package{Path: path, Name: filepath.Base(path)},
+			Package: importdecl.Package{Path: path, Name: name},
 		})
 		if err != nil {
 			return nil, err

@@ -3,6 +3,7 @@ package validator
 import (
 	"errors"
 	"fmt"
+	"go/types"
 	"iter"
 	"maps"
 	"path/filepath"
@@ -122,7 +123,7 @@ func renderFileWith(
 		}
 	}
 
-	scope, err := filescope.New(pkg, reserve, require)
+	scope, err := filescope.New(pkg, reserve, require, loadedTypes(sel.pkgs)...)
 	if err != nil {
 		return base.Composed{}, nil, err
 	}
@@ -177,4 +178,18 @@ func renderFileWith(
 		Imports:         scope.Imports,
 		Parts:           parts,
 	}, e, nil
+}
+
+// loadedTypes returns the type information of pkgs and of the packages they
+// import, which name the packages a file requires by path.
+func loadedTypes(pkgs []*packages.Package) []*types.Package {
+	var out []*types.Package
+
+	packages.Visit(pkgs, nil, func(p *packages.Package) {
+		if p.Types != nil {
+			out = append(out, p.Types)
+		}
+	})
+
+	return out
 }

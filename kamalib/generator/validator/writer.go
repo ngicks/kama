@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"golang.org/x/tools/go/packages"
+
 	"github.com/ngicks/kama/kamalib/generator/genext"
 	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/generator/validator/ext"
@@ -38,13 +40,29 @@ type writer struct {
 // the file w writes, so that the code they tell imports into that file and
 // declares its helpers into the helper file of the package.
 func (w *writer) registry() ext.Resolver {
-	return boundRegistry{Resolver: w.sel.opts.Registry, out: w.emitter}
+	return boundRegistry{Resolver: w.sel.opts.Registry, out: w.emitter, pkgs: w.sel.pkgs}
 }
 
-// boundRegistry is a Resolver whose type supports are bound to out.
+// boundRegistry is a Resolver whose type supports are bound to out and
+// which knows pkgs, the packages of the run, and the packages they import.
 type boundRegistry struct {
 	ext.Resolver
-	out genext.Output
+	out  genext.Output
+	pkgs []*packages.Package
+}
+
+func (b boundRegistry) Package(path string) (*types.Package, bool) {
+	var found *types.Package
+
+	packages.Visit(b.pkgs, func(p *packages.Package) bool {
+		if p.PkgPath == path {
+			found = p.Types
+		}
+
+		return found == nil
+	}, nil)
+
+	return found, found != nil
 }
 
 func (b boundRegistry) TypeSupports() iter.Seq[genext.TypeSupport] {

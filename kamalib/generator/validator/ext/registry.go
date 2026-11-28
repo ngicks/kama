@@ -42,8 +42,8 @@ type Validator interface {
 type Operator func(n expr.Node, r Resolver) (Rule, error)
 
 // Resolver is the registry in use as a validator sees it: the validators
-// by name, the operators by kind of node, the type supports and the sink
-// of warnings. *Registry is a Resolver.
+// by name, the operators by kind of node, the type supports, the loaded
+// packages and the sink of warnings. *Registry is a Resolver.
 type Resolver interface {
 	// Lookup returns the validator named name.
 	Lookup(name string) (Validator, bool)
@@ -57,6 +57,11 @@ type Resolver interface {
 	// Warn reports a problem of a directive that does not stop the run, as
 	// an arg no parameter takes.
 	Warn(w error)
+	// Package returns the package at path among the packages the run
+	// loaded, the packages it generates into and those they import. A rule
+	// naming a type of another package, as ref("<path>.<name>") does, looks
+	// the type up in it. ok is false when the run did not load the package.
+	Package(path string) (pkg *types.Package, ok bool)
 }
 
 // Resolve returns the rule of the node n with r: the validator of the name
@@ -319,6 +324,11 @@ func (r *Registry) Operator(n expr.Node) (Operator, bool) {
 // Warn drops w. It implements Resolver. WithWarn gives a Resolver that
 // reports warnings.
 func (*Registry) Warn(error) {}
+
+// Package knows no package, since a Registry outlives the runs loading
+// them. It implements Resolver. The generator gives the rules a Resolver
+// knowing the packages of the run.
+func (*Registry) Package(string) (*types.Package, bool) { return nil, false }
 
 // RegisterTypeSupport adds s after the supports of r, replacing the
 // support of the same name in its place.

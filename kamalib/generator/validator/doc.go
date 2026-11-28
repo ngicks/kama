@@ -686,6 +686,20 @@
 // that a type a reference names reports what it evaluated without its
 // validators being written out at the reference.
 //
+// ref and decode name a type of another package by its import path and
+// its name, separated by the last dot after the last slash:
+//
+//	//kama:validate props(field("item", ref("example.com/schema/v1.Item")))
+//	type Order jsontext.Value
+//
+// The run must load the package, as a package it generates into or as a
+// dependency of one, and the type must be exported. The generated file
+// imports the package under a name no other import takes. ref calls the
+// exported methods Validate or ValidateEvaluated of the type there, and
+// decode decodes into the type through encoding/json. The run generating the methods of the type
+// may be the run
+// generating the call.
+//
 // json applies the validators of raw JSON text to a value of any other type
 // encoded as JSON, a struct included:
 //
