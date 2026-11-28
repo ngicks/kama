@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-27T09:58:41Z
+// generated: 2026-11-28T17:15:32Z
 
 package multikind
 
@@ -25,7 +25,7 @@ import (
 //kama:validate decoded
 type Cell struct {
 	Value                CellValue                 `json:"value"`
-	Label                opt.Option[CellLabel]     `json:"label,omitzero"`
+	Label                und.Und[CellLabel]        `json:"label,omitzero"`
 	AdditionalProperties map[string]jsontext.Value `json:",embed"`
 }
 
@@ -53,7 +53,7 @@ func (v *Cell) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var out Cell
 	var errs []error
 	errs = append(errs, validator.Field(kamaJsonschemaRequired(&out.Value, w.Value), "value"))
-	errs = append(errs, validator.Field(kamaJsonschemaOptionalTakesNull(&out.Label, dec, w.Label), "label"))
+	out.Label = w.Label
 	out.AdditionalProperties = w.AdditionalProperties
 	*v = out
 	return kamaJsonschemaChecked(validator.Join(errs...), out.ValidateShallow(false))
@@ -303,16 +303,16 @@ func (v *CellValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return nil
 }
 
-// CellLabel is the first of String, Number, Null that the value matches. It
-// is generated from the schema at #/properties/label.
+// CellLabel is the first of String, Number that the value matches. It is
+// generated from the schema at #/properties/label.
 //
 //kama:generated kama:jsonschema
 type CellLabel struct {
 	Kind CellLabelKind
 }
 
-// CellLabelKind is implemented by CellLabel_String, CellLabel_Number and
-// CellLabel_Null only.
+// CellLabelKind is implemented by CellLabel_String and CellLabel_Number
+// only.
 //
 //kama:generated kama:jsonschema
 type CellLabelKind interface {
@@ -363,26 +363,6 @@ func (v CellLabel_Number) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.Number)
 }
 
-// CellLabel_Null holds the Null member of CellLabel.
-//
-//kama:generated kama:jsonschema
-//kama:validate hook=False
-//kama:validate decoded
-type CellLabel_Null struct{}
-
-// isCellLabelKind marks CellLabel_Null as a CellLabelKind.
-//
-//kama:generated kama:jsonschema
-func (CellLabel_Null) isCellLabelKind() {}
-
-// MarshalJSONTo encodes the member v holds, which the validators of the
-// value encoded as JSON check.
-//
-//kama:generated kama:jsonschema
-func (v CellLabel_Null) MarshalJSONTo(enc *jsontext.Encoder) error {
-	return enc.WriteToken(jsontext.Null)
-}
-
 // CellLabel_Unknown holds a value of CellLabel that no member decodes.
 // UnmarshalJSONFrom yields it instead of failing, and Validate reports it
 // with the reasons decoding left in it. MarshalJSONTo writes Value as it
@@ -417,15 +397,6 @@ func (v CellLabel) GetNumber() opt.Option[float64] {
 	return opt.FromOk(k.Number, ok)
 }
 
-// GetNull returns some when v holds CellLabel_Null, which stands for null,
-// or none when v holds another member or none.
-//
-//kama:generated kama:jsonschema
-func (v CellLabel) GetNull() opt.Option[struct{}] {
-	_, ok := v.Kind.(CellLabel_Null)
-	return opt.FromOk(struct{}{}, ok)
-}
-
 // GetUnknown returns the raw value v holds in CellLabel_Unknown, or none
 // when v holds another member or none.
 //
@@ -440,7 +411,7 @@ func (v CellLabel) GetUnknown() opt.Option[jsontext.Value] {
 //kama:generated kama:jsonschema
 func (v CellLabel) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case CellLabel_String, CellLabel_Number, CellLabel_Null:
+	case CellLabel_String, CellLabel_Number:
 		return json.MarshalEncode(enc, k)
 	case CellLabel_Unknown:
 		return enc.WriteValue(k.Value)
@@ -459,8 +430,6 @@ func (v CellLabel) Validate(stopOnFirstError bool) error {
 		return k.Validate(stopOnFirstError)
 	case CellLabel_Number:
 		return k.Validate(stopOnFirstError)
-	case CellLabel_Null:
-		return k.Validate(stopOnFirstError)
 	case CellLabel_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
 	}
@@ -474,7 +443,7 @@ func (v CellLabel) Validate(stopOnFirstError bool) error {
 //kama:generated kama:jsonschema
 func (v CellLabel) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case CellLabel_String, CellLabel_Number, CellLabel_Null:
+	case CellLabel_String, CellLabel_Number:
 		return nil
 	case CellLabel_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
@@ -520,10 +489,6 @@ func (v *CellLabel) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 				return nil
 			}
 		}
-	}
-	if raw.Kind() == jsontext.KindNull {
-		*v = CellLabel{Kind: CellLabel_Null{}}
-		return nil
 	}
 	*v = CellLabel{Kind: CellLabel_Unknown{Value: raw.Clone(), err: kamaJsonschemaNoMatch(validator.ErrOr, errs)}}
 	if err := kamaJsonschemaStubbed(errs); err != nil {

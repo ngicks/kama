@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-25T10:44:09Z
+// generated: 2026-11-28T17:16:06Z
 
 package anyof
 
@@ -197,33 +197,6 @@ func kamaJsonschemaNoMatch(kind error, errs []error) error {
 	return validator.Join(append([]error{validator.New(kind, "value matches no member")}, errs...)...)
 }
 
-// kamaJsonschemaNullTo turns the null u holds into the value null decodes
-// into, for a member whose Go type holds null itself, such as raw JSON text
-// or a union with a member of type null. The member decides about null as
-// it does inside a value.
-//
-//kama:generated kama:jsonschema
-func kamaJsonschemaNullTo[W any](dec *jsontext.Decoder, u und.Und[W]) (und.Und[W], error) {
-	if !u.IsNull() {
-		return u, nil
-	}
-	var w W
-	err := kamaJsonschemaUnmarshal(dec, jsontext.Value("null"), &w)
-	return und.Defined(w), err
-}
-
-// kamaJsonschemaOptional sets dst to the value of an optional, non-nullable
-// member. None means absent.
-//
-//kama:generated kama:jsonschema
-func kamaJsonschemaOptional[T any](dst *opt.Option[T], u und.Und[T]) error {
-	if u.IsNull() {
-		return validator.New(validator.ErrNull, "member is null")
-	}
-	*dst = u.Flatten()
-	return nil
-}
-
 // kamaJsonschemaOptionalOf is kamaJsonschemaOptional for a member whose
 // wire field conv converts.
 //
@@ -242,22 +215,6 @@ func kamaJsonschemaOptionalOf[W, T any](
 	v, err := conv(u.Value())
 	*dst = opt.Some(v)
 	return err
-}
-
-// kamaJsonschemaOptionalTakesNull is kamaJsonschemaOptional for a member
-// whose Go type holds null itself.
-//
-//kama:generated kama:jsonschema
-func kamaJsonschemaOptionalTakesNull[T any](
-	dst *opt.Option[T],
-	dec *jsontext.Decoder,
-	u und.Und[T],
-) error {
-	u, err := kamaJsonschemaNullTo(dec, u)
-	if err != nil {
-		return err
-	}
-	return kamaJsonschemaOptional(dst, u)
 }
 
 // kamaJsonschemaPinned are the options a generated decoder decodes with
@@ -287,6 +244,18 @@ func kamaJsonschemaRequired[T any](dst *T, u und.Und[T]) error {
 	return nil
 }
 
+// kamaJsonschemaRequiredNullable sets dst to the value of a required,
+// nullable member. None means null.
+//
+//kama:generated kama:jsonschema
+func kamaJsonschemaRequiredNullable[T any](dst *opt.Option[T], u und.Und[T]) error {
+	if u.IsUndefined() {
+		return validator.New(validator.ErrRequired, "member is missing")
+	}
+	*dst = u.Flatten()
+	return nil
+}
+
 // kamaJsonschemaRequiredOf is kamaJsonschemaRequired for a member whose
 // wire field conv converts.
 //
@@ -305,22 +274,6 @@ func kamaJsonschemaRequiredOf[W, T any](
 	v, err := conv(u.Value())
 	*dst = v
 	return err
-}
-
-// kamaJsonschemaRequiredTakesNull is kamaJsonschemaRequired for a member
-// whose Go type holds null itself.
-//
-//kama:generated kama:jsonschema
-func kamaJsonschemaRequiredTakesNull[T any](
-	dst *T,
-	dec *jsontext.Decoder,
-	u und.Und[T],
-) error {
-	u, err := kamaJsonschemaNullTo(dec, u)
-	if err != nil {
-		return err
-	}
-	return kamaJsonschemaRequired(dst, u)
 }
 
 // kamaJsonschemaStubbed returns the first error of errs, the errors of the

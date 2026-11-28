@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-25T10:44:22Z
+// generated: 2026-11-28T17:15:32Z
 
 package multikind
 
@@ -19,7 +19,6 @@ import (
 	"strings"
 
 	"github.com/ngicks/kama/kamaruntime/validator"
-	"github.com/ngicks/option/opt"
 	"github.com/ngicks/option/und"
 )
 
@@ -146,49 +145,6 @@ func kamaJsonschemaLocate(err error, depth int) error {
 //kama:generated kama:jsonschema
 func kamaJsonschemaNoMatch(kind error, errs []error) error {
 	return validator.Join(append([]error{validator.New(kind, "value matches no member")}, errs...)...)
-}
-
-// kamaJsonschemaNullTo turns the null u holds into the value null decodes
-// into, for a member whose Go type holds null itself, such as raw JSON text
-// or a union with a member of type null. The member decides about null as
-// it does inside a value.
-//
-//kama:generated kama:jsonschema
-func kamaJsonschemaNullTo[W any](dec *jsontext.Decoder, u und.Und[W]) (und.Und[W], error) {
-	if !u.IsNull() {
-		return u, nil
-	}
-	var w W
-	err := kamaJsonschemaUnmarshal(dec, jsontext.Value("null"), &w)
-	return und.Defined(w), err
-}
-
-// kamaJsonschemaOptional sets dst to the value of an optional, non-nullable
-// member. None means absent.
-//
-//kama:generated kama:jsonschema
-func kamaJsonschemaOptional[T any](dst *opt.Option[T], u und.Und[T]) error {
-	if u.IsNull() {
-		return validator.New(validator.ErrNull, "member is null")
-	}
-	*dst = u.Flatten()
-	return nil
-}
-
-// kamaJsonschemaOptionalTakesNull is kamaJsonschemaOptional for a member
-// whose Go type holds null itself.
-//
-//kama:generated kama:jsonschema
-func kamaJsonschemaOptionalTakesNull[T any](
-	dst *opt.Option[T],
-	dec *jsontext.Decoder,
-	u und.Und[T],
-) error {
-	u, err := kamaJsonschemaNullTo(dec, u)
-	if err != nil {
-		return err
-	}
-	return kamaJsonschemaOptional(dst, u)
 }
 
 // kamaJsonschemaPinned are the options a generated decoder decodes with

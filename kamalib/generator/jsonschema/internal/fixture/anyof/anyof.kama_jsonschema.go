@@ -3,7 +3,7 @@
 //	schema: "schema.json"
 //	type_name: null
 //	validate: true
-// generated: 2026-11-27T09:58:32Z
+// generated: 2026-11-28T17:16:06Z
 
 package anyof
 
@@ -25,8 +25,8 @@ import (
 //kama:validate decoded
 type Doc struct {
 	Label                Label                     `json:"label"`
-	Value                DocValue                  `json:"value"`
-	Alt                  opt.Option[DocValue]      `json:"alt,omitzero"`
+	Value                opt.Option[DocValue]      `json:"value"`
+	Alt                  und.Und[DocValue]         `json:"alt,omitzero"`
 	AdditionalProperties map[string]jsontext.Value `json:",embed"`
 }
 
@@ -55,23 +55,22 @@ func (v *Doc) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var out Doc
 	var errs []error
 	errs = append(errs, validator.Field(kamaJsonschemaRequired(&out.Label, w.Label), "label"))
-	errs = append(errs, validator.Field(kamaJsonschemaRequiredTakesNull(&out.Value, dec, w.Value), "value"))
-	errs = append(errs, validator.Field(kamaJsonschemaOptionalTakesNull(&out.Alt, dec, w.Alt), "alt"))
+	errs = append(errs, validator.Field(kamaJsonschemaRequiredNullable(&out.Value, w.Value), "value"))
+	out.Alt = w.Alt
 	out.AdditionalProperties = w.AdditionalProperties
 	*v = out
 	return kamaJsonschemaChecked(validator.Join(errs...), out.ValidateShallow(false))
 }
 
-// DocValue is the first of String, Null, Integer that the value matches. It
-// is generated from the schema at #/properties/value.
+// DocValue is the first of String, Integer that the value matches. It is
+// generated from the schema at #/properties/value.
 //
 //kama:generated kama:jsonschema
 type DocValue struct {
 	Kind DocValueKind
 }
 
-// DocValueKind is implemented by DocValue_String, DocValue_Null and
-// DocValue_Integer only.
+// DocValueKind is implemented by DocValue_String and DocValue_Integer only.
 //
 //kama:generated kama:jsonschema
 type DocValueKind interface {
@@ -98,26 +97,6 @@ func (DocValue_String) isDocValueKind() {}
 //kama:generated kama:jsonschema
 func (v DocValue_String) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, v.String)
-}
-
-// DocValue_Null holds the Null member of DocValue.
-//
-//kama:generated kama:jsonschema
-//kama:validate hook=False
-//kama:validate decoded
-type DocValue_Null struct{}
-
-// isDocValueKind marks DocValue_Null as a DocValueKind.
-//
-//kama:generated kama:jsonschema
-func (DocValue_Null) isDocValueKind() {}
-
-// MarshalJSONTo encodes the member v holds, which the validators of the
-// value encoded as JSON check.
-//
-//kama:generated kama:jsonschema
-func (v DocValue_Null) MarshalJSONTo(enc *jsontext.Encoder) error {
-	return enc.WriteToken(jsontext.Null)
 }
 
 // DocValue_Integer holds the Integer member of DocValue.
@@ -167,15 +146,6 @@ func (v DocValue) GetString() opt.Option[string] {
 	return opt.FromOk(k.String, ok)
 }
 
-// GetNull returns some when v holds DocValue_Null, which stands for null,
-// or none when v holds another member or none.
-//
-//kama:generated kama:jsonschema
-func (v DocValue) GetNull() opt.Option[struct{}] {
-	_, ok := v.Kind.(DocValue_Null)
-	return opt.FromOk(struct{}{}, ok)
-}
-
 // GetInteger returns the Integer member v holds in DocValue_Integer, or
 // none when v holds another member or none.
 //
@@ -199,7 +169,7 @@ func (v DocValue) GetUnknown() opt.Option[jsontext.Value] {
 //kama:generated kama:jsonschema
 func (v DocValue) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch k := v.Kind.(type) {
-	case DocValue_String, DocValue_Null, DocValue_Integer:
+	case DocValue_String, DocValue_Integer:
 		return json.MarshalEncode(enc, k)
 	case DocValue_Unknown:
 		return enc.WriteValue(k.Value)
@@ -216,8 +186,6 @@ func (v DocValue) Validate(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
 	case DocValue_String:
 		return k.Validate(stopOnFirstError)
-	case DocValue_Null:
-		return k.Validate(stopOnFirstError)
 	case DocValue_Integer:
 		return k.Validate(stopOnFirstError)
 	case DocValue_Unknown:
@@ -233,7 +201,7 @@ func (v DocValue) Validate(stopOnFirstError bool) error {
 //kama:generated kama:jsonschema
 func (v DocValue) ValidateShallow(stopOnFirstError bool) error {
 	switch k := v.Kind.(type) {
-	case DocValue_String, DocValue_Null, DocValue_Integer:
+	case DocValue_String, DocValue_Integer:
 		return nil
 	case DocValue_Unknown:
 		return kamaJsonschemaUnknownMember(validator.ErrOr, k.err)
@@ -270,10 +238,6 @@ func (v *DocValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 				}
 			}
 		}
-	}
-	if raw.Kind() == jsontext.KindNull {
-		*v = DocValue{Kind: DocValue_Null{}}
-		return nil
 	}
 	if raw.Kind() == jsontext.KindNumber {
 		var w wire.Int64

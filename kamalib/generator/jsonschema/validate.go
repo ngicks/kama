@@ -271,7 +271,7 @@ func typeArgs(doc *jsonschema.Schema, opts Options, ptr string) ([]expr.Arg, []s
 		return nil, nil
 	}
 
-	if union(s) && !nullable(doc, ptr) {
+	if union(s) && (!nullable(doc, ptr) || nullLifted(doc, ptr)) {
 		return nil, rawUnchecked(s)
 	}
 

@@ -298,18 +298,34 @@
 // root of raw JSON text by $ref takes its name. One that refers to another
 // root takes the Go type, so such a root holding itself is an error.
 //
-// A nullable value is a type naming null and one other kind, or a oneOf or
-// an anyOf of exactly a schema and a schema of type null. It is no union.
-// In a oneOf the schema must not admit null itself, or null would match
-// both members, and the oneOf stays a union. A type naming null and one
+// JSON Schema has no keyword of its own for null, so a null among the
+// kinds or the members of a schema makes its value nullable. A nullable
+// value is a type naming null and one other kind, or a oneOf or an anyOf
+// of exactly a schema and a schema of type null, of the type of the other
+// kind or schema. It is no union. A type naming null and two or more
+// scalar kinds, and a oneOf or an anyOf of a schema of type null and two
+// or more other schemas, make a nullable value of the union of the others,
+// as Unions describes. In a oneOf no other member may admit null, or null
+// would match two members and the oneOf rejects it: the oneOf then stays a
+// union holding its member of type null. A oneOf of two members of type
+// null is such a oneOf. Next to two or more other members, every member
+// of type null of an anyOf stands for null. A type naming null and one
 // other kind that makes raw JSON text is no nullable value: its
-// jsontext.Value holds null itself, so that its validators check null too.
-// Outside an object property it is an opt.Option of the type of the other
-// kind.
+// jsontext.Value holds null itself, so that its validators check null
+// too. A union beside a keyword of not, if, then, else, prefixItems,
+// patternProperties, dependentSchemas, unevaluatedItems,
+// unevaluatedProperties, contains or propertyNames, a
+// shape keyword other than type, or a type not naming null, is no nullable
+// value for the same reason: those keywords check the value of every
+// member, null included, so the union keeps its member of type null.
+// Outside an object property a nullable value is an opt.Option of the type
+// of its value.
 //
 // # Names
 //
-// The root takes Options.TypeName, else its title. The root of a collection
+// The root takes Options.TypeName, else its title. A root that is the
+// nullable value of a union declares a type of that name over an
+// opt.Option of the union, which takes the name followed by Value. The root of a collection
 // declares no type, and the root of each of its documents takes the base
 // name of the path of its retrieval URI without its extension, as for a
 // document a reference loads: schemas/money.json gives Money, and a schema
@@ -361,7 +377,7 @@
 //	yes       yes       opt.Option[T]     "p"            present, null is none
 //	no        yes       und.Und[T]        "p,omitzero"   absent is undefined, null is null
 //
-// A T that holds null itself, jsontext.Value or a union with a member of
+// A T that holds null itself, jsontext.Value or a union keeping a member of
 // type null, is the field when required and an opt.Option otherwise.
 //
 // An object declaring a property whose name holds a comma, a quote, a
@@ -636,7 +652,9 @@
 //
 // A oneOf or an anyOf, and a type naming two or more kinds other than null
 // and no other keyword shaping the value, declare a holder, an interface
-// and a wrapper per member:
+// and a wrapper per member. A member of type null that makes the union a
+// nullable value, as Shapes describes, gets no wrapper: the place holding
+// the union tells null apart, as for any other nullable value:
 //
 //	type Pet struct{ Kind PetKind }
 //	type PetKind interface{ isPetKind() }
@@ -665,15 +683,15 @@
 //
 // A getter returns the value of its member when the holder holds that
 // member, and none otherwise. GetUnknown returns the raw value of
-// Pet_Unknown. The getter of a member of type null returns
+// Pet_Unknown. The getter of a member of type null a union keeps returns
 // opt.Option[struct{}], which is some when the holder holds that member.
 //
 // A member is named by the schema its $ref names, else by its title, else
 // by its kind, such as String or Object, when no other member without a
 // $ref or a title has that kind, else Option followed by its 1-based
-// index. A member of type null is a wrapper without a field. A type of
-// several kinds is a union when they are scalars and null, and raw JSON
-// text otherwise.
+// index. A member of type null the union keeps is a wrapper without a
+// field. A type of several kinds is a union when they are scalars, null
+// among them or not, and raw JSON text otherwise.
 //
 // Decoding drops a member whose kinds exclude the value. For a member that
 // is an object it also drops it when a required property with a const or

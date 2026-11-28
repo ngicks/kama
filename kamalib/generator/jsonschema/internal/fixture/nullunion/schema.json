@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Choice",
+  "oneOf": [{ "type": "string" }, { "type": "integer" }, { "type": "null" }],
+  "$defs": {
+    "Holder": {
+      "type": "object",
+      "required": ["req", "reqType"],
+      "properties": {
+        "req": { "oneOf": [{ "$ref": "#/$defs/Item" }, { "type": "null" }, { "type": "string" }] },
+        "opt": { "oneOf": [{ "$ref": "#/$defs/Item" }, { "type": "null" }, { "type": "string" }] },
+        "reqType": { "type": ["string", "number", "null"] },
+        "list": {
+          "type": "array",
+          "items": { "anyOf": [{ "type": "boolean" }, { "type": "null" }, { "type": "integer" }] }
+        },
+        "twoNulls": {
+          "anyOf": [{ "type": "null" }, { "type": "string" }, { "type": "null" }, { "type": "integer" }]
+        },
+        "overlap": {
+          "oneOf": [{ "type": ["string", "null"] }, { "type": "null" }, { "type": "integer" }]
+        },
+        "ruled": { "type": ["string", "integer", "null"], "not": { "type": "null" } }
+      }
+    },
+    "Item": {
+      "type": "object",
+      "required": ["n"],
+      "properties": { "n": { "type": "integer" } }
+    }
+  }
+}

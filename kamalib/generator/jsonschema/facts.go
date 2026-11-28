@@ -738,6 +738,57 @@ func nullableUnion(doc *jsonschema.Schema, ptr string) bool {
 	return err == nil && !slices.Contains(k, "null")
 }
 
+// nullLifted reports whether the schema at ptr is a union whose members
+// admitting null only stand beside two or more other members, which make a
+// nullable value of the union of the other members: a type naming null and
+// two or more scalar kinds, or a oneOf or an anyOf with a member admitting
+// null only and two or more other members. The union then declares no
+// member for null, and the place holding it tells null apart, as for any
+// nullable value.
+//
+// A keyword of the union beside its members checks the value of each
+// member and may reject null, so a union holding a keyword of ruleKeywords,
+// a shape keyword other than type, or a type not naming null keeps its null
+// members. In a oneOf exactly one member may admit null, or null would
+// match two members and the oneOf rejects it. Several members of an anyOf
+// admitting null only all stand for null.
+func nullLifted(doc *jsonschema.Schema, ptr string) bool {
+	s, err := at(doc, ptr)
+	if err != nil || !union(s) || holdsRuleKeyword(s) ||
+		!s.Type.IsZero() && !slices.Contains(s.Type.Names, "null") {
+		return false
+	}
+
+	kw := unionKeyword(s)
+	if kw == "" {
+		return true
+	}
+
+	if len(shapesOtherThan(s, kw, "type")) > 0 {
+		return false
+	}
+
+	n := len(listOf(s, kw))
+	isNull := func(i int) bool { return nullMember(doc, child(ptr, kw, strconv.Itoa(i))) }
+
+	nulls := opiter.Range(0, n).
+		Filter(isNull).
+		Count()
+	if nulls == 0 || n-nulls < 2 {
+		return false
+	}
+
+	if kw == "anyOf" {
+		return true
+	}
+
+	return nulls == 1 && opiter.Range(0, n).
+		Every(func(i int) bool {
+			k, err := kinds(doc, child(ptr, kw, strconv.Itoa(i)))
+			return isNull(i) || err == nil && !slices.Contains(k, "null")
+		})
+}
+
 // valueMember returns the pointer of the member of the nullable union at
 // ptr that does not admit null only.
 func valueMember(doc *jsonschema.Schema, ptr string) string {
@@ -774,17 +825,19 @@ func resolvedValue(doc *jsonschema.Schema, ptr string) (string, *jsonschema.Sche
 
 // nullable reports whether the schema at ptr is a nullable value of
 // another schema: a type naming null and one other kind, or a nullable
-// union. A schema of raw JSON text is none. Its keywords may reject null,
-// so its Go type holds null itself, where its validators see it.
+// union, or of a union, as nullLifted tells. A schema of raw JSON text is
+// none. Its keywords may reject null, so its Go type holds null itself,
+// where its validators see it.
 func nullable(doc *jsonschema.Schema, ptr string) bool {
 	r, s, err := resolved(doc, ptr)
 
-	return err == nil && (nullableType(s) && !rawFrom(doc, r, s) || nullableUnion(doc, r))
+	return err == nil && (nullableType(s) && !rawFrom(doc, r, s) || nullableUnion(doc, r) ||
+		nullLifted(doc, r))
 }
 
 // acceptsNull reports whether the Go type of the schema at ptr holds null
 // itself: a schema of any kind, a schema of raw JSON text admitting null,
-// or a union with a member admitting null.
+// or a union with a member admitting null that nullLifted does not lift.
 func acceptsNull(doc *jsonschema.Schema, ptr string) bool {
 	k, err := kinds(doc, ptr)
 

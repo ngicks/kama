@@ -128,7 +128,7 @@ func checkTypes(doc *jsonschema.Schema, opts Options) error {
 
 		switch {
 		case union(s):
-			for i := range members(s) {
+			for i := range unionMembers(doc, ptr) {
 				if !isNullMember(doc, ptr, i) {
 					spell(unionMemberType(doc, opts, ptr, i))
 				}
@@ -560,7 +560,7 @@ func checkNames(doc *jsonschema.Schema, opts Options) error {
 	}
 
 	if definesRoot(doc, opts) {
-		if name, err := typeName(doc, opts, ""); err == nil {
+		if name, err := definedName(doc, opts, ""); err == nil {
 			declare(name, "")
 		}
 	}
@@ -583,7 +583,7 @@ func checkNames(doc *jsonschema.Schema, opts Options) error {
 			declare(name+"Kind", ptr)
 			declare(unknownName(name), ptr)
 
-			for i := range members(s) {
+			for i := range unionMembers(doc, ptr) {
 				m, err := memberName(doc, opts, ptr, i)
 				if err != nil {
 					errs = append(errs, err)
@@ -638,7 +638,7 @@ func holderNames(doc *jsonschema.Schema, opts Options, ptr string, s *jsonschema
 		taken[name] = what
 	}
 
-	for i := range members(s) {
+	for i := range unionMembers(doc, ptr) {
 		// checkNames reports the error of a member name already.
 		m, err := memberName(doc, opts, ptr, i)
 		if err != nil {

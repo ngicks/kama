@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-27T09:58:32Z
+// generated: 2026-11-28T17:16:07Z
 
 package anyof
 
@@ -28,13 +28,15 @@ func (v *Doc) Validate(stopOnFirstError bool) error {
 		}
 		errs = append(errs, err)
 	}
-	if err := validator.Field(v.Value.Validate(stopOnFirstError), "value"); err != nil {
-		if stopOnFirstError {
-			return err
+	if v.Value.IsSome() {
+		if err := validator.Field(v.Value.Value().Validate(stopOnFirstError), "value"); err != nil {
+			if stopOnFirstError {
+				return err
+			}
+			errs = append(errs, err)
 		}
-		errs = append(errs, err)
 	}
-	if v.Alt.IsSome() {
+	if v.Alt.IsDefined() {
 		if err := validator.Field(v.Alt.Value().Validate(stopOnFirstError), "alt"); err != nil {
 			if stopOnFirstError {
 				return err
@@ -63,13 +65,15 @@ func (v *Doc) ValidateShallow(stopOnFirstError bool) error {
 		}
 		errs = append(errs, err)
 	}
-	if err := validator.Field(v.Value.ValidateShallow(stopOnFirstError), "value"); err != nil {
-		if stopOnFirstError {
-			return err
+	if v.Value.IsSome() {
+		if err := validator.Field(v.Value.Value().ValidateShallow(stopOnFirstError), "value"); err != nil {
+			if stopOnFirstError {
+				return err
+			}
+			errs = append(errs, err)
 		}
-		errs = append(errs, err)
 	}
-	if v.Alt.IsSome() {
+	if v.Alt.IsDefined() {
 		if err := validator.Field(v.Alt.Value().ValidateShallow(stopOnFirstError), "alt"); err != nil {
 			if stopOnFirstError {
 				return err
@@ -97,26 +101,6 @@ func (v *DocValue_String) Validate(stopOnFirstError bool) error {
 //
 //kama:generated kama:validate
 func (v *DocValue_String) ValidateShallow(stopOnFirstError bool) error {
-	return v.Validate(stopOnFirstError)
-}
-
-// Validate reports why v is invalid. With stopOnFirstError it returns the first
-// error found, otherwise every error joined, or nil when there is none.
-//
-//kama:generated kama:validate
-func (v *DocValue_Null) Validate(stopOnFirstError bool) error {
-	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *DocValue_Null")
-	}
-	return nil
-}
-
-// ValidateShallow is Validate for a decoded v, whose decoder calls it.
-// stopOnFirstError is passed on to Validate, since v holds no value ValidateShallow takes
-// as valid.
-//
-//kama:generated kama:validate
-func (v *DocValue_Null) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }
 

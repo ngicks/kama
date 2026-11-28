@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ngicks/option/opt"
+	"github.com/ngicks/option/und"
 	"gotest.tools/v3/assert"
 
 	"github.com/ngicks/kama/kamaruntime/validator"
@@ -32,29 +33,50 @@ func TestRoundTrip(t *testing.T) {
 }
 
 func TestDecodeValues(t *testing.T) {
-	var v Cell
-	assert.NilError(t, json.Unmarshal([]byte(`{"value":3,"label":null}`), &v))
+	cases := []struct {
+		name  string
+		in    string
+		label und.Und[CellLabel]
+	}{
+		{name: "absent", in: `{"value":3}`},
+		{name: "null", in: `{"value":3,"label":null}`, label: und.Null[CellLabel]()},
+		{
+			name:  "string",
+			in:    `{"value":3,"label":"l"}`,
+			label: und.Defined(CellLabel{Kind: CellLabel_String{String: "l"}}),
+		},
+		{
+			name:  "number",
+			in:    `{"value":3,"label":1.5}`,
+			label: und.Defined(CellLabel{Kind: CellLabel_Number{Number: 1.5}}),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var v Cell
+			assert.NilError(t, json.Unmarshal([]byte(tc.in), &v))
 
-	assert.Equal(t, v.Value.Kind, CellValueKind(CellValue_Integer{Integer: 3}))
-	assert.Equal(t, v.Label, opt.Some(CellLabel{Kind: CellLabel_Null{}}))
+			assert.Equal(t, v.Value.Kind, CellValueKind(CellValue_Integer{Integer: 3}))
+			assert.Equal(t, v.Label, tc.label)
+		})
+	}
 }
 
-func TestAccessorsOfNullMember(t *testing.T) {
+func TestAccessors(t *testing.T) {
 	cases := []struct {
 		name string
 		v    CellLabel
-		null opt.Option[struct{}]
+		str  opt.Option[string]
 		num  opt.Option[float64]
 	}{
 		{name: "zero holder"},
-		{name: "null", v: CellLabel{Kind: CellLabel_Null{}}, null: opt.Some(struct{}{})},
+		{name: "string", v: CellLabel{Kind: CellLabel_String{String: "l"}}, str: opt.Some("l")},
 		{name: "number", v: CellLabel{Kind: CellLabel_Number{Number: 1.5}}, num: opt.Some(1.5)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.v.GetNull(), tc.null)
+			assert.Equal(t, tc.v.GetString(), tc.str)
 			assert.Equal(t, tc.v.GetNumber(), tc.num)
-			assert.Assert(t, tc.v.GetString().IsNone())
 			assert.Assert(t, tc.v.GetUnknown().IsNone())
 		})
 	}

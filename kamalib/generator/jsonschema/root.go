@@ -17,7 +17,7 @@ import (
 // Validate. The defined type loses the methods of the underlying type,
 // such as those of opt.Option, so its own methods convert to it.
 func definedSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
-	name, err := typeName(doc, opts, ptr)
+	name, err := definedName(doc, opts, ptr)
 	if err != nil {
 		return []genStep{lang.Fail(err)}
 	}
@@ -127,6 +127,17 @@ func definedSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 	}
 
 	return steps
+}
+
+// definedName names the defined type of the schema at ptr. The root takes
+// rootName, which typeName gives the union of a nullable root another name
+// than.
+func definedName(doc *jsonschema.Schema, opts Options, ptr string) (string, error) {
+	if ptr == "" {
+		return rootName(doc, opts)
+	}
+
+	return typeName(doc, opts, ptr)
 }
 
 // rootUnion reports whether ptr is the root, defined over a union holder or

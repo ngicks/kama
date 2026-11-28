@@ -28,8 +28,11 @@ func unionSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 		return []genStep{lang.Fail(err)}
 	}
 
+	indices := unionMembers(doc, ptr).
+		CollectSlice()
+
 	names, err := opiter.TryCollect(
-		opiter.Range(0, members(s)).
+		opiter.SlicesValues(indices).
 			Disassemble(func(i int) (string, error) { return memberName(doc, opts, ptr, i) }),
 	)
 	if err != nil {
@@ -61,36 +64,37 @@ func unionSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 		lang.Stmt("}"),
 	}
 
-	for i, m := range names {
+	for j, m := range names {
+		i := indices[j]
 		// The decoder of the holder yields a wrapper only after it passed
 		// ValidateShallow, so a decoded wrapper is valid.
 		steps = append(steps, lang.Line(validatedDoc(
-			wrappers[i]+" holds the "+m+" member of "+name+".",
+			wrappers[j]+" holds the "+m+" member of "+name+".",
 			decodedArgs(opts, unionArgs(doc, opts, ptr)),
 		)))
 
 		encode := lang.Stmt("return %s(enc, v.%s)", q(jsonPath, "MarshalEncode"), m)
 
 		if isNullMember(doc, ptr, i) {
-			steps = append(steps, lang.Stmt("type %s struct{}", wrappers[i]))
+			steps = append(steps, lang.Stmt("type %s struct{}", wrappers[j]))
 			encode = lang.Stmt("return enc.WriteToken(%s)", q(jsontextPath, "Null"))
 		} else {
 			steps = append(steps,
-				lang.Stmt("type %s struct {", wrappers[i]),
+				lang.Stmt("type %s struct {", wrappers[j]),
 				lang.Stmt("%s %s", m, unionMemberType(doc, opts, ptr, i)),
 				lang.Stmt("}"),
 			)
 		}
 
 		steps = append(steps,
-			lang.Line(docComment("is"+kind+" marks "+wrappers[i]+" as a "+kind+".")),
-			lang.Stmt("func (%s) is%s() {}", wrappers[i], kind),
+			lang.Line(docComment("is"+kind+" marks "+wrappers[j]+" as a "+kind+".")),
+			lang.Stmt("func (%s) is%s() {}", wrappers[j], kind),
 			lang.DocFunc(
 				docComment("MarshalJSONTo encodes the member v holds, which the validators of "+
 					"the value encoded as JSON check."),
 				lang.Expr(
 					"func (v %s) MarshalJSONTo(enc *%s) error",
-					wrappers[i],
+					wrappers[j],
 					q(jsontextPath, "Encoder"),
 				),
 				encode,
@@ -163,8 +167,8 @@ func unionSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 		),
 	)
 
-	for i, m := range names {
-		steps = append(steps, probeSteps(doc, opts, ptr, i, wrappers[i], m)...)
+	for j, m := range names {
+		steps = append(steps, probeSteps(doc, opts, ptr, indices[j], wrappers[j], m)...)
 	}
 
 	if opts.Validate {
@@ -189,11 +193,6 @@ func unionSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 // read one member without a type switch on Kind: a getter per member and
 // one for the unknown wrapper.
 func accessorSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
-	s, err := at(doc, ptr)
-	if err != nil {
-		return []genStep{lang.Fail(err)}
-	}
-
 	name, err := typeName(doc, opts, ptr)
 	if err != nil {
 		return []genStep{lang.Fail(err)}
@@ -213,7 +212,7 @@ func accessorSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 
 	var steps []genStep
 
-	for i := range members(s) {
+	for i := range unionMembers(doc, ptr) {
 		m, err := memberName(doc, opts, ptr, i)
 		if err != nil {
 			return []genStep{lang.Fail(err)}
@@ -294,7 +293,7 @@ func unionUnmarshal(doc *jsonschema.Schema, opts Options, ptr string) genStep {
 
 	body = append(body, lang.Stmt("var errs []error"))
 
-	for i := range members(s) {
+	for i := range unionMembers(doc, ptr) {
 		m, err := memberName(doc, opts, ptr, i)
 		if err != nil {
 			return lang.Fail(err)
@@ -327,14 +326,25 @@ func unionUnmarshal(doc *jsonschema.Schema, opts Options, ptr string) genStep {
 			)
 		}
 
+		failed := lang.Stmt(
+			"errs = append(errs, %s(%s, err))",
+			q("fmt", "Errorf"), strconv.Quote("member "+m+": %w"),
+		)
+
 		var then genStep = found
 
-		if !isNullMember(doc, ptr, i) {
-			failed := lang.Stmt(
-				"errs = append(errs, %s(%s, err))",
-				q("fmt", "Errorf"), strconv.Quote("member "+m+": %w"),
+		if bridge, _ := jsonArgs(doc, opts, ptr); isNullMember(doc, ptr, i) && opts.Validate &&
+			len(bridge) > 0 {
+			// The keywords beside the members check null too, through the
+			// validators of the wrapper.
+			then = lang.If(
+				lang.Expr("err := (&%s).ValidateShallow(false); err != nil", kind),
+				failed,
+				found,
 			)
+		}
 
+		if !isNullMember(doc, ptr, i) {
 			var decoded genStep = found
 			if opts.Validate {
 				// A composite literal in the header of an if needs the
@@ -682,6 +692,21 @@ func memberKinds(doc *jsonschema.Schema, ptr string, i int) ([]string, error) {
 	}
 
 	return []string{s.Type.Names[i]}, nil
+}
+
+// unionMembers returns the indices of the members of the union at ptr that
+// get a wrapper: every member but those admitting null only of a union
+// nullLifted tells, for which the place holding the union stands.
+func unionMembers(doc *jsonschema.Schema, ptr string) opiter.Seq[int] {
+	s, err := at(doc, ptr)
+	if err != nil {
+		return opiter.Range(0, 0)
+	}
+
+	lifted := nullLifted(doc, ptr)
+
+	return opiter.Range(0, members(s)).
+		Filter(func(i int) bool { return !lifted || !isNullMember(doc, ptr, i) })
 }
 
 // isNullMember reports whether the member i of the union at ptr admits

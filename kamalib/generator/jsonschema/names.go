@@ -41,7 +41,8 @@ func goName(s string) (string, bool) {
 // typeName returns the name of the Go type the schema at ptr declares or
 // would declare:
 //
-//   - the root takes Options.TypeName, else its title;
+//   - the root takes Options.TypeName, else its title, followed by Value
+//     for a union the root is the nullable value of;
 //   - a schema under $defs takes its name there;
 //   - a property takes the name of its object followed by its own name, an
 //     items schema "Item" and an additionalProperties schema "Value";
@@ -74,7 +75,7 @@ func typeNameAt(
 	seen = append(seen, ptr)
 
 	if ptr == "" {
-		return rootName(doc, opts)
+		return rootUnionName(doc, opts)
 	}
 
 	up := ends[:len(ends)-1]
@@ -232,6 +233,18 @@ func suffixed(
 	n, err := identifier(ptr, what, name)
 
 	return p + n, err
+}
+
+// rootUnionName is rootName for the type the root declares. A root union
+// nullLifted tells takes the name followed by Value, since the root is the
+// nullable value of it and declares a type of rootName over it.
+func rootUnionName(doc *jsonschema.Schema, opts Options) (string, error) {
+	name, err := rootName(doc, opts)
+	if err != nil || !nullLifted(doc, "") {
+		return name, err
+	}
+
+	return name + "Value", nil
 }
 
 func rootName(doc *jsonschema.Schema, opts Options) (string, error) {

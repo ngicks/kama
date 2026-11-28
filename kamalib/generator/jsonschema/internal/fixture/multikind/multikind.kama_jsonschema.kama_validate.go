@@ -2,7 +2,7 @@
 // params:
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-27T09:58:41Z
+// generated: 2026-11-28T17:15:33Z
 
 package multikind
 
@@ -23,7 +23,7 @@ func (v *Cell) Validate(stopOnFirstError bool) error {
 		}
 		errs = append(errs, err)
 	}
-	if v.Label.IsSome() {
+	if v.Label.IsDefined() {
 		if err := validator.Field(v.Label.Value().Validate(stopOnFirstError), "label"); err != nil {
 			if stopOnFirstError {
 				return err
@@ -52,7 +52,7 @@ func (v *Cell) ValidateShallow(stopOnFirstError bool) error {
 		}
 		errs = append(errs, err)
 	}
-	if v.Label.IsSome() {
+	if v.Label.IsDefined() {
 		if err := validator.Field(v.Label.Value().ValidateShallow(stopOnFirstError), "label"); err != nil {
 			if stopOnFirstError {
 				return err
@@ -160,25 +160,5 @@ func (v *CellLabel_Number) Validate(stopOnFirstError bool) error {
 //
 //kama:generated kama:validate
 func (v *CellLabel_Number) ValidateShallow(stopOnFirstError bool) error {
-	return v.Validate(stopOnFirstError)
-}
-
-// Validate reports why v is invalid. With stopOnFirstError it returns the first
-// error found, otherwise every error joined, or nil when there is none.
-//
-//kama:generated kama:validate
-func (v *CellLabel_Null) Validate(stopOnFirstError bool) error {
-	if v == nil {
-		return validator.New(validator.ErrNilReceiver, "Validate on a nil *CellLabel_Null")
-	}
-	return nil
-}
-
-// ValidateShallow is Validate for a decoded v, whose decoder calls it.
-// stopOnFirstError is passed on to Validate, since v holds no value ValidateShallow takes
-// as valid.
-//
-//kama:generated kama:validate
-func (v *CellLabel_Null) ValidateShallow(stopOnFirstError bool) error {
 	return v.Validate(stopOnFirstError)
 }

@@ -9,6 +9,7 @@ import (
 
 	gocmp "github.com/google/go-cmp/cmp"
 	"github.com/ngicks/option/opt"
+	"github.com/ngicks/option/und"
 	"gotest.tools/v3/assert"
 
 	"github.com/ngicks/kama/kamaruntime/validator"
@@ -32,7 +33,7 @@ func TestDecode(t *testing.T) {
 					Name:                 "a",
 					AdditionalProperties: map[string]jsontext.Value{"tag": jsontext.Value(`"b"`)},
 				}}},
-				Value: DocValue{Kind: DocValue_String{String: "s"}},
+				Value: opt.Some(DocValue{Kind: DocValue_String{String: "s"}}),
 			},
 			`{"label":{"name":"a","tag":"b"},"value":"s"}`,
 		},
@@ -41,17 +42,16 @@ func TestDecode(t *testing.T) {
 			`{"label":{"tag":"b"},"value":3}`,
 			Doc{
 				Label: Label{Kind: Label_Tagged{Tagged: Tagged{Tag: "b"}}},
-				Value: DocValue{Kind: DocValue_Integer{Integer: 3}},
+				Value: opt.Some(DocValue{Kind: DocValue_Integer{Integer: 3}}),
 			},
 			`{"label":{"tag":"b"},"value":3}`,
 		},
 		{
-			"null member",
+			"null member makes the union nullable",
 			`{"label":{"name":"a"},"value":null,"alt":null}`,
 			Doc{
 				Label: Label{Kind: Label_Named{Named: Named{Name: "a"}}},
-				Value: DocValue{Kind: DocValue_Null{}},
-				Alt:   opt.Some(DocValue{Kind: DocValue_Null{}}),
+				Alt:   und.Null[DocValue](),
 			},
 			`{"label":{"name":"a"},"value":null,"alt":null}`,
 		},
@@ -60,8 +60,7 @@ func TestDecode(t *testing.T) {
 			`{"label":{"name":"a"},"value":null,"alt":"x"}`,
 			Doc{
 				Label: Label{Kind: Label_Named{Named: Named{Name: "a"}}},
-				Value: DocValue{Kind: DocValue_Null{}},
-				Alt:   opt.Some(DocValue{Kind: DocValue_String{String: "x"}}),
+				Alt:   und.Defined(DocValue{Kind: DocValue_String{String: "x"}}),
 			},
 			`{"label":{"name":"a"},"value":null,"alt":"x"}`,
 		},
@@ -129,7 +128,7 @@ func TestDecodeError(t *testing.T) {
 }
 
 func TestMarshalNilKind(t *testing.T) {
-	_, err := json.Marshal(Doc{Label: Label{Kind: Label_Named{}}})
+	_, err := json.Marshal(Doc{Label: Label{Kind: Label_Named{}}, Value: opt.Some(DocValue{})})
 	assert.ErrorIs(t, err, validator.ErrNil)
 }
 

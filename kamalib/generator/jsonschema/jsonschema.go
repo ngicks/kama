@@ -288,9 +288,10 @@ func checkCollection(doc *jsonschema.Schema, opts Options) error {
 }
 
 // definesRoot reports whether the root of doc declares the type of a root
-// that declares none of its own shape, as described under Shapes.
+// that declares none of its own shape, or of a root that is the nullable
+// value of the union it declares, as described under Shapes.
 func definesRoot(doc *jsonschema.Schema, opts Options) bool {
-	return !opts.Collection && !declares(doc, "")
+	return !opts.Collection && (!declares(doc, "") || nullLifted(doc, ""))
 }
 
 // checkTypeName reports name when it is neither empty nor an exported Go
