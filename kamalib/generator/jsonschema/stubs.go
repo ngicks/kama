@@ -92,7 +92,10 @@ func stubsFile(env base.Env, opts Options, main base.Composed) (base.Whole, bool
 		return base.Whole{}, false, err
 	}
 
-	var b strings.Builder
+	var (
+		b         strings.Builder
+		evaluated bool
+	)
 
 	for _, d := range f.Decls {
 		g, ok := d.(*ast.GenDecl)
@@ -116,9 +119,17 @@ func stubsFile(env base.Env, opts Options, main base.Composed) (base.Whole, bool
 			methods = append(methods, "ValidateShallow")
 		}
 
+		// The validator generator gives a type of raw JSON text
+		// ValidateEvaluated too, which the kept validator file of another
+		// file of the package may call.
+		if rawSpec(spec) {
+			methods = append(methods, "ValidateEvaluated")
+		}
+
 		for _, m := range methods {
 			if !declaresMethod(env.Registry, own, name, m) {
 				b.WriteString(stub(name, m, isStruct))
+				evaluated = evaluated || m == "ValidateEvaluated"
 			}
 		}
 	}
@@ -126,13 +137,29 @@ func stubsFile(env base.Env, opts Options, main base.Composed) (base.Whole, bool
 	p := genhelper.NewPrinter(nil)
 	genhelper.PrintFileHeader(p, []string{hdr}, main.Package)
 
-	if b.Len() > 0 {
+	switch {
+	case evaluated:
+		p.Printf("import (\n\t%q\n\t%q\n)\n", validPath, rawjsonPath)
+	case b.Len() > 0:
 		p.Printf("import %q\n", validPath)
 	}
 
 	p.Printf("%s", b.String())
 
 	return base.Whole{Path: file, Content: p.Bytes()}, true, nil
+}
+
+// rawSpec reports whether spec declares a type of raw JSON text, defined
+// over jsontext.Value.
+func rawSpec(spec *ast.TypeSpec) bool {
+	sel, ok := spec.Type.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+
+	x, ok := sel.X.(*ast.Ident)
+
+	return ok && x.Name == "jsontext" && sel.Sel.Name == "Value"
 }
 
 // stub returns the stub of the method of the type name, on the pointer
@@ -143,15 +170,20 @@ func stub(name, method string, isStruct bool) string {
 		recv = "*" + name
 	}
 
+	params := "stopOnFirstError bool"
+	if method == "ValidateEvaluated" {
+		params += ", ev *rawjson.Evaluated"
+	}
+
 	return fmt.Sprintf(`
 // %[2]s is a stub of the method the validator generator writes. It
 // reports that the generator has not run.
 //
 %[3]s
-func (v %[4]s) %[2]s(stopOnFirstError bool) error {
+func (v %[4]s) %[2]s(%[5]s) error {
 	return validator.New(validator.ErrStub, "%[1]s.%[2]s; run validate.generate over the package")
 }
-`, name, method, validatorId.Marker(), recv)
+`, name, method, validatorId.Marker(), recv, params)
 }
 
 // ownFiles returns the parsed Go files of dir in the output of env that

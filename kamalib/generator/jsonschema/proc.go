@@ -343,7 +343,14 @@ func generatePattern(
 			Map(func(d genopt.Document) string { return d.Name }).
 			Collect(slices.Sorted)
 
-		if d := path.Dir(files[len(files)-1]); path.Dir(files[0]) != d {
+		other := opiter.SlicesValues(files).
+			Map(path.Dir).
+			Filter(func(d string) bool { return d != path.Dir(files[0]) }).
+			First()
+
+		if other.IsSome() {
+			d := other.Value()
+
 			yield(nil, fmt.Errorf(
 				"%w: the pattern %s of package %s matches files of the directories %s and %s; "+
 					"one package takes the files of one directory, so generate a tree of "+

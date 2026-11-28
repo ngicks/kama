@@ -12,11 +12,13 @@ import (
 	"github.com/ngicks/opiter"
 	"github.com/ngicks/option/und"
 	"go.yaml.in/yaml/v4"
+	"golang.org/x/tools/go/packages"
 	"gotest.tools/v3/assert"
 
 	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/generator/utils/genopt"
 	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/pkg/gopackages"
 	"github.com/ngicks/kama/kamalib/workflow"
 )
 
@@ -82,6 +84,22 @@ func TestProcRunDocuments(t *testing.T) {
 	}
 
 	validateFs(t, f, false)
+
+	// The pattern of the loads above matches the packages the overlay holds
+	// alone, so their builds checked the generated packages.
+	pkgs, err := gopackages.Load(
+		context.Background(),
+		f,
+		gopackages.Options{Patterns: inlinePatterns(t)},
+	)
+	assert.NilError(t, err)
+
+	loaded := opiter.SlicesValues(pkgs).
+		Map(func(p *packages.Package) string { return p.PkgPath }).
+		CollectSlice()
+	for _, dir := range []string{"gen", "gen/v1"} {
+		assert.Assert(t, slices.Contains(loaded, thisPackage+"/"+inline(t, dir)), "%v", loaded)
+	}
 }
 
 // TestProcRunDocumentsDefaultUri generates documents without uri. A file is
@@ -556,15 +574,21 @@ func TestProcRunDirectivePatternFails(t *testing.T) {
 			"names a pattern of schema files next to another path; want one",
 		},
 		{
+			"jsonschema=s/**/*.json", ErrOptions,
+			"matches files of the directories {dir}/s and {dir}/s/v",
+		},
+		{
 			"jsonschema=**/*.json", ErrOptions,
 			"matches files of the directories " + "{dir} and {dir}/s; one package takes the files " +
 				"of one directory, so generate a tree of directories with the documents param",
 		},
 	} {
 		f := procFs(t, map[string]string{
-			"api/api.go":   "//kama:option-file " + tc.directive + "\n\npackage api\n",
-			"api/s/a.json": `{"type": "object"}`,
-			"api/b.json":   `{"type": "object"}`,
+			"api/api.go":     "//kama:option-file " + tc.directive + "\n\npackage api\n",
+			"api/s/a.json":   `{"type": "object"}`,
+			"api/s/v/b.json": `{"type": "object"}`,
+			"api/s/z.json":   `{"type": "object"}`,
+			"api/b.json":     `{"type": "object"}`,
 		})
 
 		_, err := runProcErr(t, f, ProcParamPartial{}, gentest.Now())
@@ -711,6 +735,42 @@ func TestProcRunDocumentsLayoutFails(t *testing.T) {
 			},
 		},
 		{
+			name: "import cycle through a remote",
+			files: map[string]string{
+				"s/a/x.json": `{"type": "object", "properties": {"r": {"$ref": "https://r.test/r.json"}}}`,
+				"s/b/y.json": `{"type": "object", "properties": {"x": {"$ref": "../a/x.json"}}}`,
+				"r/r.json":   `{"properties": {"y": {"$ref": "https://s.test/b/y.json"}}}`,
+			},
+			sets: func(t *testing.T) []DocumentSet {
+				return []DocumentSet{
+					{
+						Files: Globs{
+							inline(t, "s/**/*.json"),
+						},
+						OutDir: inline(t, "gen"),
+						Uri:    "https://s.test/",
+					},
+				}
+			},
+			msg: func(t *testing.T) string {
+				return "across the directories " + inline(
+					t,
+					"gen/a",
+				) + " -> " + inline(
+					t,
+					"gen/b",
+				) +
+					" -> " + inline(
+					t,
+					"gen/a",
+				) + ": https://r.test/r.json #/properties/y/$ref refers to " +
+					inline(
+						t,
+						"s/b/y.json",
+					)
+			},
+		},
+		{
 			name: "document outside the files",
 			files: map[string]string{
 				"s/a.json": `{"type": "object", "properties": {"b": {"$ref": "b.json"}}}`,
@@ -842,6 +902,66 @@ func TestProcRunDocumentsForeignShapes(t *testing.T) {
 		Files: Globs{inline(t, "s/**/*.json")}, OutDir: inline(t, "gen"),
 	}), gentest.Now())
 	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
+
+	validateFs(t, f, false)
+}
+
+// TestProcRunDocumentsRegenerateOne changes one file of a package after a
+// full run. The validator file of the other file stays and calls
+// ValidateEvaluated of a type of raw JSON text of the changed file, whose
+// stub keeps the package building until validate.generate runs again.
+func TestProcRunDocumentsRegenerateOne(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"api/api.go": "package api\n",
+		"s/a.json": `{"properties": {"x": {"type": "integer"}},
+			"allOf": [{"$ref": "b.json#/$defs/Raw"}], "unevaluatedProperties": false}`,
+		"s/b.json": `{"type": "object", "$defs": {"Raw": {"properties": {"y": true}}}}`,
+	})
+
+	set := DocumentSet{Files: Globs{inline(t, "s/*.json")}, OutDir: inline(t, "gen")}
+
+	runProc(t, f, documentsParam(set), gentest.Now())
+	validateFs(t, f, false)
+
+	assert.NilError(t, f.Write(context.Background(), inline(t, "s/b.json"), []byte(
+		`{"type": "object", "properties": {"z": {"type": "string"}},
+			"$defs": {"Raw": {"properties": {"y": true}}}}`,
+	)))
+
+	runProc(t, f, documentsParam(set), gentest.Now())
+
+	got, err := fs.ReadFile(f.FS(), inline(t, "gen/b.kama_jsonschema.kama_validate.go"))
+	assert.NilError(t, err)
+	assert.Assert(t, strings.Contains(string(got), "func (v BRaw) ValidateEvaluated("), "%s", got)
+
+	buildFs(t, f)
+}
+
+// TestProcRunDocumentsOtherSet refers from a file of one set to a file of
+// another set of another out_dir, whose type the file spells in the package
+// of that set.
+func TestProcRunDocumentsOtherSet(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"api/api.go": "package api\n",
+		"s1/a.json":  `{"type": "object", "properties": {"b": {"$ref": "../s2/b.json"}}}`,
+		"s2/b.json":  `{"type": "object", "properties": {"n": {"type": "integer"}}}`,
+	})
+
+	r := runProc(t, f, documentsParam(
+		DocumentSet{Files: Globs{inline(t, "s1/*.json")}, OutDir: inline(t, "one")},
+		DocumentSet{Files: Globs{inline(t, "s2/*.json")}, OutDir: inline(t, "two")},
+	), gentest.Now())
+	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
+
+	got, err := fs.ReadFile(f.FS(), inline(t, "one/a.kama_jsonschema.go"))
+	assert.NilError(t, err)
+
+	spaced := strings.Join(strings.Fields(string(got)), " ")
+	for _, want := range []string{
+		"package one", `"` + thisPackage + "/" + inline(t, "two") + `"`, "B opt.Option[two.B]",
+	} {
+		assert.Assert(t, strings.Contains(spaced, want), "%s: %s", want, got)
+	}
 
 	validateFs(t, f, false)
 }

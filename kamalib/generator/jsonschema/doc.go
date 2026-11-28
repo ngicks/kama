@@ -14,8 +14,9 @@
 // from its wire form to its type, as Validation describes. Errors are those
 // of package github.com/ngicks/kama/kamaruntime/validator, located by the
 // JSON path of the offending member, as Decoding describes. The generated
-// code imports the standard library, github.com/ngicks/option and the
-// packages of module github.com/ngicks/kama/kamaruntime only. Generator
+// code imports the standard library, github.com/ngicks/option, the
+// packages of module github.com/ngicks/kama/kamaruntime and, in a layout,
+// the other packages of the layout only. Generator
 // is the generator of Generate in the framework of package
 // github.com/ngicks/kama/kamalib/generator/utils/base, and the proc runs it
 // on the schema file of each package and on the sets of schema files its
@@ -957,8 +958,10 @@
 // The methods do not exist until the validator generator runs, and
 // packages.load, which it runs after, fails on a package calling them.
 // With validate true, Generate therefore yields stubs of them: Validate for
-// every type carrying //kama:validate and ValidateShallow for every type
-// carrying //kama:validate decoded. They go to the file the validator
+// every type carrying //kama:validate, ValidateShallow for every type
+// carrying //kama:validate decoded and ValidateEvaluated for every such
+// type of raw JSON text, which the kept validator file of another file of
+// a layout may call. They go to the file the validator
 // generator writes for the generated file, <package>.kama_jsonschema.kama_validate.go,
 // and carry its generated mark, //kama:generated kama:validate, so that it
 // takes them for its own output and replaces them. A stub of a struct
