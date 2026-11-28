@@ -2,13 +2,12 @@ package jsonschema
 
 import (
 	"context"
-	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"go/ast"
 	"go/token"
 	"iter"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -83,11 +82,13 @@ type Options struct {
 	// generator gives one, as described under Validation in the package
 	// documentation.
 	Validate bool
-	// Collection tells that Doc is a collection of documents rather than a
-	// document: its root holds nothing but $defs, whose every schema is a
-	// document embedded as References describes, keyed by its retrieval
-	// URI. The root then declares no type, and TypeName must be empty.
-	Collection bool
+	// place places the documents of a layout: Doc is then a root holding
+	// nothing but $defs, whose every schema is a document embedded as
+	// References describes, keyed by its retrieval URI, and place returns
+	// where the declarations of the document of a key go. The root
+	// declares no type, and Package and TypeName are not used. Nil makes
+	// Doc a document generating into one file.
+	place func(doc *jsonschema.Schema, uri string) (placement, error)
 	// ExternalTest tells that Package is an external test package, which
 	// shares its directory with the package it tests. Its generated files
 	// are test files, as in zz_gen.helper.kama_jsonschema_test.go.
@@ -146,16 +147,14 @@ func Generate(_ context.Context, env base.Env, in Input) iter.Seq2[base.Output, 
 
 // generate returns the files of Generate and the warnings.
 func generate(env base.Env, doc *jsonschema.Schema, opts Options) ([]base.Output, []error, error) {
-	if err := checkPackage(opts.Package); err != nil {
-		return nil, nil, err
-	}
+	if opts.place == nil {
+		if err := checkPackage(opts.Package); err != nil {
+			return nil, nil, err
+		}
 
-	if err := checkTypeName(opts.TypeName); err != nil {
-		return nil, nil, err
-	}
-
-	if err := checkCollection(doc, opts); err != nil {
-		return nil, nil, err
+		if err := checkTypeName(opts.TypeName); err != nil {
+			return nil, nil, err
+		}
 	}
 
 	doc, err := withVocabularies(doc, opts)
@@ -168,71 +167,134 @@ func generate(env base.Env, doc *jsonschema.Schema, opts Options) ([]base.Output
 		return nil, nil, err
 	}
 
+	if err := checkLayout(doc, opts); err != nil {
+		return nil, nil, err
+	}
+
 	if err := check(doc, opts); err != nil {
 		return nil, nil, err
 	}
 
-	parts, imports, err := render(doc, opts)
+	var outs []base.Output
+
+	pkgs, err := packagesOf(doc, opts)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	dir := opts.Dir
-	if dir == "" {
-		file, _, _ := strings.Cut(opts.Schema, "#")
-		dir = path.Dir(file)
-	}
-
-	typeName := any(nil)
-	if opts.TypeName != "" {
-		typeName = opts.TypeName
-	}
-
-	params := map[string]any{
-		"schema":    opts.Schema,
-		"type_name": typeName,
-		"validate":  opts.Validate,
-	}
-
-	main := base.Composed{
-		Path:    filepath.ToSlash(naming.SourceFile(path.Join(dir, opts.Package+".go"))),
-		Params:  params,
-		Package: opts.Package,
-		Imports: imports,
-		Parts:   parts,
-	}
-	outs := []base.Output{main}
-
-	_, f, err := parseParts(parts)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	helpers, names, ok, err := helpersFile(opts, dir, f.Decls)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	if ok {
-		helpers.Params = params
-
-		if err := checkHelperNames(env.Out, env.Registry, dir, opts.Package, names); err != nil {
+	for _, pkg := range pkgs {
+		o, err := generatePackageFiles(env, doc, opts, pkg)
+		if err != nil {
 			return nil, nil, err
 		}
 
-		outs = append(outs, helpers)
-	}
-
-	stubs, ok, err := stubsFile(env, opts, main)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	if ok {
-		outs = append(outs, stubs)
+		outs = append(outs, o...)
 	}
 
 	return outs, slices.Concat(unknownKeywords(doc), unenforcedKeywords(doc, opts)), nil
+}
+
+// generatePackageFiles returns the files of the package pkg: a file for
+// each document placed in it, holding the declarations of the schemas of
+// the document, the file of the helpers they call and the files of the
+// stubs of the Validate methods they call.
+func generatePackageFiles(
+	env base.Env,
+	doc *jsonschema.Schema,
+	opts Options,
+	pkg placement,
+) ([]base.Output, error) {
+	var (
+		outs  []base.Output
+		decls []ast.Decl
+	)
+
+	for _, uri := range documentsIn(doc, opts, pkg.Path) {
+		pl, err := placeOf(doc, opts, uri)
+		if err != nil {
+			return nil, err
+		}
+
+		parts, imports, err := render(doc, opts, uri, pl)
+		if err != nil {
+			return nil, err
+		}
+
+		// A document whose schemas declare no type gives no file.
+		if len(parts) == 0 && opts.place != nil {
+			continue
+		}
+
+		main := base.Composed{
+			Path:    pl.File,
+			Params:  fileParams(opts, pl),
+			Package: pl.Package,
+			Imports: imports,
+			Parts:   parts,
+		}
+		outs = append(outs, main)
+
+		_, f, err := parseParts(parts)
+		if err != nil {
+			return nil, err
+		}
+
+		decls = append(decls, f.Decls...)
+
+		stubs, ok, err := stubsFile(env, opts, main)
+		if err != nil {
+			return nil, err
+		}
+
+		if ok {
+			outs = append(outs, stubs)
+		}
+	}
+
+	if len(outs) == 0 {
+		return nil, nil
+	}
+
+	dir := path.Dir(pkg.File)
+
+	helpers, names, ok, err := helpersFile(opts, dir, pkg, decls)
+	if err != nil {
+		return nil, err
+	}
+
+	if !ok {
+		return outs, nil
+	}
+
+	helpers.Params = fileParams(opts, pkg)
+	if opts.place != nil {
+		// The helpers serve the files of every schema file of the package.
+		helpers.Params = map[string]any{
+			"schema":    opts.Schema,
+			"type_name": nil,
+			"validate":  opts.Validate,
+		}
+	}
+
+	if err := checkHelperNames(env.Out, env.Registry, dir, pkg.Package, names); err != nil {
+		return nil, err
+	}
+
+	return append(outs, helpers), nil
+}
+
+// fileParams returns the settings the header of the file of pl records.
+func fileParams(opts Options, pl placement) map[string]any {
+	typeName := any(nil)
+	if opts.TypeName != "" && opts.place == nil {
+		typeName = opts.TypeName
+	}
+
+	return map[string]any{
+		"schema":    pl.Schema,
+		"type_name": typeName,
+		"validate":  opts.Validate,
+	}
 }
 
 // unknownKeywords returns a warning for each unknown keyword of the
@@ -251,47 +313,11 @@ func unknownKeywords(doc *jsonschema.Schema) []error {
 	return warnings
 }
 
-// checkCollection reports a doc Options.Collection marks that is no
-// collection, and a TypeName given for one.
-func checkCollection(doc *jsonschema.Schema, opts Options) error {
-	if !opts.Collection || doc == nil {
-		return nil
-	}
-
-	if opts.TypeName != "" {
-		return fmt.Errorf(
-			"%w: type name %q for a collection of documents",
-			ErrOptions,
-			opts.TypeName,
-		)
-	}
-
-	rest := *doc
-	rest.Defs = nil
-
-	b, err := jsonv2.Marshal(rest)
-	if err != nil || string(b) != "{}" {
-		return fmt.Errorf("%w: the root of a collection holds more than $defs", ErrOptions)
-	}
-
-	for _, d := range doc.Defs {
-		if embeddedDocument(doc, child("", "$defs", d.Name)) == "" {
-			return fmt.Errorf(
-				"%w: $defs/%s of the root of a collection is no embedded document",
-				ErrOptions,
-				d.Name,
-			)
-		}
-	}
-
-	return nil
-}
-
 // definesRoot reports whether the root of doc declares the type of a root
 // that declares none of its own shape, or of a root that is the nullable
 // value of the union it declares, as described under Shapes.
 func definesRoot(doc *jsonschema.Schema, opts Options) bool {
-	return !opts.Collection && (!declares(doc, "") || nullLifted(doc, ""))
+	return opts.place == nil && (!declares(doc, "") || nullLifted(doc, ""))
 }
 
 // checkTypeName reports name when it is neither empty nor an exported Go

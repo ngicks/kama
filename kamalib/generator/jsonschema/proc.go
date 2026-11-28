@@ -102,7 +102,7 @@ func (p *ProcParamPartial) UnknownKeys() [][]string {
 // directory of the package in its out, as base.Proc does. The schema files
 // are read from its out, so a file staged by an earlier step is read too.
 // Its stale check covers the Go files of the directories of the packages
-// and of the out_dir of each set.
+// and of every directory under the out_dir of each set.
 //
 //	Param(ProcParamPartial) error
 //	In(*gopackages.Packages)
@@ -169,9 +169,29 @@ func procInput(
 		}
 	}
 
-	scope.Dirs = opiter.SlicesValues(p.Documents).
-		Map(func(d DocumentSet) string { return path.Clean(d.OutDir) }).
-		AppendSeq(scope.Dirs)
+	// Every directory under an out_dir counts, so that the file of a
+	// schema file that moved or went away is stale, even in a directory no
+	// schema file maps to any more.
+	for _, d := range p.Documents {
+		err := fs.WalkDir(
+			out.FS(),
+			path.Clean(d.OutDir),
+			func(p string, e fs.DirEntry, err error) error {
+				if err == nil && e.IsDir() {
+					scope.Dirs = append(scope.Dirs, p)
+				}
+
+				if errors.Is(err, fs.ErrNotExist) {
+					return fs.SkipAll
+				}
+
+				return err
+			},
+		)
+		if err != nil {
+			return procIn{}, base.Scope{}, fmt.Errorf("jsonschema: %w", err)
+		}
+	}
 
 	return in, scope, nil
 }
@@ -192,11 +212,9 @@ func generatePackages(
 			}
 		}
 
-		for _, dir := range outDirs(in.param.Documents) {
-			for out, err := range generateDocumentSets(ctx, env, in, dir) {
-				if !yield(out, err) {
-					return
-				}
+		for out, err := range generateDocuments(ctx, env, in) {
+			if !yield(out, err) {
+				return
 			}
 		}
 	}
@@ -205,8 +223,8 @@ func generatePackages(
 // generatePackage runs Generate on the schema file of pkg, generating into
 // the directory of pkg in the package of pkg. A package has one schema
 // file at most, since its declarations go to one file named after the
-// package, or one pattern, whose files generate as a collection of
-// documents.
+// package, or one pattern, whose files generate as a layout, a Go file
+// for each.
 func generatePackage(
 	ctx context.Context,
 	env base.Env,
@@ -303,8 +321,10 @@ func generatePackage(
 }
 
 // generatePattern runs Generate on docs, the schema files the pattern of
-// the directive of pkg matches, as one collection of documents generating
-// into the directory of pkg. A file is known by / followed by its path.
+// the directive of pkg matches, as a layout generating each file into a
+// file of its own in the directory of pkg. A file is known by / followed by
+// its path. The files must share a directory, since one package takes
+// them.
 func generatePattern(
 	ctx context.Context,
 	env base.Env,
@@ -321,24 +341,54 @@ func generatePattern(
 
 		files := opiter.SlicesValues(docs).
 			Map(func(d genopt.Document) string { return d.Name }).
-			CollectSlice()
+			Collect(slices.Sorted)
 
-		root, err := collection(env.Out, files, func(file string) string { return "/" + file })
+		if d := path.Dir(files[len(files)-1]); path.Dir(files[0]) != d {
+			yield(nil, fmt.Errorf(
+				"%w: the pattern %s of package %s matches files of the directories %s and %s; "+
+					"one package takes the files of one directory, so generate a tree of "+
+					"directories with the documents param",
+				ErrOptions, docs[0].Pattern, pkg.PkgPath, path.Dir(files[0]), d,
+			))
+
+			return
+		}
+
+		root, err := layoutRoot(env.Out, files, func(file string) string { return "/" + file })
 		if err != nil {
 			yield(nil, err)
 			return
 		}
 
-		for out, err := range Generate(ctx, env, Input{Doc: root, Options: Options{
-			Package:       pkg.Name,
+		opts := Options{
 			Schema:        docs[0].Pattern,
-			Dir:           dir,
 			Load:          remoteLoader(env.Out, remotes(in.param)),
 			AssertFormats: in.param.AssertFormats,
 			Validate:      in.param.Validate,
-			Collection:    true,
 			ExternalTest:  gopkg.IsExternalTest(pkg),
-		}}) {
+		}
+
+		goFile := func(dir, stem string) string {
+			return path.Join(dir, opts.file(naming.SourceFile(stem+".go")))
+		}
+
+		fileOf := func(uri string) (placement, bool, error) {
+			file := strings.TrimPrefix(uri, "/")
+			if !slices.Contains(files, file) {
+				return placement{}, false, nil
+			}
+
+			return placement{
+				File:    goFile(dir, stem(file)),
+				Package: pkg.Name,
+				Path:    pkg.PkgPath,
+				Schema:  file,
+			}, true, nil
+		}
+
+		opts.place = layoutPlace(fileOf, func(string) error { return nil }, goFile)
+
+		for out, err := range Generate(ctx, env, Input{Doc: root, Options: opts}) {
 			if !yield(out, err) {
 				return
 			}

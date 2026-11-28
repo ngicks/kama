@@ -611,7 +611,9 @@ func refRules(
 
 	if name := namedBy(doc, target); name != "" && keeps &&
 		(onCycle || !annotated || name == (basic.Ref{}).Name()) {
-		t, err := typeName(doc, opts, target)
+		// The directive lands on the declaration of the first schema of
+		// stack, whose package may not be the package of ptr.
+		t, err := refTypeArg(doc, opts, stack[0], target)
 		if err != nil {
 			return nil, err
 		}

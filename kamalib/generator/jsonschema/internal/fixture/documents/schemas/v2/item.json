@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Item shares its base name with v1/item.json and generates into package v2. It refers to files of the parent directory and of v1.",
+  "type": "object",
+  "properties": {
+    "base": {"$ref": "../v1/item.json"},
+    "cost": {"$ref": "../money.json"},
+    "meta": {"$ref": "../money.json#/$defs/Meta", "minProperties": 1}
+  },
+  "required": ["base"]
+}

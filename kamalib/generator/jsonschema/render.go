@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"go/types"
 	"iter"
 	"slices"
 	"strings"
@@ -48,23 +47,29 @@ const (
 // commentWidth is the width doc comments are wrapped at.
 const commentWidth = 76
 
-// render returns the declarations of every schema of doc that declares a
-// Go type, in the order schemas yields them, after the type of a root that
-// declares none, and the imports they use.
+// render returns the declarations of every schema of the document of the
+// key uri that declares a Go type, in the order schemas yields them, after
+// the type of a root that declares none, and the imports they use, for the
+// file of pl.
 //
 // The bodies spell their locals by fixed names rather than through the
 // roles of genhelper.Scope. No identifier of the file can collide with
 // them: the declared types and constants are exported, the wire structs
 // end in "Wire", and the imports keep the names of their packages.
-func render(doc *jsonschema.Schema, opts Options) ([]base.Part, *importdecl.Map, error) {
-	imports, err := newImports(opts.Package)
+func render(
+	doc *jsonschema.Schema,
+	opts Options,
+	uri string,
+	pl placement,
+) ([]base.Part, *importdecl.Map, error) {
+	imports, err := newImports(doc, opts, pl.Path, pl.Package)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	c := genhelper.NewBaseContext(
 		genhelper.NewScope(),
-		&genhelper.Package{Imports: imports, Path: opts.Package},
+		&genhelper.Package{Imports: imports, Path: pl.Path},
 	)
 
 	var steps []genStep
@@ -74,7 +79,7 @@ func render(doc *jsonschema.Schema, opts Options) ([]base.Part, *importdecl.Map,
 	}
 
 	for ptr := range schemas(doc) {
-		if declares(doc, ptr) {
+		if owns(opts, uri, ptr) && declares(doc, ptr) {
 			steps = append(steps, declSteps(doc, opts, ptr)...)
 		}
 	}
@@ -149,33 +154,6 @@ func declSteps(doc *jsonschema.Schema, opts Options, ptr string) []genStep {
 	}
 
 	return objectSteps(doc, opts, ptr)
-}
-
-// newImports returns the imports of a file of the package pkgName that
-// knows the packages generated code imports. Spelling a name of one
-// records it as used.
-func newImports(pkgName string) (*importdecl.Map, error) {
-	p := types.NewPackage(pkgName, pkgName)
-	p.SetImports(slices.Concat(
-		opiter.SlicesValues([]string{
-			"bytes", "errors", "fmt", "io", "iter", "slices", "strconv", "strings",
-		}).
-			Map(func(path string) *types.Package { return types.NewPackage(path, path) }).
-			CollectSlice(),
-		[]*types.Package{
-			types.NewPackage(jsontextPath, "jsontext"),
-			types.NewPackage(jsonPath, "json"),
-			// encoding/json is named json too, which jsonPath takes.
-			types.NewPackage(jsonv1Path, "jsonv1"),
-			types.NewPackage(validPath, "validator"),
-			types.NewPackage(rawjsonPath, "rawjson"),
-			types.NewPackage(wirePath, "wire"),
-			types.NewPackage(optPath, "opt"),
-			types.NewPackage(undPath, "und"),
-		},
-	))
-
-	return importdecl.NewParser(p).ParseAst(nil)
 }
 
 // q spells name of the package at path, recording the import.
@@ -351,7 +329,7 @@ func goTypeSeen(
 	case nullableUnion(doc, r):
 		return goTypeSeen(c, doc, opts, valueMember(doc, r), seen)
 	case declares(doc, r) || r == "" && raw(doc, r):
-		return typeName(doc, opts, r)
+		return declaredType(c, doc, opts, r)
 	}
 
 	return builtinTypeSeen(c, doc, opts, r, s, seen)

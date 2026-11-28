@@ -7,22 +7,29 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/ngicks/opiter"
 	"github.com/ngicks/option/und"
 	"go.yaml.in/yaml/v4"
 	"gotest.tools/v3/assert"
 
+	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/generator/utils/genopt"
 	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
-	"github.com/ngicks/kama/kamalib/pkg/jsonschema"
 	"github.com/ngicks/kama/kamalib/workflow"
 )
 
-// TestProcRunDocuments generates the documents of a directory into a
-// package of a sibling directory that holds no Go file. The documents refer
-// to each other by relative references, by URLs the uri of the set maps,
-// and in a cycle, and the package builds after validate.generate.
+// thisPackage is the import path of this package, under which the inline
+// test directories lie.
+const thisPackage = "github.com/ngicks/kama/kamalib/generator/jsonschema"
+
+// TestProcRunDocuments generates the documents of a directory tree into the
+// packages of the same tree under a sibling directory that holds no Go
+// file, a Go file for each schema file. The documents refer to each other
+// by relative references, by URLs the uri of the set maps, in a cycle
+// inside one directory and across the directories, and the packages build
+// after validate.generate.
 func TestProcRunDocuments(t *testing.T) {
 	f := procFs(t, map[string]string{
 		"api/api.go": "package api\n",
@@ -30,9 +37,12 @@ func TestProcRunDocuments(t *testing.T) {
 			"amount": {"type": "integer", "minimum": 0},
 			"currency": {"$ref": "#/$defs/Currency"}},
 			"required": ["amount"],
-			"$defs": {"Currency": {"type": "string", "pattern": "^[A-Z]{3}$"}}}`,
+			"$defs": {"Currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+				"Meta": {"maxProperties": 2}}}`,
 		"schemas/v1/order.json": `{"type": "object", "properties": {
 			"total": {"$ref": "../money.json"},
+			"currency": {"$ref": "../money.json#/$defs/Currency"},
+			"meta": {"$ref": "../money.json#/$defs/Meta", "minProperties": 1},
 			"buyer": {"$ref": "https://example.com/schemas/party.json"}}}`,
 		"schemas/party.json": `{"type": "object", "properties": {
 			"name": {"type": "string"},
@@ -48,16 +58,27 @@ func TestProcRunDocuments(t *testing.T) {
 	}), gentest.Now())
 	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
 
-	got, err := fs.ReadFile(f.FS(), inline(t, "gen/gen.kama_jsonschema.go"))
-	assert.NilError(t, err)
-
-	spaced := strings.Join(strings.Fields(string(got)), " ")
-	for _, want := range []string{
-		"package gen", "type Money struct", "type MoneyCurrency string", "type Party struct",
-		"type Order struct", "Total opt.Option[Money]", "Partner *Party",
-		"Owes opt.Option[MoneyCurrency]",
+	for file, wants := range map[string][]string{
+		"gen/money.kama_jsonschema.go": {
+			"package gen", "type Money struct", "type MoneyCurrency string",
+		},
+		"gen/party.kama_jsonschema.go": {
+			"package gen", "type Party struct", "Partner *Party", "Owes opt.Option[MoneyCurrency]",
+		},
+		"gen/v1/order.kama_jsonschema.go": {
+			"package v1", `"` + thisPackage + "/" + inline(t, "gen") + `"`, "type Order struct",
+			"Total opt.Option[gen.Money]", "Buyer opt.Option[gen.Party]",
+			"Currency opt.Option[gen.MoneyCurrency]",
+			`ref("` + thisPackage + "/" + inline(t, "gen") + `.MoneyMeta")`,
+		},
 	} {
-		assert.Assert(t, strings.Contains(spaced, want), "%s: %s", want, got)
+		got, err := fs.ReadFile(f.FS(), inline(t, file))
+		assert.NilError(t, err)
+
+		spaced := strings.Join(strings.Fields(string(got)), " ")
+		for _, want := range wants {
+			assert.Assert(t, strings.Contains(spaced, want), "%s: %s: %s", file, want, got)
+		}
 	}
 
 	validateFs(t, f, false)
@@ -66,7 +87,7 @@ func TestProcRunDocuments(t *testing.T) {
 // TestProcRunDocumentsDefaultUri generates documents without uri. A file is
 // known by / followed by its path, so relative references between the
 // files resolve, and a file declaring an $id of its own still takes the
-// name of its file. Two sets of one out_dir go to one file.
+// name of its file. Two sets of one out_dir go to one package.
 func TestProcRunDocumentsDefaultUri(t *testing.T) {
 	f := procFs(t, map[string]string{
 		"api/api.go": "package api\n",
@@ -90,14 +111,18 @@ func TestProcRunDocumentsDefaultUri(t *testing.T) {
 	), gentest.Now())
 	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
 
-	got, err := fs.ReadFile(f.FS(), inline(t, "out/types.kama_jsonschema.go"))
-	assert.NilError(t, err)
-
-	spaced := strings.Join(strings.Fields(string(got)), " ")
-	for _, want := range []string{
-		"package types", "type Pet struct", "type Tag struct", "type Kind string",
+	for file, want := range map[string]string{
+		"out/pet.kama_jsonschema.go":  "type Pet struct",
+		"out/tag.kama_jsonschema.go":  "type Tag struct",
+		"out/kind.kama_jsonschema.go": "type Kind string",
 	} {
-		assert.Assert(t, strings.Contains(spaced, want), "%s: %s", want, got)
+		got, err := fs.ReadFile(f.FS(), inline(t, file))
+		assert.NilError(t, err)
+
+		spaced := strings.Join(strings.Fields(string(got)), " ")
+		for _, want := range []string{"package types", want} {
+			assert.Assert(t, strings.Contains(spaced, want), "%s: %s: %s", file, want, got)
+		}
 	}
 
 	validateFs(t, f, false)
@@ -122,7 +147,7 @@ func TestProcRunDocumentsWithPackage(t *testing.T) {
 	}), gentest.Now())
 	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
 
-	for _, name := range []string{"api/api.kama_jsonschema.go", "my-types/types.kama_jsonschema.go"} {
+	for _, name := range []string{"api/api.kama_jsonschema.go", "my-types/tag.kama_jsonschema.go"} {
 		_, err := fs.Stat(f.FS(), inline(t, name))
 		assert.NilError(t, err, name)
 	}
@@ -135,7 +160,7 @@ func TestProcRunDocumentsWithPackage(t *testing.T) {
 func TestProcRunDocumentsNoMatch(t *testing.T) {
 	f := procFs(t, map[string]string{
 		"api/api.go":       "package api\n",
-		"schemas/tag.json": `{"type": "string"}`,
+		"schemas/tag.json": `{"type": "string", "maxLength": 3}`,
 	})
 
 	r := runProc(t, f, documentsParam(DocumentSet{
@@ -146,7 +171,8 @@ func TestProcRunDocumentsNoMatch(t *testing.T) {
 	assert.ErrorIs(t, r.Warnings[0], ErrNoMatch)
 	assert.ErrorContains(t, r.Warnings[0], "documents 0: "+inline(t, "none/*.json"))
 
-	_, err := fs.Stat(f.FS(), inline(t, "gen/gen.kama_jsonschema.go"))
+	// The dir of the set is the directory both patterns begin with.
+	_, err := fs.Stat(f.FS(), inline(t, "gen/schemas/tag.kama_jsonschema.go"))
 	assert.NilError(t, err)
 }
 
@@ -169,8 +195,7 @@ func TestProcRunDocumentsFails(t *testing.T) {
 			},
 			is: ErrOptions,
 			msg: func(t *testing.T) string {
-				return "documents 0 and 1 both match " + inline(t, "s/a.json") +
-					" and generate into " + inline(t, "gen")
+				return "documents 0 and 1 both match " + inline(t, "s/a.json")
 			},
 		},
 		{
@@ -246,7 +271,7 @@ func TestProcRunDocumentsFails(t *testing.T) {
 			},
 		},
 		{
-			name: "one Go name",
+			name: "one Go file",
 			files: map[string]string{
 				"s/a.json":   `{"type": "object"}`,
 				"t/s/a.json": `{"type": "object"}`,
@@ -265,8 +290,25 @@ func TestProcRunDocumentsFails(t *testing.T) {
 					},
 				}
 			},
+			is: ErrOptions,
+			msg: func(t *testing.T) string {
+				return "the documents https://x.test/a.json and https://y.test/a.json both " +
+					"generate into " + inline(t, "gen/a.kama_jsonschema.go")
+			},
+		},
+		{
+			name: "one Go name in a package",
+			files: map[string]string{
+				"s/a.json":   `{"type": "object", "$defs": {"b": {"type": "object"}}}`,
+				"s/a_b.json": `{"type": "object"}`,
+			},
+			sets: func(t *testing.T) []DocumentSet {
+				return []DocumentSet{
+					{Files: Globs{inline(t, "s/*.json")}, OutDir: inline(t, "gen")},
+				}
+			},
 			is:  ErrConflict,
-			msg: func(*testing.T) string { return "both give the Go name A" },
+			msg: func(*testing.T) string { return "both give the Go name AB" },
 		},
 		{
 			name: "one retrieval URI",
@@ -443,67 +485,40 @@ func documentsParam(sets ...DocumentSet) ProcParamPartial {
 	return ProcParamPartial{Documents: und.Defined(sets)}
 }
 
-// TestGenerateCollection checks the root Options.Collection marks: it
-// declares no type, and it must hold embedded documents only.
-func TestGenerateCollection(t *testing.T) {
-	doc := func(text string) *jsonschema.Schema {
-		var s jsonschema.Schema
-		assert.NilError(t, jsonv2.Unmarshal([]byte(text), &s))
-
-		return &s
-	}
-
-	files, _, err := generateFiles(doc(`{"$defs": {
-		"https://x.test/a.json": {"$id": "https://x.test/a.json", "type": "object"},
-		"/b.json": {"$id": "https://x.test/other.json", "type": "object"}}}`,
-	), Options{Package: "p", Schema: "s", Collection: true})
-	assert.NilError(t, err)
-
-	spaced := strings.Join(strings.Fields(string(files[0].Content)), " ")
-	assert.Assert(t, strings.Contains(spaced, "type A struct"), "%s", spaced)
-	assert.Assert(t, strings.Contains(spaced, "type B struct"), "%s", spaced)
-
-	for _, tc := range []struct {
-		doc, typeName, msg string
-	}{
-		{`{"$defs": {}}`, "Root", `type name "Root" for a collection of documents`},
-		{`{"title": "x", "$defs": {}}`, "", "the root of a collection holds more than $defs"},
-		{
-			`{"$defs": {"a": {"type": "object"}}}`, "",
-			"$defs/a of the root of a collection is no embedded document",
-		},
-	} {
-		_, _, err := generateFiles(
-			doc(tc.doc),
-			Options{Package: "p", TypeName: tc.typeName, Collection: true},
-		)
-		assert.ErrorIs(t, err, ErrOptions)
-		assert.ErrorContains(t, err, tc.msg)
-	}
-}
-
 // TestProcRunDirectivePattern generates the files a pattern of the
-// directive of a package matches into the package, as one collection of
-// documents whose files refer to each other by relative references.
+// directive of a package matches into the package, a Go file for each
+// schema file, whose files refer to each other by relative references. A
+// document outside the pattern that a file refers to generates into the
+// package too.
 func TestProcRunDirectivePattern(t *testing.T) {
 	f := procFs(t, map[string]string{
-		"api/api.go": "//kama:option-file jsonschema=schemas/**/*.json\n\npackage api\n",
+		"api/api.go": "//kama:option-file jsonschema=schemas/*.json\n\npackage api\n",
 		"api/schemas/pet.json": `{"title": "ignored", "type": "object", "properties": {
-			"tag": {"$ref": "v1/tag.json"}}}`,
-		"api/schemas/v1/tag.json": `{"type": "object", "properties": {"pet": {"$ref": "../pet.json"}}}`,
+			"tag": {"$ref": "tag.json"}, "owner": {"$ref": "../other/owner.json"}}}`,
+		"api/schemas/tag.json": `{"type": "object", "properties": {"pet": {"$ref": "pet.json"}}}`,
+		"api/other/owner.json": `{"type": "object", "properties": {"name": {"type": "string"}}}`,
 	})
 
-	r := runProc(t, f, typeNameParam("Ignored"), gentest.Now())
+	r := runProc(t, f, ProcParamPartial{
+		TypeName: und.Defined("Ignored"),
+		Remotes:  und.Defined([]Remote{{Uri: "/", Dir: "."}}),
+	}, gentest.Now())
 	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
 
-	got, err := fs.ReadFile(f.FS(), inline(t, "api/api.kama_jsonschema.go"))
-	assert.NilError(t, err)
-
-	spaced := strings.Join(strings.Fields(string(got)), " ")
-	for _, want := range []string{
-		`schema: "` + inline(t, "api/schemas/**/*.json") + `"`, "type Pet struct", "type Tag struct",
+	for file, wants := range map[string][]string{
+		"api/pet.kama_jsonschema.go": {
+			`schema: "` + inline(t, "api/schemas/pet.json") + `"`, "type Pet struct",
+		},
+		"api/tag.kama_jsonschema.go":   {"type Tag struct"},
+		"api/owner.kama_jsonschema.go": {"type Owner struct"},
 	} {
-		assert.Assert(t, strings.Contains(spaced, want), "%s: %s", want, got)
+		got, err := fs.ReadFile(f.FS(), inline(t, file))
+		assert.NilError(t, err)
+
+		spaced := strings.Join(strings.Fields(string(got)), " ")
+		for _, want := range wants {
+			assert.Assert(t, strings.Contains(spaced, want), "%s: %s: %s", file, want, got)
+		}
 	}
 
 	validateFs(t, f, false)
@@ -540,6 +555,11 @@ func TestProcRunDirectivePatternFails(t *testing.T) {
 			"jsonschema=s/*.json jsonschema=b.json", ErrOptions,
 			"names a pattern of schema files next to another path; want one",
 		},
+		{
+			"jsonschema=**/*.json", ErrOptions,
+			"matches files of the directories " + "{dir} and {dir}/s; one package takes the files " +
+				"of one directory, so generate a tree of directories with the documents param",
+		},
 	} {
 		f := procFs(t, map[string]string{
 			"api/api.go":   "//kama:option-file " + tc.directive + "\n\npackage api\n",
@@ -549,6 +569,279 @@ func TestProcRunDirectivePatternFails(t *testing.T) {
 
 		_, err := runProcErr(t, f, ProcParamPartial{}, gentest.Now())
 		assert.ErrorIs(t, err, tc.is)
-		assert.ErrorContains(t, err, tc.msg)
+		assert.ErrorContains(t, err, strings.ReplaceAll(tc.msg, "{dir}", inline(t, "api")))
 	}
+}
+
+// TestProcRunDocumentsSameName generates documents of one base name in two
+// directories, each into its own package, and a document referring to both,
+// whose file imports the two packages of one name under distinct names.
+func TestProcRunDocumentsSameName(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"api/api.go":         "package api\n",
+		"s/one/v1/item.json": `{"type": "object", "properties": {"id": {"type": "integer"}}}`,
+		"s/two/v1/item.json": `{"type": "object", "properties": {"name": {"type": "string"}}}`,
+		"s/root.json": `{"type": "object", "properties": {
+			"a": {"$ref": "one/v1/item.json"}, "b": {"$ref": "two/v1/item.json"}}}`,
+	})
+
+	r := runProc(t, f, documentsParam(DocumentSet{
+		Files: Globs{inline(t, "s/**/*.json")}, OutDir: inline(t, "gen"),
+	}), gentest.Now())
+	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
+
+	got, err := fs.ReadFile(f.FS(), inline(t, "gen/root.kama_jsonschema.go"))
+	assert.NilError(t, err)
+
+	spaced := strings.Join(strings.Fields(string(got)), " ")
+	for _, want := range []string{
+		`"` + thisPackage + "/" + inline(t, "gen/one/v1") + `"`,
+		`v1_2 "` + thisPackage + "/" + inline(t, "gen/two/v1") + `"`,
+		"A opt.Option[v1.Item]", "B opt.Option[v1_2.Item]",
+	} {
+		assert.Assert(t, strings.Contains(spaced, want), "%s: %s", want, got)
+	}
+
+	for _, file := range []string{
+		"gen/one/v1/item.kama_jsonschema.go", "gen/two/v1/item.kama_jsonschema.go",
+	} {
+		got, err := fs.ReadFile(f.FS(), inline(t, file))
+		assert.NilError(t, err)
+		assert.Assert(t, strings.Contains(string(got), "type Item struct"), "%s", got)
+	}
+
+	validateFs(t, f, false)
+}
+
+// TestProcRunDocumentsPackageNames names the packages of the directories
+// under out_dir: a directory of a package name gives that name, another
+// one the name derivedName gives, and a Go file written by hand decides.
+func TestProcRunDocumentsPackageNames(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"api/api.go":        "package api\n",
+		"s/my-types/a.json": `{"type": "object"}`,
+		"s/v1.2/b.json":     `{"type": "object"}`,
+		"s/hand/c.json":     `{"type": "object"}`,
+		"gen/hand/doc.go":   "package custom\n",
+		"s/plain/d.json":    `{"type": "object"}`,
+	})
+
+	r := runProc(t, f, documentsParam(DocumentSet{
+		Files: Globs{inline(t, "s/**/*.json")}, OutDir: inline(t, "gen"),
+	}), gentest.Now())
+	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
+
+	for file, want := range map[string]string{
+		"gen/my-types/a.kama_jsonschema.go": "package mytypes",
+		"gen/v1.2/b.kama_jsonschema.go":     "package v12",
+		"gen/hand/c.kama_jsonschema.go":     "package custom",
+		"gen/plain/d.kama_jsonschema.go":    "package plain",
+	} {
+		got, err := fs.ReadFile(f.FS(), inline(t, file))
+		assert.NilError(t, err)
+		assert.Assert(t, strings.Contains(string(got), "\n"+want+"\n"), "%s: %s", file, got)
+	}
+
+	buildFs(t, f)
+}
+
+// TestProcRunDocumentsStale moves the files of a set out of a directory of
+// its out_dir. The file the earlier run generated there is stale, though no
+// file maps to the directory any more.
+func TestProcRunDocumentsStale(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"api/api.go":     "package api\n",
+		"s/a.json":       `{"type": "object"}`,
+		"s/v1/item.json": `{"type": "object"}`,
+	})
+
+	set := DocumentSet{
+		Files:  Globs{inline(t, "s/**/*.json")},
+		OutDir: inline(t, "gen"),
+		Dir:    "",
+		Uri:    "",
+	}
+
+	r := runProc(t, f, documentsParam(set), gentest.Now())
+	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
+
+	set.Files = Globs{inline(t, "s/*.json")}
+	set.Uri, set.Dir = "/"+inline(t, "s")+"/", inline(t, "s")
+
+	r = runProc(t, f, documentsParam(set), gentest.Now())
+	assert.Equal(t, len(r.Warnings), 2, "%v", r.Warnings)
+
+	for i, file := range []string{"item.kama_jsonschema.go", "zz_gen.helper.kama_jsonschema.go"} {
+		assert.ErrorIs(t, r.Warnings[i], base.ErrStale)
+		assert.ErrorContains(t, r.Warnings[i], inline(t, "gen/v1/"+file))
+	}
+}
+
+func TestProcRunDocumentsLayoutFails(t *testing.T) {
+	cases := []struct {
+		name  string
+		files map[string]string
+		sets  func(t *testing.T) []DocumentSet
+		msg   func(t *testing.T) string
+	}{
+		{
+			name: "import cycle",
+			files: map[string]string{
+				"s/a/x.json": `{"type": "object", "properties": {"y": {"$ref": "../b/y.json"}}}`,
+				"s/b/y.json": `{"type": "object", "properties": {"x": {"$ref": "../a/x.json"}}}`,
+			},
+			sets: func(t *testing.T) []DocumentSet {
+				return []DocumentSet{
+					{Files: Globs{inline(t, "s/**/*.json")}, OutDir: inline(t, "gen")},
+				}
+			},
+			msg: func(t *testing.T) string {
+				return "documents refer to each other in a cycle across the directories " +
+					inline(
+						t,
+						"gen/a",
+					) + " -> " + inline(t, "gen/b") + " -> " + inline(t, "gen/a") + ": " +
+					inline(
+						t,
+						"s/a/x.json",
+					) + " #/properties/y/$ref refers to " + inline(t, "s/b/y.json") +
+					", " + inline(t, "s/b/y.json") + " #/properties/x/$ref refers to " +
+					inline(t, "s/a/x.json") + "; documents that refer to each other in a cycle " +
+					"must share a directory"
+			},
+		},
+		{
+			name: "document outside the files",
+			files: map[string]string{
+				"s/a.json": `{"type": "object", "properties": {"b": {"$ref": "b.json"}}}`,
+				"s/b.json": `{"type": "object"}`,
+			},
+			sets: func(t *testing.T) []DocumentSet {
+				return []DocumentSet{
+					{Files: Globs{inline(t, "s/a.json")}, OutDir: inline(t, "gen")},
+				}
+			},
+			msg: func(t *testing.T) string {
+				return "a document refers to /" + inline(t, "s/b.json") + ", the file " +
+					inline(
+						t,
+						"s/b.json",
+					) + " under the dir " + inline(t, "s") + " of documents 0, " +
+					"which no pattern of its files matches; widen the files of documents 0"
+			},
+		},
+		{
+			name: "remote of two packages",
+			files: map[string]string{
+				"s/a/x.json": `{"type": "object", "properties": {"r": {"$ref": "https://r.test/r.json"}}}`,
+				"s/b/y.json": `{"type": "object", "properties": {"r": {"$ref": "https://r.test/r.json"}}}`,
+				"r/r.json":   `{"type": "object"}`,
+			},
+			sets: func(t *testing.T) []DocumentSet {
+				return []DocumentSet{
+					{Files: Globs{inline(t, "s/**/*.json")}, OutDir: inline(t, "gen")},
+				}
+			},
+			msg: func(t *testing.T) string {
+				return "the documents of " + inline(t, "gen/a") + " and " + inline(t, "gen/b") +
+					" refer to https://r.test/r.json, which no set of the documents param matches; " +
+					"add a set of documents matching its file"
+			},
+		},
+		{
+			name: "derived name collides",
+			files: map[string]string{
+				"s/a-b/x.json": `{"type": "object"}`,
+				"s/ab/y.json":  `{"type": "object"}`,
+			},
+			sets: func(t *testing.T) []DocumentSet {
+				return []DocumentSet{
+					{Files: Globs{inline(t, "s/**/*.json")}, OutDir: inline(t, "gen")},
+				}
+			},
+			msg: func(t *testing.T) string {
+				return `the package name "ab" derived from ` + inline(t, "gen/a-b") +
+					" collides with that of " + inline(t, "gen/ab") + "; rename one of the directories"
+			},
+		},
+		{
+			name:  "derived name is a keyword",
+			files: map[string]string{"s/func-/x.json": `{"type": "object"}`},
+			sets: func(t *testing.T) []DocumentSet {
+				return []DocumentSet{
+					{Files: Globs{inline(t, "s/**/*.json")}, OutDir: inline(t, "gen")},
+				}
+			},
+			msg: func(t *testing.T) string {
+				return inline(t, "gen/func-") + " gives no package name; rename the directory"
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.files["api/api.go"] = "package api\n"
+
+			param := documentsParam(tc.sets(t)...)
+			param.Remotes = und.Defined([]Remote{{Uri: "https://r.test/", Dir: inline(t, "r")}})
+
+			_, err := runProcErr(t, procFs(t, tc.files), param, gentest.Now())
+			assert.ErrorIs(t, err, ErrOptions)
+			assert.ErrorContains(t, err, tc.msg(t))
+		})
+	}
+}
+
+func TestPackagePath(t *testing.T) {
+	fsys := fstest.MapFS{
+		"m/go.mod": {
+			Data: []byte("// a module\nmodule \"example.com/m\" // its path\n\ngo 1.26\n"),
+		},
+		"m/gen/v1/a.json": {Data: []byte("{}")},
+	}
+	in := procIn{root: t.TempDir()}
+
+	for dir, want := range map[string]string{
+		"m": "example.com/m", "m/gen/v1": "example.com/m/gen/v1",
+	} {
+		got, err := packagePath(fsys, in, dir)
+		assert.NilError(t, err)
+		assert.Equal(t, got, want)
+	}
+
+	_, err := packagePath(fsys, in, "other/gen")
+	assert.ErrorIs(t, err, ErrOptions)
+	assert.ErrorContains(t, err, "no module holds other/gen")
+}
+
+// TestProcRunDocumentsForeignShapes refers to an enum, a union, a struct and
+// a nullable value of another package, holds them in a union, an allOf
+// product and containers, and the packages build after validate.generate.
+func TestProcRunDocumentsForeignShapes(t *testing.T) {
+	f := procFs(t, map[string]string{
+		"api/api.go": "package api\n",
+		"s/a/shapes.json": `{"type": "object", "$defs": {
+			"Base": {"type": "object", "properties": {"id": {"type": "integer"}}},
+			"Kind": {"type": "string", "enum": ["cat", "dog"]},
+			"Pet": {"oneOf": [{"type": "string"}, {"type": "integer"}]},
+			"Maybe": {"type": ["string", "null"], "minLength": 1}}}`,
+		"s/b/use.json": `{"type": "object", "properties": {
+			"kind": {"$ref": "../a/shapes.json#/$defs/Kind"},
+			"pet": {"$ref": "../a/shapes.json#/$defs/Pet"},
+			"pets": {"type": "array", "items": {"$ref": "../a/shapes.json#/$defs/Pet"}},
+			"maybe": {"$ref": "../a/shapes.json#/$defs/Maybe"},
+			"either": {"oneOf": [
+				{"$ref": "../a/shapes.json#/$defs/Base"},
+				{"$ref": "../a/shapes.json#/$defs/Kind"}]},
+			"both": {"allOf": [
+				{"$ref": "../a/shapes.json#/$defs/Base"},
+				{"type": "object", "properties": {"name": {"type": "string"}}}]}}}`,
+	})
+
+	r := runProc(t, f, documentsParam(DocumentSet{
+		Files: Globs{inline(t, "s/**/*.json")}, OutDir: inline(t, "gen"),
+	}), gentest.Now())
+	assert.Equal(t, len(r.Warnings), 0, "%v", r.Warnings)
+
+	validateFs(t, f, false)
 }

@@ -161,7 +161,7 @@ func validateFs(t *testing.T, f *overlayfs.Fs, tests bool) {
 	t.Helper()
 
 	ctx := context.Background()
-	load := gopackages.Options{Patterns: inlinePatterns(t, f), Tests: tests}
+	load := gopackages.Options{Patterns: inlinePatterns(t), Tests: tests}
 
 	pkgs, err := gopackages.Load(ctx, f, load)
 	assert.NilError(t, err)
@@ -182,7 +182,7 @@ func validateFs(t *testing.T, f *overlayfs.Fs, tests bool) {
 func buildFs(t *testing.T, f *overlayfs.Fs) {
 	t.Helper()
 
-	assert.NilError(t, gentest.Build(f, gopackages.Options{Patterns: inlinePatterns(t, f)}))
+	assert.NilError(t, gentest.Build(f, gopackages.Options{Patterns: inlinePatterns(t)}))
 }
 
 // stubSchema is a schema whose root refers to the definition named def.

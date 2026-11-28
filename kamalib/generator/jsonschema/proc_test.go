@@ -651,7 +651,7 @@ func runProcLoad(
 
 	ctx := context.Background()
 
-	load.Patterns = inlinePatterns(t, f)
+	load.Patterns = inlinePatterns(t)
 
 	pkgs, err := gopackages.Load(ctx, f, load)
 	assert.NilError(t, err)
@@ -666,25 +666,10 @@ func runProcLoad(
 	return r, i.Run(ctx, r)
 }
 
-// inlinePatterns returns a pattern for each directory procFs staged a Go
-// file of t in. The go command matches no package of ./... in a directory
-// the overlay holds alone, so each one is named.
-func inlinePatterns(t *testing.T, f *overlayfs.Fs) []string {
-	t.Helper()
-
-	var patterns []string
-
-	assert.NilError(t, fs.WalkDir(f.FS(), gentest.InlineDir(t), func(
-		name string, d fs.DirEntry, err error,
-	) error {
-		if err == nil && !d.IsDir() && path.Ext(name) == ".go" {
-			patterns = append(patterns, "./"+path.Dir(name))
-		}
-
-		return err
-	}))
-
-	slices.Sort(patterns)
-
-	return slices.Compact(patterns)
+// inlinePatterns returns the pattern of the packages under the directory
+// procFs staged the files of t in. The go command matches a package of
+// ./... also in a directory the overlay holds alone, as one the proc
+// creates.
+func inlinePatterns(t *testing.T) []string {
+	return []string{"./" + gentest.InlineDir(t) + "/..."}
 }

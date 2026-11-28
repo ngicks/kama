@@ -8,6 +8,7 @@
   },
   "required": ["amount", "currency"],
   "$defs": {
-    "Currency": {"type": "string", "pattern": "^[A-Z]{3}$"}
+    "Currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "Meta": {"description": "Meta is raw JSON text, which a reference beside another keyword names through ref.", "maxProperties": 2}
   }
 }

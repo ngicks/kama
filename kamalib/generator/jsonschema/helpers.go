@@ -31,16 +31,19 @@ const helperPrefix = "kamaJsonschema"
 func helpersFile(
 	opts Options,
 	dir string,
+	pkg placement,
 	decls []ast.Decl,
 ) (base.Composed, []string, bool, error) {
-	imports, err := newImports(opts.Package)
+	// The helpers spell no type of a document, so the imports need not know
+	// the packages of the documents.
+	imports, err := newImports(nil, Options{}, pkg.Path, pkg.Package)
 	if err != nil {
 		return base.Composed{}, nil, false, err
 	}
 
 	c := genhelper.NewBaseContext(
 		genhelper.NewScope(),
-		&genhelper.Package{Imports: imports, Path: opts.Package},
+		&genhelper.Package{Imports: imports, Path: pkg.Path},
 	)
 
 	// srcs holds the source of each helper rendered so far. The helpers a
@@ -103,7 +106,7 @@ func helpersFile(
 
 	return base.Composed{
 		Path:    path.Join(dir, opts.file(naming.SharedFile(helperKind))),
-		Package: opts.Package,
+		Package: pkg.Package,
 		Imports: imports,
 		Parts:   parts,
 	}, names, true, nil

@@ -138,9 +138,9 @@ func TestFixtureUpToDate(t *testing.T) {
 
 // TestFixtureDocuments runs the steps of the spec.yaml of the fixture
 // documents as TestFixtureUpToDate does. The fixture generates the
-// documents of its directory schemas into the package of its directory
-// gen, which holds no Go file written by hand, and the load after the proc
-// takes gen up through ./....
+// documents of its directory tree schemas into the packages of the same
+// tree under gen, which holds no Go file written by hand, and the load
+// after the proc takes them up through ./....
 func TestFixtureDocuments(t *testing.T) {
 	ctx := context.Background()
 	dir := fixtureDir("documents")
@@ -193,14 +193,29 @@ func TestFixtureDocuments(t *testing.T) {
 		return s
 	}
 
-	produced := generatedFiles(t, sub(f.FS()))
+	produced := generatedTree(t, sub(f.FS()))
 	assert.DeepEqual(t, produced, []string{
-		"gen.kama_jsonschema.go",
-		"gen.kama_jsonschema.kama_validate.go",
+		"company.kama_jsonschema.go",
+		"company.kama_jsonschema.kama_validate.go",
+		"money.kama_jsonschema.go",
+		"money.kama_jsonschema.kama_validate.go",
+		"note.kama_jsonschema.go",
+		"note.kama_jsonschema.kama_validate.go",
+		"order.kama_jsonschema.go",
+		"order.kama_jsonschema.kama_validate.go",
+		"party.kama_jsonschema.go",
+		"party.kama_jsonschema.kama_validate.go",
+		"v1/item.kama_jsonschema.go",
+		"v1/item.kama_jsonschema.kama_validate.go",
+		"v1/zz_gen.helper.kama_jsonschema.go",
+		"v1/zz_gen.helper.kama_validate.go",
+		"v2/item.kama_jsonschema.go",
+		"v2/item.kama_jsonschema.kama_validate.go",
+		"v2/zz_gen.helper.kama_jsonschema.go",
 		"zz_gen.helper.kama_jsonschema.go",
 		"zz_gen.helper.kama_validate.go",
 	})
-	assert.DeepEqual(t, produced, generatedFiles(t, sub(os.DirFS(dir))))
+	assert.DeepEqual(t, produced, generatedTree(t, sub(os.DirFS(dir))))
 
 	for _, file := range produced {
 		got, err := fs.ReadFile(f.FS(), path.Join("gen", file))
@@ -225,6 +240,26 @@ func generatedFiles(t *testing.T, fsys fs.FS) []string {
 		Map(fs.DirEntry.Name).
 		Filter(func(n string) bool { return strings.Contains(n, ".kama_") }).
 		Collect(slices.Sorted)
+}
+
+// generatedTree returns the paths of the files under fsys, a fixture
+// directory, that a generator of kama writes, sorted.
+func generatedTree(t *testing.T, fsys fs.FS) []string {
+	t.Helper()
+
+	var out []string
+
+	assert.NilError(t, fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.Contains(d.Name(), ".kama_") {
+			out = append(out, p)
+		}
+
+		return err
+	}))
+
+	slices.Sort(out)
+
+	return out
 }
 
 func fixtureDir(name string) string { return filepath.Join("internal", "fixture", name) }

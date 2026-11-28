@@ -2,7 +2,9 @@
 // document.
 //
 // Generate yields one file, <package>.kama_jsonschema.go, holding a type for
-// the root schema and for every schema under it that needs one. The types
+// the root schema and for every schema under it that needs one. The proc
+// also generates a tree of schema files into a tree of packages, a Go file
+// for each schema file, as Layouts describes. The types
 // decode with encoding/json/v2. Decoding checks the keywords that decide
 // the shape of a value, type and required. The validation keywords become
 // //kama:validate directives on the types and their fields, and the
@@ -25,7 +27,8 @@
 // It generates from the schema files the packages of its in name, which a
 // packages.load step loaded, into the directories of those packages. It
 // generates from the sets of schema files its documents param names into
-// the directories each set names, as Collections describes. The proc
+// the tree of packages under the directory each set names, as Layouts
+// describes. The proc
 // stages the files in its out. It reads the schema files from the overlay
 // of its out, so a file staged by an earlier step is read too. A schema
 // file holds JSON whatever its extension. The proc decodes it from its raw
@@ -40,8 +43,8 @@
 // larger file, as in tests.json#/0/schema. The path may instead be a
 // pattern of package github.com/ngicks/kama/kamalib/pkg/pathglob, which
 // holds *, ?, [ or \ and may hold the element **, as in schemas/*.json.
-// The pattern names every file it matches, and those files generate as one
-// collection of documents, as Collections describes. A pattern takes no
+// The pattern names every file it matches, and those files generate as a
+// layout into the package, as Layouts describes. A pattern takes no
 // pointer. A pattern that matches no file gives a warning wrapping
 // ErrNoMatch, and the package generates nothing. A package naming none has
 // the schema file kama_jsonschema.json in its directory, or none. A
@@ -56,10 +59,9 @@
 //
 //	type_name  the name of the root type of a package naming one file,
 //	           an exported Go identifier used as written; the title of
-//	           the root schema when left out; a collection of documents
-//	           does not take it
+//	           the root schema when left out; a layout does not take it
 //	documents  a list of sets of schema files, each generating into the
-//	           package of a directory, as Collections describes
+//	           tree of packages under a directory, as Layouts describes
 //	validate   whether the decoders call Validate; true when left out
 //	remotes    a list mapping the URIs of other documents to files of
 //	           the out, as References describes; each entry has uri and
@@ -132,17 +134,19 @@
 // value, even one holding a nested union that matches none of its members.
 //
 // The header of the generated file names the schema file, relative to the
-// root of the out and followed by its pointer if any, or the patterns of a
-// collection, the type_name and validate params and the time of the run. The helpers the
-// declarations
+// root of the out and followed by its pointer if any, the type_name and
+// validate params and the time of the run. The helpers the declarations
 // call go to zz_gen.helper.kama_jsonschema.go of the output directory, as
 // Decoding describes, or to zz_gen.helper.kama_jsonschema_test.go for an
-// external test package, whose generated files are test files. The proc
-// keeps a file that differs from the existing one in the generated: line
-// only. A Go file of the directory of a package the proc loaded, or of the
-// out_dir of a set of documents, that holds a declaration marked by the
-// generator and that the run does not produce is stale, a package that
-// dropped its schema file included. The proc reports a warning wrapping ErrStale of package
+// external test package, whose generated files are test files. The header
+// of the helpers file of a layout names its patterns. The proc keeps a
+// file that differs from the existing one in the generated: line only. A
+// Go file of the directory of a package the proc loaded, or of any
+// directory under the out_dir of a set of documents, that holds a
+// declaration marked by the generator and that the run does not produce
+// is stale. A package that dropped its schema file and a schema file that
+// moved or went away leave such a file. The proc reports a warning
+// wrapping ErrStale of package
 // github.com/ngicks/kama/kamalib/generator/utils/base for it and leaves it
 // in place. Every file the generator marks in one directory must therefore
 // come from one step.
@@ -152,18 +156,19 @@
 // ErrUnknownKeyword that names its JSON pointer. A member whose name starts
 // with x- is an extension keyword and gives none.
 //
-// # Collections
+// # Layouts
 //
-// A collection of documents is a set of schema files that generate into
-// one file of one package. Every file is a document of its own, known by
-// its retrieval URI. The proc embeds each document under $defs of a root
-// that holds nothing else, keyed by its retrieval URI, as References
-// describes for a document a reference loads, and runs Generate on that
-// root with Options.Collection. The root declares no type. The root of
-// each document takes the base name of its file, as Names tells, so
-// type_name does not apply. The files generate in the order of their
-// paths. A reference between two files of a collection resolves to the
-// embedded document, so references across the files may form cycles.
+// A layout is a tree of schema files that generates into a tree of
+// packages. Every file is a document of its own, known by its retrieval
+// URI. The directory of a file relative to the dir of its set is mirrored
+// under the out_dir of the set, and the file generates into a Go file of
+// its own there, named after its base name: with dir schemas and out_dir
+// gen, schemas/order.json generates into gen/order.kama_jsonschema.go and
+// schemas/v1/item.json into gen/v1/item.kama_jsonschema.go. Each directory
+// is one package, whose helpers file and stub files lie beside its files.
+// A file whose schemas declare no type gives no Go file. The root of each
+// document takes the base name of its file, as Names tells, so type_name
+// does not apply.
 //
 // The documents param of the proc lists sets of schema files. Each set has
 // these keys, the paths being slash-separated and relative to the root of
@@ -173,9 +178,9 @@
 //	           the schema files; the element ** matches any number of
 //	           directories; a pattern holding a . or a .. element or
 //	           starting with / is an error
-//	out_dir    the directory of the package the types generate into
-//	package    the name of that package; the name the Go files of
-//	           out_dir written by hand declare when left out, or else
+//	out_dir    the directory the tree of packages generates under
+//	package    the name of the package of out_dir; the name the Go files
+//	           of out_dir written by hand declare when left out, or else
 //	           the base name of out_dir, which must then be a package
 //	           name; a name differing from the one those files declare
 //	           is an error
@@ -183,32 +188,71 @@
 //	           file at path p under dir has the retrieval URI uri
 //	           followed by p; / followed by the path of the file from
 //	           the root of the out when left out
-//	dir        the directory uri maps to; only with uri; the longest
-//	           directory every pattern of files begins with when left
-//	           out, as schemas for schemas/**/*.json
+//	dir        the directory uri maps to, whose tree out_dir mirrors;
+//	           only with uri; the longest directory every pattern of
+//	           files begins with when left out, as schemas for
+//	           schemas/**/*.json
 //
-// The sets of one out_dir form one collection, which generates into
-// <package>.kama_jsonschema.go of out_dir, the helpers and the stubs going
-// to their files as for a package. The proc matches the patterns against
-// the overlay of its out, so a file staged by an earlier step matches too.
-// A pattern that matches no file gives a warning wrapping ErrNoMatch. A
-// file two sets of one out_dir match, a file outside the dir of its set,
-// two files of one retrieval URI, two sets of one out_dir naming
-// different packages, and two sets mapping one uri to different
-// directories are errors wrapping ErrOptions. A loaded package in out_dir
-// naming a schema file or holding kama_jsonschema.json is an error too,
-// since both routes would generate into the one directory. A file holding
-// a boolean schema is an error wrapping ErrUnsupported, since it declares
-// no type.
+// A directory under out_dir other than an out_dir takes the name the Go
+// files written by hand in it declare. Otherwise its base name is its
+// package name when it is a Go identifier. Otherwise the package name is
+// the base name without the characters an identifier cannot hold, as
+// my-types gives mytypes and v1.2 gives v12. A derived name that is empty,
+// starts with a digit, is a keyword or equals the package name of a
+// sibling directory of the layout is an error naming the directory. Test
+// files and generated files, as go/ast.IsGenerated tells, do not decide a
+// package name, so a changed package key renames a package the proc
+// created.
 //
-// An out_dir needs no Go file: the generated file carries the package
-// clause, so the run creates the package. Test files and generated files,
-// as go/ast.IsGenerated tells, do not decide the name of the package, so a
-// changed package key renames a package the proc created. The load after
-// the proc, which validate.generate reads, must take up out_dir. The
-// default pattern ./... does, also for a directory the overlay holds alone
-// on the first run. A spec generating the files of schemas into the
-// package of gen, then their Validate methods:
+// The documents of every set generate together, so the root of a document
+// takes one Go name wherever it is used. Conflicts of Go names are checked
+// per package, so v1.Item and v2.Item coexist. A reference to a schema of
+// a document of another package spells the type with the import of that
+// package, and only exported names cross a package. A validator naming
+// such a type takes it as "<import path>.<name>", as in
+// ref("example.com/m/gen.MoneyMeta"). The import path of a package is the
+// path of the module holding the directory joined with the path of the
+// directory in the module. The module of a loaded package nearest above
+// the directory gives it, or else the go.mod of the out nearest above the
+// directory. A directory no module holds is an error wrapping ErrOptions.
+//
+// Go forbids import cycles, so references between the documents of two or
+// more directories must not form a cycle. Every $ref and $dynamicRef
+// counts, those reaching a document through a document of the remotes
+// param included. A cycle is an error wrapping ErrOptions that names the
+// directories of the cycle and a reference of each step, and tells that
+// documents that refer to each other in a cycle must share a directory.
+// References in a cycle inside one directory work.
+//
+// A reference to a file under the dir of a set that no pattern of the set
+// matches is an error wrapping ErrOptions telling to widen the files of the
+// set. A reference to a file another set matches names the type of that
+// file in its own package. A document the remotes param maps outside every
+// set generates into the one package whose documents refer to it, directly
+// or through other such documents, in a Go file named after the base name
+// of the path of its URI. The documents of two or more packages referring
+// to it is an error wrapping ErrOptions telling to add a set of documents
+// matching its file.
+//
+// The proc matches the patterns against the overlay of its out, so a file
+// staged by an earlier step matches too. A pattern that matches no file
+// gives a warning wrapping ErrNoMatch. A file two sets match, a file
+// outside the dir of its set, two files of one retrieval URI, two
+// documents of one Go file, two sets of one out_dir naming different
+// packages, and two sets mapping one uri to different directories are
+// errors wrapping ErrOptions. A loaded package in a directory of the
+// layout naming a schema file or holding kama_jsonschema.json is an error
+// too, since both routes would generate into the one directory. A file
+// holding a boolean schema is an error wrapping ErrUnsupported, since it
+// declares no type.
+//
+// A directory of the layout needs no Go file: the generated files carry
+// the package clause, so the run creates the packages. The load after the
+// proc, which validate.generate reads, must take up every directory of the
+// layout, since a validator naming a type of another package loads that
+// package. The default pattern ./... does, also for a directory the
+// overlay holds alone on the first run. A spec generating the files of
+// schemas into the packages under gen, then their Validate methods:
 //
 //	version: 1
 //	steps:
@@ -241,9 +285,12 @@
 //	    in: root
 //	    after: validate
 //
-// The files a pattern of a directive matches form a collection too, which
-// generates into the directory of the package. Such a file is known by /
-// followed by its path from the root of the out.
+// The files a pattern of a directive matches form a layout too, which
+// generates into the package of the directive, a Go file for each file.
+// Such a file is known by / followed by its path. The files must lie in one
+// directory, since one package takes them: a pattern matching files of two
+// directories is an error wrapping ErrOptions pointing to the documents
+// param.
 //
 // # Shapes
 //
@@ -325,13 +372,15 @@
 //
 // The root takes Options.TypeName, else its title. A root that is the
 // nullable value of a union declares a type of that name over an
-// opt.Option of the union, which takes the name followed by Value. The root of a collection
-// declares no type, and the root of each of its documents takes the base
-// name of the path of its retrieval URI without its extension, as for a
-// document a reference loads: schemas/money.json gives Money, and a schema
-// under $defs inside it takes that name followed by its own, as
-// MoneyCurrency. Two documents giving one name is an error wrapping
-// ErrConflict naming both. A schema under $defs takes its name there. An object property takes the
+// opt.Option of the union, which takes the name followed by Value. The root
+// of each document of a layout takes the base name of the path of its
+// retrieval URI without its extension, as for a document a reference
+// loads: schemas/money.json gives Money, and a schema under $defs inside it
+// takes that name followed by its own, as MoneyCurrency. The documents of
+// a layout generate together, so a type takes that name in its own file
+// and wherever another document refers to it. Two documents of one package
+// giving one name is an error wrapping ErrConflict naming both. A schema under $defs takes its name
+// there. An object property takes the
 // name of its object
 // followed by its own name, items "Item" and additionalProperties "Value".
 // The wrapper of a member of a union takes the name of the union, an
@@ -582,9 +631,10 @@
 // embedded root keeps its $id, which resolves against the retrieval URI,
 // and takes the retrieval URI as $id when it has none. A key of $defs of
 // the root that is an absolute URI, or a URI reference whose path starts
-// with /, is taken for such a document. The types
-// of the schemas of every document land in the one generated file. The
-// root of a document takes the base name of the path of its retrieval URI
+// with /, is taken for such a document. The types of the schemas of every
+// document land in the one generated file, except in a layout, where each
+// document generates into its own file as Layouts describes. The root of a
+// document takes the base name of the path of its retrieval URI
 // without its extension, so https://example.com/schemas/money.json gives
 // Money, and a schema under $defs inside it takes that name followed by
 // its own, as MoneyCurrency. Two documents giving one name is an error

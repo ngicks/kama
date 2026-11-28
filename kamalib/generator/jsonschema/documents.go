@@ -12,12 +12,17 @@ import (
 	"go/token"
 	"io/fs"
 	"iter"
+	"maps"
 	"net/url"
 	"path"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/ngicks/opiter"
+	"golang.org/x/tools/go/packages"
 
 	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/pkg/jsonschema"
@@ -216,26 +221,34 @@ func remotes(p ProcParam) []Remote {
 		AppendSeq(slices.Clip(p.Remotes))
 }
 
-// outDirs returns the out_dir of each set, cleaned, each once and sorted.
-func outDirs(sets []DocumentSet) []string {
-	dirs := opiter.SlicesValues(sets).
-		Map(func(d DocumentSet) string { return path.Clean(d.OutDir) }).
-		Collect(slices.Sorted)
-
-	return slices.Compact(dirs)
+// matchesAny reports whether a pattern of globs matches file.
+func matchesAny(globs []string, file string) bool {
+	return slices.ContainsFunc(globs, func(g string) bool {
+		return pathglob.Matches(g, file)
+	})
 }
 
-// generateDocumentSets runs Generate on the files of the sets of documents
-// of in whose out_dir is dir, generating them into one file of the package
-// of dir as one collection of documents.
-func generateDocumentSets(
+// relative returns file relative to dir, and whether file lies under dir.
+func relative(dir, file string) (string, bool) {
+	if dir == "." {
+		return file, true
+	}
+
+	return strings.CutPrefix(file, dir+"/")
+}
+
+// generateDocuments runs Generate on the files the sets of documents of in
+// match, as one layout: each file generates into a file of its own in the
+// package of the directory its path maps to under the out_dir of its set.
+func generateDocuments(
 	ctx context.Context,
 	env base.Env,
 	in procIn,
-	dir string,
 ) iter.Seq2[base.Output, error] {
 	return func(yield func(base.Output, error) bool) {
-		files, err := setFiles(env, in.param.Documents, dir)
+		sets := in.param.Documents
+
+		files, err := documentFiles(env, sets)
 		if err != nil {
 			yield(nil, err)
 			return
@@ -245,45 +258,44 @@ func generateDocumentSets(
 			return
 		}
 
-		if err := checkSchemaFiles(env, in, dir); err != nil {
+		if err := checkLayoutDirs(env, in, files); err != nil {
 			yield(nil, err)
 			return
 		}
 
-		var (
-			name     string
-			patterns []string
+		root, err := layoutRoot(
+			env.Out,
+			files,
+			func(file string) string { return fileUri(sets, file) },
 		)
+		if err != nil {
+			yield(nil, err)
+			return
+		}
 
-		for _, d := range in.param.Documents {
-			if path.Clean(d.OutDir) == dir {
-				name = cmp.Or(name, d.Package)
-				patterns = append(patterns, d.Files...)
+		fileOf := func(uri string) (placement, bool, error) {
+			for _, f := range files {
+				if fileUri(sets, f) == uri {
+					pl, err := filePlacement(env, in, f)
+					return pl, true, err
+				}
 			}
+
+			return placement{}, false, nil
 		}
 
-		pkg, err := targetPackage(env.Out, dir, name)
-		if err != nil {
-			yield(nil, err)
-			return
-		}
-
-		uriOf := func(file string) string { return fileUri(in.param.Documents, dir, file) }
-
-		root, err := collection(env.Out, files, uriOf)
-		if err != nil {
-			yield(nil, err)
-			return
-		}
+		patterns := opiter.SlicesValues(sets).
+			FlatMap(func(d DocumentSet) iter.Seq[string] { return slices.Values(d.Files) }).
+			CollectSlice()
 
 		for out, err := range Generate(ctx, env, Input{Doc: root, Options: Options{
-			Package:       pkg,
 			Schema:        strings.Join(patterns, " "),
-			Dir:           dir,
 			Load:          remoteLoader(env.Out, remotes(in.param)),
 			AssertFormats: in.param.AssertFormats,
 			Validate:      in.param.Validate,
-			Collection:    true,
+			place: layoutPlace(
+				fileOf, func(uri string) error { return unmatched(sets, uri) }, sourceFile,
+			),
 		}}) {
 			if !yield(out, err) {
 				return
@@ -292,17 +304,13 @@ func generateDocumentSets(
 	}
 }
 
-// setFiles returns the files the sets of documents of out_dir dir match,
-// sorted, warning about each pattern matching none. A file of no Dir of
-// its set, or matched by two sets, is an error.
-func setFiles(env base.Env, sets []DocumentSet, dir string) ([]string, error) {
+// documentFiles returns the files the sets of documents match, sorted,
+// warning about each pattern matching none. A file outside the dir of its
+// set, or matched by two sets, is an error.
+func documentFiles(env base.Env, sets []DocumentSet) ([]string, error) {
 	owner := map[string]int{}
 
 	for i, d := range sets {
-		if path.Clean(d.OutDir) != dir {
-			continue
-		}
-
 		for _, g := range d.Files {
 			matched, err := pathglob.Match(env.Out, g)
 			if err != nil {
@@ -316,8 +324,11 @@ func setFiles(env base.Env, sets []DocumentSet, dir string) ([]string, error) {
 			for _, f := range matched {
 				if j, ok := owner[f]; ok && j != i {
 					return nil, fmt.Errorf(
-						"%w: documents %d and %d both match %s and generate into %s",
-						ErrOptions, j, i, f, dir,
+						"%w: documents %d and %d both match %s",
+						ErrOptions,
+						j,
+						i,
+						f,
 					)
 				}
 
@@ -337,36 +348,245 @@ func setFiles(env base.Env, sets []DocumentSet, dir string) ([]string, error) {
 		CollectSlice(), nil
 }
 
-// fileUri returns the retrieval URI of file, which the set of documents of
-// out_dir dir matching it maps.
-func fileUri(sets []DocumentSet, dir, file string) string {
+// setOf returns the set of documents matching file, which documentFiles
+// found.
+func setOf(sets []DocumentSet, file string) DocumentSet {
 	for _, d := range sets {
-		if path.Clean(d.OutDir) != dir || !matchesAny(d.Files, file) {
+		if _, inside := relative(setDir(d), file); inside && matchesAny(d.Files, file) {
+			return d
+		}
+	}
+
+	return DocumentSet{}
+}
+
+// fileUri returns the retrieval URI of file, which its set of documents
+// maps.
+func fileUri(sets []DocumentSet, file string) string {
+	d := setOf(sets, file)
+	rest, _ := relative(setDir(d), file)
+
+	return setUri(d) + rest
+}
+
+// fileDir returns the directory the declarations of file go to: the
+// directory of file relative to the dir of its set, under the out_dir of
+// the set.
+func fileDir(sets []DocumentSet, file string) string {
+	d := setOf(sets, file)
+	rest, _ := relative(setDir(d), file)
+
+	return path.Join(path.Clean(d.OutDir), path.Dir(rest))
+}
+
+// filePlacement returns the placement of file, a file the sets of
+// documents of in match: the file named after the base name of file in
+// the directory fileDir tells.
+func filePlacement(env base.Env, in procIn, file string) (placement, error) {
+	dir := fileDir(in.param.Documents, file)
+
+	name, err := dirPackage(env.Out, in.param.Documents, dir)
+	if err != nil {
+		return placement{}, err
+	}
+
+	importPath, err := packagePath(env.Out, in, dir)
+	if err != nil {
+		return placement{}, err
+	}
+
+	return placement{
+		File:    sourceFile(dir, stem(file)),
+		Package: name,
+		Path:    importPath,
+		Schema:  file,
+	}, nil
+}
+
+// sourceFile returns the generated file of the declarations of the schema
+// file of the base name stem without its extension in dir.
+func sourceFile(dir, stem string) string {
+	return filepath.ToSlash(naming.SourceFile(path.Join(dir, stem+".go")))
+}
+
+// stem returns the base name of the path p without its extension.
+func stem(p string) string {
+	base := path.Base(p)
+	return strings.TrimSuffix(base, path.Ext(base))
+}
+
+// unmatched reports uri, the retrieval URI of a document a reference
+// loaded, when it names a file under the dir of a set of documents that
+// no pattern of the files of the set matches. Generating such a file at
+// the place it would take silently would widen a set beyond what it
+// names.
+func unmatched(sets []DocumentSet, uri string) error {
+	for i, d := range sets {
+		if rest, ok := strings.CutPrefix(uri, setUri(d)); ok {
+			return fmt.Errorf(
+				"%w: a document refers to %s, the file %s under the dir %s of documents %d, "+
+					"which no pattern of its files matches; widen the files of documents %d",
+				ErrOptions, uri, path.Join(setDir(d), rest), setDir(d), i, i,
+			)
+		}
+	}
+
+	return nil
+}
+
+// layoutPlace returns the Options.place of a layout. fileOf gives the
+// placement of the document of a file the layout matches, and false for
+// another document, which a reference loaded. check reports such a
+// document the layout must not take. Such a document is placed in the one
+// package whose documents refer to it, directly or through other such
+// documents, in the file goFile names after the base name of the path of
+// its URI in the directory of that package.
+func layoutPlace(
+	fileOf func(uri string) (placement, bool, error),
+	check func(uri string) error,
+	goFile func(dir, stem string) string,
+) func(doc *jsonschema.Schema, uri string) (placement, error) {
+	var place func(doc *jsonschema.Schema, uri string, seen []string) (map[string]placement, error)
+
+	place = func(doc *jsonschema.Schema, uri string, seen []string) (map[string]placement, error) {
+		if pl, ok, err := fileOf(uri); ok || err != nil {
+			return map[string]placement{pl.Path: pl}, err
+		}
+
+		if err := check(uri); err != nil {
+			return nil, err
+		}
+
+		pkgs := map[string]placement{}
+
+		for _, from := range referrers(doc, uri) {
+			if slices.Contains(seen, from) {
+				continue
+			}
+
+			more, err := place(doc, from, append(seen, uri))
+			if err != nil {
+				return nil, err
+			}
+
+			maps.Copy(pkgs, more)
+		}
+
+		return pkgs, nil
+	}
+
+	return func(doc *jsonschema.Schema, uri string) (placement, error) {
+		pkgs, err := place(doc, uri, nil)
+		if err != nil {
+			return placement{}, err
+		}
+
+		if pl, ok, _ := fileOf(uri); ok {
+			return pl, nil
+		}
+
+		if len(pkgs) != 1 {
+			dirs := opiter.WrapSeq2(opiter.MapsSorted(pkgs)).
+				OmitF().
+				Map(func(pl placement) string { return path.Dir(pl.File) }).
+				CollectSlice()
+
+			return placement{}, fmt.Errorf(
+				"%w: the documents of %s refer to %s, which no set of the documents param "+
+					"matches; add a set of documents matching its file",
+				ErrOptions, listText(dirs), uri,
+			)
+		}
+
+		var pl placement
+		for _, p := range pkgs {
+			pl = p
+		}
+
+		u, _ := url.Parse(uri)
+
+		return placement{
+			File:    goFile(path.Dir(pl.File), stem(u.Path)),
+			Package: pl.Package,
+			Path:    pl.Path,
+			Schema:  uri,
+		}, nil
+	}
+}
+
+// referrers returns the keys of the other documents of doc holding a
+// reference to a schema of the document of the key uri, sorted, each once.
+func referrers(doc *jsonschema.Schema, uri string) []string {
+	var out []string
+
+	for ptr, s := range schemas(doc) {
+		from := ownerDocument(ptr)
+		if s == nil || from == uri || slices.Contains(out, from) {
 			continue
 		}
 
-		rest, _ := relative(setDir(d), file)
+		for _, kw := range []string{"$ref", "$dynamicRef"} {
+			if _, ok := refOf(s, kw); !ok {
+				continue
+			}
 
-		return setUri(d) + rest
+			if target, err := refTargetOf(
+				doc,
+				ptr,
+				kw,
+			); err == nil &&
+				ownerDocument(target) == uri {
+				out = append(out, from)
+				break
+			}
+		}
 	}
 
-	return "/" + file
+	slices.Sort(out)
+
+	return out
 }
 
-// matchesAny reports whether a pattern of globs matches file.
-func matchesAny(globs []string, file string) bool {
-	return slices.ContainsFunc(globs, func(g string) bool {
-		return pathglob.Matches(g, file)
-	})
-}
+// checkLayoutDirs reports a loaded package of in in a directory the files
+// generate into that has a schema file, which generates into the
+// directory too, and a directory whose package name dirPackage cannot
+// give.
+func checkLayoutDirs(env base.Env, in procIn, files []string) error {
+	dirs := opiter.SlicesValues(files).
+		Map(func(f string) string { return fileDir(in.param.Documents, f) }).
+		Collect(slices.Sorted)
+	dirs = slices.Compact(dirs)
 
-// relative returns file relative to dir, and whether file lies under dir.
-func relative(dir, file string) (string, bool) {
-	if dir == "." {
-		return file, true
+	for _, dir := range dirs {
+		if err := checkSchemaFiles(env, in, dir); err != nil {
+			return err
+		}
+
+		name, err := dirPackage(env.Out, in.param.Documents, dir)
+		if err != nil {
+			return err
+		}
+
+		if !derived(env.Out, in.param.Documents, dir) {
+			continue
+		}
+
+		for _, other := range dirs {
+			if other == dir || path.Dir(other) != path.Dir(dir) {
+				continue
+			}
+
+			if n, err := dirPackage(env.Out, in.param.Documents, other); err == nil && n == name {
+				return fmt.Errorf(
+					"%w: the package name %q derived from %s collides with that of %s; "+
+						"rename one of the directories",
+					ErrOptions, name, dir, other,
+				)
+			}
+		}
 	}
 
-	return strings.CutPrefix(file, dir+"/")
+	return nil
 }
 
 // checkSchemaFiles reports a package of in in dir that has a schema file,
@@ -394,10 +614,10 @@ func checkSchemaFiles(env base.Env, in procIn, dir string) error {
 	return nil
 }
 
-// collection returns the collection of documents of files of fsys, each
-// embedded under $defs of the root, keyed by the retrieval URI uriOf gives
-// it, in the order of files.
-func collection(
+// layoutRoot returns the root of a layout: the documents of files of fsys,
+// each embedded under $defs, keyed by the retrieval URI uriOf gives it, in
+// the order of files. The root holds nothing else and declares no type.
+func layoutRoot(
 	fsys fs.FS,
 	files []string,
 	uriOf func(file string) string,
@@ -409,11 +629,7 @@ func collection(
 		uri := uriOf(f)
 		if prev, ok := known[uri]; ok {
 			return nil, fmt.Errorf(
-				"%w: %s and %s both have the retrieval URI %q",
-				ErrOptions,
-				prev,
-				f,
-				uri,
+				"%w: %s and %s both have the retrieval URI %q", ErrOptions, prev, f, uri,
 			)
 		}
 
@@ -448,41 +664,22 @@ func collection(
 	return root, nil
 }
 
-// targetPackage returns the name of the package of dir of fsys that a
-// collection generates into: the name the Go files of dir written by hand
-// declare, which name must equal when it is set, or else name, or else the
-// base name of dir. Test files and generated files, as ast.IsGenerated
-// tells, do not count, so that a package the proc created takes a changed
-// name on the next run.
-func targetPackage(fsys fs.FS, dir, name string) (string, error) {
-	entries, err := fs.ReadDir(fsys, dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("jsonschema: %w", err)
+// dirPackage returns the name of the package of dir of fsys that the files
+// of the sets of documents generate into. The Go files of dir written by
+// hand decide it. Otherwise an out_dir of a set takes the package of the
+// set, or else its base name, and another directory takes its base name
+// when that is a package name, or else the name derivedName gives.
+func dirPackage(fsys fs.FS, sets []DocumentSet, dir string) (string, error) {
+	declared, err := declaredPackages(fsys, dir)
+	if err != nil {
+		return "", err
 	}
 
-	var declared []string
+	name, isOut := "", false
 
-	for _, e := range entries {
-		if e.IsDir() || path.Ext(e.Name()) != ".go" || strings.HasSuffix(e.Name(), "_test.go") {
-			continue
-		}
-
-		file := path.Join(dir, e.Name())
-
-		src, err := fs.ReadFile(fsys, file)
-		if err != nil {
-			return "", fmt.Errorf("jsonschema: %w", err)
-		}
-
-		f, err := parser.ParseFile(
-			token.NewFileSet(), file, src, parser.PackageClauseOnly|parser.ParseComments,
-		)
-		if err != nil {
-			return "", fmt.Errorf("jsonschema: %w", err)
-		}
-
-		if !ast.IsGenerated(f) && !slices.Contains(declared, f.Name.Name) {
-			declared = append(declared, f.Name.Name)
+	for _, d := range sets {
+		if path.Clean(d.OutDir) == dir {
+			name, isOut = cmp.Or(name, d.Package), true
 		}
 	}
 
@@ -500,13 +697,157 @@ func targetPackage(fsys fs.FS, dir, name string) (string, error) {
 		return declared[0], nil
 	case name != "":
 		return name, nil
-	}
-
-	if err := checkPackage(path.Base(dir)); err != nil {
+	case checkPackage(path.Base(dir)) == nil:
+		return path.Base(dir), nil
+	case isOut:
 		return "", fmt.Errorf(
 			"%w: the base name of %s is no package name; set package", ErrOptions, dir,
 		)
 	}
 
-	return path.Base(dir), nil
+	return derivedName(dir)
+}
+
+// derived reports whether the package of dir takes the name derivedName
+// gives.
+func derived(fsys fs.FS, sets []DocumentSet, dir string) bool {
+	declared, err := declaredPackages(fsys, dir)
+	if err != nil || len(declared) > 0 || checkPackage(path.Base(dir)) == nil {
+		return false
+	}
+
+	return !slices.ContainsFunc(
+		sets,
+		func(d DocumentSet) bool { return path.Clean(d.OutDir) == dir },
+	)
+}
+
+// derivedName returns the base name of dir without the characters an
+// identifier cannot hold, as my-types gives mytypes and v1.2 gives v12. A
+// result that is empty, starts with a digit or is a keyword is an error.
+func derivedName(dir string) (string, error) {
+	name := strings.Map(func(r rune) rune {
+		if r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+
+		return -1
+	}, path.Base(dir))
+
+	if err := checkPackage(name); err != nil {
+		return "", fmt.Errorf(
+			"%w: %s gives no package name; rename the directory", ErrOptions, dir,
+		)
+	}
+
+	return name, nil
+}
+
+// declaredPackages returns the names of the packages the Go files of dir
+// of fsys written by hand declare, each once. Test files and generated
+// files, as ast.IsGenerated tells, do not count, so that a package the
+// proc created takes a changed name on the next run.
+func declaredPackages(fsys fs.FS, dir string) ([]string, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("jsonschema: %w", err)
+	}
+
+	var declared []string
+
+	for _, e := range entries {
+		if e.IsDir() || path.Ext(e.Name()) != ".go" || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+
+		file := path.Join(dir, e.Name())
+
+		src, err := fs.ReadFile(fsys, file)
+		if err != nil {
+			return nil, fmt.Errorf("jsonschema: %w", err)
+		}
+
+		f, err := parser.ParseFile(
+			token.NewFileSet(), file, src, parser.PackageClauseOnly|parser.ParseComments,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("jsonschema: %w", err)
+		}
+
+		if !ast.IsGenerated(f) && !slices.Contains(declared, f.Name.Name) {
+			declared = append(declared, f.Name.Name)
+		}
+	}
+
+	return declared, nil
+}
+
+// packagePath returns the import path of the package of dir: the path of
+// the module holding dir joined with the path of dir in the module. The
+// module of a loaded package of in whose directory is the nearest one
+// above dir holds it, or else the go.mod of fsys nearest above dir.
+func packagePath(fsys fs.FS, in procIn, dir string) (string, error) {
+	abs := filepath.Join(in.root, filepath.FromSlash(dir))
+
+	var mod *packages.Module
+
+	packages.Visit(in.pkgs, nil, func(p *packages.Package) {
+		m := p.Module
+		if m == nil || m.Dir == "" || mod != nil && len(m.Dir) <= len(mod.Dir) {
+			return
+		}
+
+		if rel, err := filepath.Rel(m.Dir, abs); err == nil && filepath.IsLocal(rel) {
+			mod = m
+		}
+	})
+
+	if mod != nil {
+		rel, _ := filepath.Rel(mod.Dir, abs)
+		return path.Join(mod.Path, filepath.ToSlash(rel)), nil
+	}
+
+	for d := dir; ; d = path.Dir(d) {
+		src, err := fs.ReadFile(fsys, path.Join(d, "go.mod"))
+		if err == nil {
+			if m := modulePath(src); m != "" && d == dir {
+				return m, nil
+			} else if m != "" {
+				rel, _ := relative(d, dir)
+				return path.Join(m, rel), nil
+			}
+		}
+
+		if d == "." {
+			break
+		}
+	}
+
+	return "", fmt.Errorf(
+		"%w: no module holds %s: no loaded package lies in a module above it, and no go.mod "+
+			"lies above it in the out",
+		ErrOptions, dir,
+	)
+}
+
+// modulePath returns the path the module directive of the go.mod src
+// declares, or "".
+func modulePath(src []byte) string {
+	for line := range strings.Lines(string(src)) {
+		rest, ok := strings.CutPrefix(strings.TrimSpace(line), "module")
+		if !ok || rest == "" || rest[0] != ' ' && rest[0] != '\t' {
+			continue
+		}
+
+		rest, _, _ = strings.Cut(strings.TrimSpace(rest), "//")
+		rest = strings.TrimSpace(rest)
+
+		if p, err := strconv.Unquote(rest); err == nil {
+			return p
+		}
+
+		return rest
+	}
+
+	return ""
 }

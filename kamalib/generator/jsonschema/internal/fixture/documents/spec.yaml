@@ -14,8 +14,9 @@ steps:
     in: load
     out: root
     param:
-      # The files of schemas generate into the package of gen, which holds
-      # no Go file written by hand. The files are known by the URLs under
+      # The files of schemas generate into the packages of the same tree
+      # under gen, a Go file for each, and gen holds no Go file written by
+      # hand. The files are known by the URLs under
       # https://example.com/schemas/, so a reference to such a URL reads
       # the file of schemas.
       documents:
@@ -24,8 +25,8 @@ steps:
           uri: https://example.com/schemas/
   # The generated decoders call the Validate methods validate.generate
   # writes from the generated types.
-  # The default pattern ./... takes up gen, which the overlay holds alone
-  # on the first run.
+  # The default pattern ./... takes up the packages under gen, which the
+  # overlay holds alone on the first run.
   load_generated:
     proc: packages.load
     in: root

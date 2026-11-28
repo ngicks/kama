@@ -81,7 +81,7 @@ func check(doc *jsonschema.Schema, opts Options) error {
 		}
 	}
 
-	if !opts.Collection {
+	if opts.place == nil {
 		if _, err := typeName(doc, opts, ""); err != nil {
 			errs = append(errs, err)
 		}
@@ -101,7 +101,7 @@ func check(doc *jsonschema.Schema, opts Options) error {
 // checkTypes spells every Go type the declarations of doc spell, so that a
 // schema with no Go type is reported before rendering starts.
 func checkTypes(doc *jsonschema.Schema, opts Options) error {
-	imports, err := newImports(opts.Package)
+	imports, err := newImports(doc, opts, "", opts.Package)
 	if err != nil {
 		return err
 	}
@@ -540,15 +540,26 @@ func checkProperties(ptr string, s *jsonschema.Schema) []error {
 	return errs
 }
 
-// checkNames reports the Go names that collide: two declarations of the
+// checkNames reports the Go names that collide: two declarations of one
 // package, two fields of a struct or of its wire struct, or a field and a
 // method.
 func checkNames(doc *jsonschema.Schema, opts Options) error {
 	var errs []error
 
-	declared := map[string]string{}
+	// declared holds the names of each package by its import path.
+	declared := map[string]map[string]string{}
 	declare := func(name, at string) {
-		if first, ok := declared[name]; ok {
+		pkg, err := packageOf(doc, opts, at)
+		if err != nil {
+			errs = append(errs, err)
+			return
+		}
+
+		if declared[pkg] == nil {
+			declared[pkg] = map[string]string{}
+		}
+
+		if first, ok := declared[pkg][name]; ok {
 			errs = append(errs, fmt.Errorf(
 				"%w: #%s and #%s both give the Go name %s", ErrConflict, first, at, name,
 			))
@@ -556,7 +567,7 @@ func checkNames(doc *jsonschema.Schema, opts Options) error {
 			return
 		}
 
-		declared[name] = at
+		declared[pkg][name] = at
 	}
 
 	if definesRoot(doc, opts) {
