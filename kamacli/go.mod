@@ -6,11 +6,10 @@ require (
 	github.com/ngicks/go-common/atomicsignal v0.0.2
 	github.com/ngicks/go-common/contextkey v0.3.0
 	github.com/ngicks/go-common/exver v1.2.0
-	github.com/ngicks/kama/kamalib v0.0.0
+	github.com/ngicks/kama/kamalib v0.0.0-20261129041823-c8a0d6a2eae0
 	github.com/ngicks/opiter v0.0.0-20261125032700-03a99644b6ce
 	github.com/ngicks/option v0.0.5
 	github.com/spf13/cobra v1.10.2
-	golang.org/x/tools v0.52.0
 	gotest.tools/v3 v3.5.2
 )
 
@@ -32,10 +31,5 @@ require (
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
-)
-
-// The library modules live next to this one and are not released.
-replace (
-	github.com/ngicks/kama/kamalib => ../kamalib
-	github.com/ngicks/kama/kamaruntime => ../kamaruntime
+	golang.org/x/tools v0.52.0 // indirect
 )
