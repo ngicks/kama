@@ -320,7 +320,9 @@ func TestRunRegeneratesRenamedField(t *testing.T) {
 		"module example.com/m",
 		1,
 	)
-	gomod = strings.Replace(gomod, "=> ../kamaruntime", "=> "+runtime, 1)
+	// The copy must build against the kamaruntime of this tree, not the
+	// version go.mod pins, which may lag behind it.
+	gomod += "\nreplace github.com/ngicks/kama/kamaruntime => " + runtime + "\n"
 
 	sum, err := os.ReadFile("../go.sum")
 	assert.NilError(t, err)

@@ -8,7 +8,7 @@ require (
 	github.com/ngicks/go-common/exver v1.2.0
 	github.com/ngicks/go-fsys-helper/vroot v0.0.2
 	github.com/ngicks/go-fsys-helper/vroot-adapter/overlayfs v0.0.0-20261115192526-4e496cb4e8cc
-	github.com/ngicks/kama/kamaruntime v0.0.0
+	github.com/ngicks/kama/kamaruntime v0.0.0-20261128183000-0391ced116ed
 	github.com/ngicks/opiter v0.0.0-20261125032700-03a99644b6ce
 	github.com/ngicks/option v0.0.5
 	github.com/pelletier/go-toml/v2 v2.4.3
@@ -29,6 +29,3 @@ require (
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 )
-
-// The runtime module lives next to this one and is not released.
-replace github.com/ngicks/kama/kamaruntime => ../kamaruntime
