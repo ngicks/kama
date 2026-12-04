@@ -39,6 +39,13 @@ vet:
 
 check: fmt lint vet test
 
+# Bump the version of kamalib, then of kamacli, with kama bump-libver. Each
+# run commits, tags and pushes on its own. args go to both runs, as in
+# `just bump-libver --release` or `just bump-libver --dry-run --target minor`.
+bump-libver *args: work
+    go run ./kamacli/cmd/kama bump-libver {{args}} kamalib
+    go run ./kamacli/cmd/kama bump-libver {{args}} kamacli
+
 # Generate the JSON-Schema-Test-Suite groups as ignored fixtures and check them.
 test-jsonschema-suite:
     cd kamalib && KAMA_JSONSCHEMA_SUITE=1 go test -count=1 -run TestSuiteBehavior ./generator/jsonschema/
