@@ -5,7 +5,9 @@
 //	kama run [spec]                       run a workflow spec
 //	kama bump-libver [flags] [<module>]   cut a release of a Go module
 //	kama config [--format tmpl]           print the resolved configuration
-//	kama version                          print the version
+//	kama version                          print the versions of kamacli and
+//	                                      kamalib, the Go version and the
+//	                                      build flags
 //
 // The global flags are -C/--chdir, --config, --log and --log-level.
 //

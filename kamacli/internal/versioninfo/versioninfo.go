@@ -6,7 +6,10 @@
 // ReadVersionInfo to get the full picture.
 package versioninfo
 
-import "runtime/debug"
+import (
+	"runtime/debug"
+	"strings"
+)
 
 // Info is the combined version + build descriptor returned by ReadVersionInfo.
 //
@@ -18,6 +21,11 @@ type Info struct {
 	CommitTime string // vcs.time
 	Modified   bool   // vcs.modified == "true"
 	GoVersion  string // bi.GoVersion (the toolchain that built the binary)
+	// BuildFlags are the build settings other than the vcs ones, in the
+	// order the build info lists them: the flags of go build, such as
+	// -ldflags and -tags, and the variables of the environment that affect
+	// the build, such as CGO_ENABLED and GOOS.
+	BuildFlags []debug.BuildSetting
 }
 
 // ReadVersionInfo combines version with the VCS / build info recorded by
@@ -33,13 +41,15 @@ func ReadVersionInfo(version string) Info {
 
 	info.GoVersion = bi.GoVersion
 	for _, s := range bi.Settings {
-		switch s.Key {
-		case "vcs.revision":
+		switch {
+		case s.Key == "vcs.revision":
 			info.Commit = s.Value
-		case "vcs.time":
+		case s.Key == "vcs.time":
 			info.CommitTime = s.Value
-		case "vcs.modified":
+		case s.Key == "vcs.modified":
 			info.Modified = s.Value == "true"
+		case !strings.HasPrefix(s.Key, "vcs"):
+			info.BuildFlags = append(info.BuildFlags, s)
 		}
 	}
 

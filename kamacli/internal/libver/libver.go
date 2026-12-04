@@ -10,11 +10,12 @@ package libver
 // and tags the release, then bumps it to the next development version. From
 // the repository root:
 //
-//	go run ./kamacli/cmd/kama bump-libver --release kamacli
+//	just bump-libver --release
 //
-// Edit by hand only when the release tool is unavailable (e.g. cherry-pick
-// of a release commit). The module carries no release helper of its own,
-// such as internal/cmd/release: kama bump-libver is the release tool.
+// bumps it together with the version of kamalib. Edit by hand only when the
+// release tool is unavailable (e.g. cherry-pick of a release commit). The
+// module carries no release helper of its own, such as internal/cmd/release:
+// kama bump-libver is the release tool.
 //
 //kama:textmod libver, format="ver"
 const Version = "v0.0.0-devel"
