@@ -114,7 +114,7 @@ the version, without requiring a clean work tree, and excludes --next.`,
 
 	// The flags of the config layer: runBumpLibver reads the ones set back
 	// through FromFlagSet. RegisterFlags keeps nothing of its receiver.
-	(&kama.BumpLibverConfigPartial{}).RegisterFlags(cmd.Flags())
+	(&kama.BumpLibverConfigPartial{}).RegisterFlags(cmd.Flags(), "")
 
 	_ = cmd.RegisterFlagCompletionFunc(
 		"target",
@@ -139,7 +139,7 @@ func runBumpLibver(
 	}
 
 	var fromFlags kama.BumpLibverConfigPartial
-	if err := fromFlags.FromFlagSet(cmd.Flags()); err != nil {
+	if err := fromFlags.FromFlagSet(cmd.Flags(), ""); err != nil {
 		return err
 	}
 

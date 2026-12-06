@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-27T07:27:20Z
+// generated: 2026-12-06T23:46:44Z
 
 package kama
 
@@ -127,25 +127,26 @@ func (p RunConfigPartial) ApplyTo(v RunConfig) RunConfig {
 }
 
 // RegisterFlags defines on f a flag for each field of p with a flag
-// option. Every flag defaults to the zero value; FromFlagSet reads the
-// flags back after f is parsed.
+// option. The name of a flag is prefix followed by the name of its option.
+// A flag gets its shorthand only when prefix is empty. Every flag defaults
+// to the zero value; FromFlagSet reads the flags back after f is parsed.
 //
 //kama:generated kama:partial
-func (p *RunConfigPartial) RegisterFlags(f PartialFlagSet) {
-	f.BoolP("allow-type-errors", "", false, "run steps on packages with type errors")
+func (p *RunConfigPartial) RegisterFlags(f PartialFlagSet, prefix string) {
+	f.BoolP(prefix+"allow-type-errors", "", false, "run steps on packages with type errors")
 }
 
 // FromFlagSet sets each field of p with a flag option to the value of
-// its flag when the flag was set on f. Other fields are left as they
-// are, so merging p onto another partial value keeps the fields of the
-// flags not set.
+// its flag when the flag was set on f. prefix is the prefix RegisterFlags
+// took. Other fields are left as they are, so merging p onto another
+// partial value keeps the fields of the flags not set.
 //
 //kama:generated kama:partial
-func (p *RunConfigPartial) FromFlagSet(f PartialFlagSet) error {
-	if f.Changed("allow-type-errors") {
-		v, err := f.GetBool("allow-type-errors")
+func (p *RunConfigPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
+	if f.Changed(prefix + "allow-type-errors") {
+		v, err := f.GetBool(prefix + "allow-type-errors")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "allow-type-errors", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"allow-type-errors", err)
 		}
 		p.AllowTypeErrors = und.Defined(v)
 	}
@@ -223,49 +224,50 @@ func (p BumpLibverConfigPartial) ApplyTo(v BumpLibverConfig) BumpLibverConfig {
 }
 
 // RegisterFlags defines on f a flag for each field of p with a flag
-// option. Every flag defaults to the zero value; FromFlagSet reads the
-// flags back after f is parsed.
+// option. The name of a flag is prefix followed by the name of its option.
+// A flag gets its shorthand only when prefix is empty. Every flag defaults
+// to the zero value; FromFlagSet reads the flags back after f is parsed.
 //
 //kama:generated kama:partial
-func (p *BumpLibverConfigPartial) RegisterFlags(f PartialFlagSet) {
-	f.StringP("id", "", "", "textmod id tagging the version (default libver)")
-	f.StringP("devel-suffix", "", "", "pre-release of a devel version (default devel)")
-	f.StringP("remote", "", "", "git remote to push to (default origin)")
-	f.BoolP("skip-push", "", false, "commit and tag locally but do not push")
+func (p *BumpLibverConfigPartial) RegisterFlags(f PartialFlagSet, prefix string) {
+	f.StringP(prefix+"id", "", "", "textmod id tagging the version (default libver)")
+	f.StringP(prefix+"devel-suffix", "", "", "pre-release of a devel version (default devel)")
+	f.StringP(prefix+"remote", "", "", "git remote to push to (default origin)")
+	f.BoolP(prefix+"skip-push", "", false, "commit and tag locally but do not push")
 }
 
 // FromFlagSet sets each field of p with a flag option to the value of
-// its flag when the flag was set on f. Other fields are left as they
-// are, so merging p onto another partial value keeps the fields of the
-// flags not set.
+// its flag when the flag was set on f. prefix is the prefix RegisterFlags
+// took. Other fields are left as they are, so merging p onto another
+// partial value keeps the fields of the flags not set.
 //
 //kama:generated kama:partial
-func (p *BumpLibverConfigPartial) FromFlagSet(f PartialFlagSet) error {
-	if f.Changed("id") {
-		v, err := f.GetString("id")
+func (p *BumpLibverConfigPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
+	if f.Changed(prefix + "id") {
+		v, err := f.GetString(prefix + "id")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "id", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"id", err)
 		}
 		p.Id = und.Defined(v)
 	}
-	if f.Changed("devel-suffix") {
-		v, err := f.GetString("devel-suffix")
+	if f.Changed(prefix + "devel-suffix") {
+		v, err := f.GetString(prefix + "devel-suffix")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "devel-suffix", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"devel-suffix", err)
 		}
 		p.DevelSuffix = und.Defined(v)
 	}
-	if f.Changed("remote") {
-		v, err := f.GetString("remote")
+	if f.Changed(prefix + "remote") {
+		v, err := f.GetString(prefix + "remote")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "remote", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"remote", err)
 		}
 		p.Remote = und.Defined(v)
 	}
-	if f.Changed("skip-push") {
-		v, err := f.GetBool("skip-push")
+	if f.Changed(prefix + "skip-push") {
+		v, err := f.GetBool(prefix + "skip-push")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "skip-push", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"skip-push", err)
 		}
 		p.SkipPush = und.Defined(v)
 	}
