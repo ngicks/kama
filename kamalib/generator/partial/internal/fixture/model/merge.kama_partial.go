@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-24T20:51:28Z
+// generated: 2026-12-06T23:19:18Z
 
 package model
 
@@ -106,25 +106,26 @@ func (p MergingPartial) ApplyTo(v Merging) Merging {
 }
 
 // RegisterFlags defines on f a flag for each field of p with a flag
-// option. Every flag defaults to the zero value; FromFlagSet reads the
-// flags back after f is parsed.
+// option. The name of a flag is prefix followed by the name of its option.
+// A flag gets its shorthand only when prefix is empty. Every flag defaults
+// to the zero value; FromFlagSet reads the flags back after f is parsed.
 //
 //kama:generated kama:partial
-func (p *MergingPartial) RegisterFlags(f PartialFlagSet) {
-	f.IntP("flagged", "", 0, "")
+func (p *MergingPartial) RegisterFlags(f PartialFlagSet, prefix string) {
+	f.IntP(prefix+"flagged", "", 0, "")
 }
 
 // FromFlagSet sets each field of p with a flag option to the value of
-// its flag when the flag was set on f. Other fields are left as they
-// are, so merging p onto another partial value keeps the fields of the
-// flags not set.
+// its flag when the flag was set on f. prefix is the prefix RegisterFlags
+// took. Other fields are left as they are, so merging p onto another
+// partial value keeps the fields of the flags not set.
 //
 //kama:generated kama:partial
-func (p *MergingPartial) FromFlagSet(f PartialFlagSet) error {
-	if f.Changed("flagged") {
-		v, err := f.GetInt("flagged")
+func (p *MergingPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
+	if f.Changed(prefix + "flagged") {
+		v, err := f.GetInt(prefix + "flagged")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "flagged", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"flagged", err)
 		}
 		p.Flagged = und.Defined(v)
 	}

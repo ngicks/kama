@@ -271,12 +271,45 @@ func TestFlagSetFile(t *testing.T) {
 	assert.Equal(
 		t,
 		fs["APartial.RegisterFlags"],
-		"func (p *APartial) RegisterFlags(f PartialFlagSet) {\n"+
-			"\tf.StringP(\"b\", \"\", \"\", \"\")\n}",
+		"func (p *APartial) RegisterFlags(f PartialFlagSet, prefix string) {\n"+
+			"\tf.StringP(prefix+\"b\", \"\", \"\", \"\")\n}",
 	)
 	assert.Assert(
 		t,
 		!strings.Contains(fs["APartial.FromFlagSet"], `"c"`),
+		fs["APartial.FromFlagSet"],
+	)
+}
+
+func TestFlagShorthandPrefix(t *testing.T) {
+	files := generated(t, map[string]string{
+		"a.go": "package x\n\nvar prefix, short, s int\n\n//kama:partial\ntype A struct {\n" +
+			"\t//kama:partial:flag name=\"b\", short=\"b\"\n\tB string\n" +
+			"\t//kama:partial:flag name=\"c\"\n\tC int\n}\n",
+	})
+
+	fs := funcs(t, files["a.kama_partial.go"])
+	assert.Equal(
+		t,
+		fs["APartial.RegisterFlags"],
+		"func (p *APartial) RegisterFlags(f PartialFlagSet, prefix2 string) {\n"+
+			"\tshort2 := func(s2 string) string {\n"+
+			"\t\tif prefix2 != \"\" {\n"+
+			"\t\t\treturn \"\"\n"+
+			"\t\t}\n"+
+			"\t\treturn s2\n"+
+			"\t}\n"+
+			"\tf.StringP(prefix2+\"b\", short2(\"b\"), \"\", \"\")\n"+
+			"\tf.IntP(prefix2+\"c\", \"\", 0, \"\")\n}",
+	)
+	assert.Assert(
+		t,
+		strings.HasPrefix(fs["APartial.FromFlagSet"],
+			"func (p *APartial) FromFlagSet(f PartialFlagSet, prefix2 string) error {\n"+
+				"\tif f.Changed(prefix2 + \"b\") {\n"+
+				"\t\tv, err := f.GetString(prefix2 + \"b\")\n"+
+				"\t\tif err != nil {\n"+
+				"\t\t\treturn fmt.Errorf(\"flag --%s: %w\", prefix2+\"b\", err)\n"),
 		fs["APartial.FromFlagSet"],
 	)
 }

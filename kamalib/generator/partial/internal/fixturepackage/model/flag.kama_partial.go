@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: "model/kama_partial.yaml"
-// generated: 2026-11-24T20:51:36Z
+// generated: 2026-12-06T23:19:25Z
 
 package model
 
@@ -181,176 +181,183 @@ func (p FlagsPartial) ApplyTo(v Flags) Flags {
 }
 
 // RegisterFlags defines on f a flag for each field of p with a flag
-// option. Every flag defaults to the zero value; FromFlagSet reads the
-// flags back after f is parsed.
+// option. The name of a flag is prefix followed by the name of its option.
+// A flag gets its shorthand only when prefix is empty. Every flag defaults
+// to the zero value; FromFlagSet reads the flags back after f is parsed.
 //
 //kama:generated kama:partial
-func (p *FlagsPartial) RegisterFlags(f PartialFlagSet) {
-	f.StringP("name", "n", "", "the name")
-	f.BoolP("verbose", "v", false, "")
-	f.IntP("count", "", 0, "")
-	f.Int64P("size", "", 0, "")
-	f.UintP("workers", "", 0, "")
-	f.Uint64P("limit", "", 0, "")
-	f.Float64P("ratio", "", 0, "")
-	f.DurationP("timeout", "t", 0, "time to wait")
-	f.StringSliceP("tag", "", nil, "")
-	f.StringToStringP("label", "", nil, "")
-	f.StringP("level", "l", "", "")
-	f.StringP("since", "", "", "")
-	f.StringP("mode", "", "", "")
-	f.StringSliceP("host", "", nil, "")
-	f.IntP("retry", "", 0, "")
-	f.StringP("nick", "", "", "")
-	f.IntP("port", "", 0, "")
-	f.StringP("min-level", "", "", "")
+func (p *FlagsPartial) RegisterFlags(f PartialFlagSet, prefix string) {
+	short := func(s string) string {
+		if prefix != "" {
+			return ""
+		}
+		return s
+	}
+	f.StringP(prefix+"name", short("n"), "", "the name")
+	f.BoolP(prefix+"verbose", short("v"), false, "")
+	f.IntP(prefix+"count", "", 0, "")
+	f.Int64P(prefix+"size", "", 0, "")
+	f.UintP(prefix+"workers", "", 0, "")
+	f.Uint64P(prefix+"limit", "", 0, "")
+	f.Float64P(prefix+"ratio", "", 0, "")
+	f.DurationP(prefix+"timeout", short("t"), 0, "time to wait")
+	f.StringSliceP(prefix+"tag", "", nil, "")
+	f.StringToStringP(prefix+"label", "", nil, "")
+	f.StringP(prefix+"level", short("l"), "", "")
+	f.StringP(prefix+"since", "", "", "")
+	f.StringP(prefix+"mode", "", "", "")
+	f.StringSliceP(prefix+"host", "", nil, "")
+	f.IntP(prefix+"retry", "", 0, "")
+	f.StringP(prefix+"nick", "", "", "")
+	f.IntP(prefix+"port", "", 0, "")
+	f.StringP(prefix+"min-level", "", "", "")
 }
 
 // FromFlagSet sets each field of p with a flag option to the value of
-// its flag when the flag was set on f. Other fields are left as they
-// are, so merging p onto another partial value keeps the fields of the
-// flags not set.
+// its flag when the flag was set on f. prefix is the prefix RegisterFlags
+// took. Other fields are left as they are, so merging p onto another
+// partial value keeps the fields of the flags not set.
 //
 //kama:generated kama:partial
-func (p *FlagsPartial) FromFlagSet(f PartialFlagSet) error {
-	if f.Changed("name") {
-		v, err := f.GetString("name")
+func (p *FlagsPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
+	if f.Changed(prefix + "name") {
+		v, err := f.GetString(prefix + "name")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "name", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"name", err)
 		}
 		p.Name = und.Defined(v)
 	}
-	if f.Changed("verbose") {
-		v, err := f.GetBool("verbose")
+	if f.Changed(prefix + "verbose") {
+		v, err := f.GetBool(prefix + "verbose")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "verbose", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"verbose", err)
 		}
 		p.Verbose = und.Defined(v)
 	}
-	if f.Changed("count") {
-		v, err := f.GetInt("count")
+	if f.Changed(prefix + "count") {
+		v, err := f.GetInt(prefix + "count")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "count", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"count", err)
 		}
 		p.Count = und.Defined(v)
 	}
-	if f.Changed("size") {
-		v, err := f.GetInt64("size")
+	if f.Changed(prefix + "size") {
+		v, err := f.GetInt64(prefix + "size")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "size", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"size", err)
 		}
 		p.Size = und.Defined(v)
 	}
-	if f.Changed("workers") {
-		v, err := f.GetUint("workers")
+	if f.Changed(prefix + "workers") {
+		v, err := f.GetUint(prefix + "workers")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "workers", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"workers", err)
 		}
 		p.Workers = und.Defined(v)
 	}
-	if f.Changed("limit") {
-		v, err := f.GetUint64("limit")
+	if f.Changed(prefix + "limit") {
+		v, err := f.GetUint64(prefix + "limit")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "limit", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"limit", err)
 		}
 		p.Limit = und.Defined(v)
 	}
-	if f.Changed("ratio") {
-		v, err := f.GetFloat64("ratio")
+	if f.Changed(prefix + "ratio") {
+		v, err := f.GetFloat64(prefix + "ratio")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "ratio", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"ratio", err)
 		}
 		p.Ratio = und.Defined(v)
 	}
-	if f.Changed("timeout") {
-		v, err := f.GetDuration("timeout")
+	if f.Changed(prefix + "timeout") {
+		v, err := f.GetDuration(prefix + "timeout")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "timeout", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"timeout", err)
 		}
 		p.Timeout = und.Defined(v)
 	}
-	if f.Changed("tag") {
-		v, err := f.GetStringSlice("tag")
+	if f.Changed(prefix + "tag") {
+		v, err := f.GetStringSlice(prefix + "tag")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "tag", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"tag", err)
 		}
 		p.Tags = und.Defined(v)
 	}
-	if f.Changed("label") {
-		v, err := f.GetStringToString("label")
+	if f.Changed(prefix + "label") {
+		v, err := f.GetStringToString(prefix + "label")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "label", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"label", err)
 		}
 		p.Labels = und.Defined(v)
 	}
-	if f.Changed("level") {
-		v, err := f.GetString("level")
+	if f.Changed(prefix + "level") {
+		v, err := f.GetString(prefix + "level")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "level", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"level", err)
 		}
 		var x LogLevel
 		err = x.UnmarshalText([]byte(v))
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "level", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"level", err)
 		}
 		p.Level = und.Defined(x)
 	}
-	if f.Changed("since") {
-		v, err := f.GetString("since")
+	if f.Changed(prefix + "since") {
+		v, err := f.GetString(prefix + "since")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "since", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"since", err)
 		}
 		var x time.Time
 		err = x.UnmarshalText([]byte(v))
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "since", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"since", err)
 		}
 		p.Since = und.Defined(x)
 	}
-	if f.Changed("mode") {
-		v, err := f.GetString("mode")
+	if f.Changed(prefix + "mode") {
+		v, err := f.GetString(prefix + "mode")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "mode", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"mode", err)
 		}
 		p.Mode = und.Defined(Mode(v))
 	}
-	if f.Changed("host") {
-		v, err := f.GetStringSlice("host")
+	if f.Changed(prefix + "host") {
+		v, err := f.GetStringSlice(prefix + "host")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "host", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"host", err)
 		}
 		p.Hosts = und.Defined(Hosts(v))
 	}
-	if f.Changed("retry") {
-		v, err := f.GetInt("retry")
+	if f.Changed(prefix + "retry") {
+		v, err := f.GetInt(prefix + "retry")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "retry", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"retry", err)
 		}
 		p.Retry = und.Defined(v)
 	}
-	if f.Changed("nick") {
-		v, err := f.GetString("nick")
+	if f.Changed(prefix + "nick") {
+		v, err := f.GetString(prefix + "nick")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "nick", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"nick", err)
 		}
 		p.Nick = und.Defined(v)
 	}
-	if f.Changed("port") {
-		v, err := f.GetInt("port")
+	if f.Changed(prefix + "port") {
+		v, err := f.GetInt(prefix + "port")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "port", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"port", err)
 		}
 		p.Port = und.Defined(v)
 	}
-	if f.Changed("min-level") {
-		v, err := f.GetString("min-level")
+	if f.Changed(prefix + "min-level") {
+		v, err := f.GetString(prefix + "min-level")
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "min-level", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"min-level", err)
 		}
 		var x LogLevel
 		err = x.UnmarshalText([]byte(v))
 		if err != nil {
-			return fmt.Errorf("flag --%s: %w", "min-level", err)
+			return fmt.Errorf("flag --%s: %w", prefix+"min-level", err)
 		}
 		p.MinLevel = und.Defined(x)
 	}

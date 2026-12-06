@@ -20,9 +20,9 @@ func parseFlags(t *testing.T, args ...string) (model.FlagsPartial, error) {
 	fs := pflag.NewFlagSet("x", pflag.ContinueOnError)
 
 	var p model.FlagsPartial
-	p.RegisterFlags(fs)
+	p.RegisterFlags(fs, "")
 	assert.NilError(t, fs.Parse(args))
-	err := p.FromFlagSet(fs)
+	err := p.FromFlagSet(fs, "")
 
 	return p, err
 }
@@ -100,15 +100,74 @@ func TestFromFlagSetKeepsFields(t *testing.T) {
 		Verbose:   und.Null[bool](),
 		Unflagged: und.Defined("u"),
 	}
-	p.RegisterFlags(fs)
+	p.RegisterFlags(fs, "")
 	assert.NilError(t, fs.Parse([]string{"--count", "5"}))
-	assert.NilError(t, p.FromFlagSet(fs))
+	assert.NilError(t, p.FromFlagSet(fs, ""))
 	equal(t, p, model.FlagsPartial{
 		Name:      und.Defined("base"),
 		Count:     und.Defined(5),
 		Verbose:   und.Null[bool](),
 		Unflagged: und.Defined("u"),
 	})
+}
+
+func TestFlagsPrefixTwice(t *testing.T) {
+	fs := pflag.NewFlagSet("x", pflag.ContinueOnError)
+
+	var src, dest model.FlagsPartial
+	src.RegisterFlags(fs, "src-")
+	dest.RegisterFlags(fs, "dest-")
+	assert.NilError(t, fs.Parse([]string{
+		"--src-name", "a", "--src-count", "1",
+		"--dest-name", "b", "--dest-verbose", "--dest-level", "info",
+	}))
+	assert.NilError(t, src.FromFlagSet(fs, "src-"))
+	assert.NilError(t, dest.FromFlagSet(fs, "dest-"))
+
+	equal(t, src, model.FlagsPartial{Name: und.Defined("a"), Count: und.Defined(1)})
+	equal(t, dest, model.FlagsPartial{
+		Name:    und.Defined("b"),
+		Verbose: und.Defined(true),
+		Level:   und.Defined(model.LogLevelInfo),
+	})
+}
+
+func TestFlagsPrefixShorthand(t *testing.T) {
+	plain := pflag.NewFlagSet("x", pflag.ContinueOnError)
+
+	var p model.FlagsPartial
+	p.RegisterFlags(plain, "")
+
+	for _, s := range []string{"n", "v", "t", "l"} {
+		assert.Assert(t, plain.ShorthandLookup(s) != nil, s)
+	}
+
+	prefixed := pflag.NewFlagSet("x", pflag.ContinueOnError)
+	p.RegisterFlags(prefixed, "src-")
+
+	for _, s := range []string{"n", "v", "t", "l"} {
+		assert.Assert(t, prefixed.ShorthandLookup(s) == nil, s)
+	}
+
+	assert.Equal(t, prefixed.Lookup("src-name").Shorthand, "")
+	assert.Assert(t, prefixed.Lookup("name") == nil)
+}
+
+func TestFlagsPrefixError(t *testing.T) {
+	fs := failingGetInt{pflag.NewFlagSet("x", pflag.ContinueOnError)}
+
+	var p model.FlagsPartial
+	p.RegisterFlags(fs, "src-")
+	assert.NilError(t, fs.Parse([]string{"--src-count", "1"}))
+
+	err := p.FromFlagSet(fs, "src-")
+	assert.ErrorIs(t, err, errGet)
+	assert.ErrorContains(t, err, "flag --src-count:")
+
+	text := pflag.NewFlagSet("x", pflag.ContinueOnError)
+	p.RegisterFlags(text, "src-")
+	assert.NilError(t, text.Parse([]string{"--src-level", "nope"}))
+	assert.ErrorContains(t, p.FromFlagSet(text, "src-"), "flag --src-level:")
 }
 
 var errGet = errors.New("get failed")
@@ -124,10 +183,10 @@ func TestFromFlagSetGetError(t *testing.T) {
 	fs := failingGetInt{pflag.NewFlagSet("x", pflag.ContinueOnError)}
 
 	var p model.FlagsPartial
-	p.RegisterFlags(fs)
+	p.RegisterFlags(fs, "")
 	assert.NilError(t, fs.Parse([]string{"--name", "a", "--count", "1"}))
 
-	err := p.FromFlagSet(fs)
+	err := p.FromFlagSet(fs, "")
 	assert.ErrorIs(t, err, errGet)
 	assert.ErrorContains(t, err, "flag --count")
 }
@@ -136,10 +195,10 @@ func TestFromFlagSetGetErrorUnchanged(t *testing.T) {
 	fs := failingGetInt{pflag.NewFlagSet("x", pflag.ContinueOnError)}
 
 	var p model.FlagsPartial
-	p.RegisterFlags(fs)
+	p.RegisterFlags(fs, "")
 	assert.NilError(t, fs.Parse([]string{"--name", "a"}))
 
 	// GetInt is not called for a flag not set.
-	assert.NilError(t, p.FromFlagSet(fs))
+	assert.NilError(t, p.FromFlagSet(fs, ""))
 	equal(t, p, model.FlagsPartial{Name: und.Defined("a")})
 }

@@ -356,11 +356,24 @@ func (w *methodWriter) flagMethods(st *types.Struct) error {
 		return ferr
 	}
 
+	short, serr := w.hasShorthand(st)
+	if serr != nil {
+		return serr
+	}
+
+	if short {
+		register = append(shorthandFunc(), register...)
+	}
+
 	err = w.function(
 		docComment("RegisterFlags defines on %s a flag for each field of %s with a flag\n"+
-			"option. Every flag defaults to the zero value; FromFlagSet reads the\n"+
-			"flags back after %s is parsed.", lang.Name("f"), lang.Name("p"), lang.Name("f")),
-		lang.Expr("func (%s *%s) RegisterFlags(%s %s)", decl("p"), w.recv, decl("f"), flagSetName),
+			"option. The name of a flag is %s followed by the name of its option.\n"+
+			"A flag gets its shorthand only when %s is empty. Every flag defaults\n"+
+			"to the zero value; FromFlagSet reads the flags back after %s is parsed.",
+			lang.Name("f"), lang.Name("p"), lang.Name("prefix"), lang.Name("prefix"),
+			lang.Name("f")),
+		lang.Expr("func (%s *%s) RegisterFlags(%s %s, %s string)",
+			decl("p"), w.recv, decl("f"), flagSetName, decl("prefix")),
 		register,
 	)
 	if err != nil {
@@ -374,14 +387,52 @@ func (w *methodWriter) flagMethods(st *types.Struct) error {
 
 	return w.function(
 		docComment("FromFlagSet sets each field of %s with a flag option to the value of\n"+
-			"its flag when the flag was set on %s. Other fields are left as they\n"+
-			"are, so merging %s onto another partial value keeps the fields of the\n"+
-			"flags not set.", lang.Name("p"), lang.Name("f"), lang.Name("p")),
-		lang.Expr("func (%s *%s) FromFlagSet(%s %s) error",
-			decl("p"), w.recv, decl("f"), flagSetName),
+			"its flag when the flag was set on %s. %s is the prefix RegisterFlags\n"+
+			"took. Other fields are left as they are, so merging %s onto another\n"+
+			"partial value keeps the fields of the flags not set.",
+			lang.Name("p"), lang.Name("f"), lang.Name("prefix"), lang.Name("p")),
+		lang.Expr("func (%s *%s) FromFlagSet(%s %s, %s string) error",
+			decl("p"), w.recv, decl("f"), flagSetName, decl("prefix")),
 		read,
 		lang.Stmt("return nil"),
 	)
+}
+
+// hasShorthand reports whether a field of st has a flag with a shorthand.
+func (w *methodWriter) hasShorthand(st *types.Struct) (bool, error) {
+	for v := range st.Fields() {
+		fl, err := w.p.flag(w.n, v, w.p.matchField(w.n, v))
+		if err != nil {
+			return false, err
+		}
+
+		if fl != nil && fl.short != "" {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
+// shorthandFunc returns the statements declaring the closure that gives a
+// shorthand under the empty prefix and no shorthand under any other. A
+// shorthand is one letter that a prefix cannot extend, so two registrations
+// of one type under distinct prefixes would collide on it.
+//
+// The closure is written line by line, as lang.Func would declare its name
+// in the scope of the closure instead of the scope of the method.
+func shorthandFunc() genSteps {
+	return genSteps{
+		lang.Stmt("%s := func(%s string) string {", decl("short"), decl("s")),
+		lang.If(lang.Expr(`%s != ""`, lang.Name("prefix")), lang.Stmt(`return ""`), nil),
+		lang.Stmt("return %s", lang.Name("s")),
+		lang.Stmt("}"),
+	}
+}
+
+// flagName returns the name of the flag fl under the prefix of the method.
+func flagName(fl *flagField) genExpr {
+	return lang.Expr("%s+%s", lang.Name("prefix"), strconv.Quote(fl.name))
 }
 
 // registerFlag returns the statement defining the flag fl on the flag set
@@ -389,9 +440,13 @@ func (w *methodWriter) flagMethods(st *types.Struct) error {
 func registerFlag(fl *flagField) genStep {
 	k := fl.kind
 
+	var short any = `""`
+	if fl.short != "" {
+		short = lang.Expr("%s(%s)", lang.Name("short"), strconv.Quote(fl.short))
+	}
+
 	return lang.Stmt("%s.%s(%s, %s, %s, %s)", lang.Name("f"), k.define,
-		strconv.Quote(fl.name), strconv.Quote(fl.short), k.zero,
-		strconv.Quote(fl.usage))
+		flagName(fl), short, k.zero, strconv.Quote(fl.usage))
 }
 
 // readFlag returns the statement setting the field of p of the flag fl when
@@ -399,15 +454,15 @@ func registerFlag(fl *flagField) genStep {
 // the package fmt.
 func readFlag(fl *flagField, und, fmtIdent string) genStep {
 	k := fl.kind
-	flagName := strconv.Quote(fl.name)
+	name := flagName(fl)
 	fail := lang.If(lang.Expr("%s != nil", lang.Name("err")),
 		lang.Stmt("return %s.Errorf(%s, %s, %s)",
-			fmtIdent, strconv.Quote("flag --%s: %w"), flagName, lang.Name("err")), nil)
+			fmtIdent, strconv.Quote("flag --%s: %w"), name, lang.Name("err")), nil)
 	lhs := fieldOf("p", fl.field)
 
 	body := genSteps{
 		lang.Stmt("%s, %s := %s.%s(%s)",
-			decl("v"), decl("err"), lang.Name("f"), k.get, flagName),
+			decl("v"), decl("err"), lang.Name("f"), k.get, name),
 		fail,
 	}
 	switch {
@@ -426,7 +481,7 @@ func readFlag(fl *flagField, und, fmtIdent string) genStep {
 		body = append(body, lang.Stmt("%s = %s.Defined(%s)", lhs, und, lang.Name("v")))
 	}
 
-	return lang.If(lang.Expr("%s.Changed(%s)", lang.Name("f"), flagName), body, nil)
+	return lang.If(lang.Expr("%s.Changed(%s)", lang.Name("f"), name), body, nil)
 }
 
 // checkFlags reports two fields of st, the struct of the target n, with one

@@ -543,8 +543,8 @@
 //
 // A partial type with at least one flagged field gets these methods:
 //
-//	func (p *XPartial) RegisterFlags(f PartialFlagSet)
-//	func (p *XPartial) FromFlagSet(f PartialFlagSet) error
+//	func (p *XPartial) RegisterFlags(f PartialFlagSet, prefix string)
+//	func (p *XPartial) FromFlagSet(f PartialFlagSet, prefix string) error
 //
 // RegisterFlags defines the flags on f, each with the zero value as
 // default. FromFlagSet sets a field to the defined value of its flag when
@@ -552,9 +552,18 @@
 // is. Merging the result onto a partial value read from a file therefore
 // keeps the fields of the flags not given. RegisterFlags keeps nothing of
 // what it defines, so the partial type holds no fields beyond those of
-// the source: FromFlagSet reads the flags back through the Get methods of
-// f, such as GetString. A second RegisterFlags on one f redefines the
-// flags, which pflag rejects.
+// the source. FromFlagSet reads the flags back through the Get methods of
+// f, such as GetString.
+//
+// The name of each flag is prefix followed by the name of its flag
+// option. No separator goes between them. A caller passes a prefix such as
+// "src-" to get the flag --src-name. FromFlagSet takes the prefix that
+// RegisterFlags took. The empty prefix keeps the names and the shorthands
+// as the flag options give them. A non-empty prefix drops every shorthand.
+// A shorthand is a single character and cannot take a prefix, and two
+// registrations of one type would define it twice. Two registrations of
+// one type on one f need two distinct prefixes. pflag rejects a second
+// RegisterFlags with the same prefix on one f.
 //
 // The flag sets the partial field, so the field type is taken after its
 // mapping: *T, opt.Option[T] and und.Und[T] give T. T is then one of
