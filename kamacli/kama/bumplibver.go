@@ -57,7 +57,8 @@ type BumpLibverResult struct {
 	File string
 	// Current is the version before the run and New the version it sets.
 	Current, New exver.Version
-	// Tag is the tag of New, or empty when New is a development version.
+	// Tag is the tag of New. It is empty when New is a development version
+	// that Target prerelease did not produce.
 	Tag string
 	// Next is the development version set after a final release, when
 	// HasNext.
@@ -138,8 +139,9 @@ func (res BumpLibverResult) Steps() []Step {
 //
 //  1. rewrites the version to the new version;
 //  2. commits "👷: start <tag> development cycle" when the new version is
-//     a development version, or else commits "🔖: release <tag>" and tags
-//     the commit with an annotated tag;
+//     a development version and opt.Target is not prerelease, or else
+//     commits "🔖: release <tag>" and tags the commit with an annotated
+//     tag;
 //  3. after a final release, one without a pre-release, rewrites the
 //     version to the next development version and commits "👷: start
 //     <tag> development cycle";
@@ -214,7 +216,10 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 		return release(ctx, git, dir, moduleDir, res)
 	}
 
-	devel := IsDevelVersion(res.New, opt.Config.DevelSuffix)
+	// The prerelease target cuts a version to install and test, so its
+	// result is released and tagged with the devel suffix too. The other
+	// targets and Set move a development version without publishing it.
+	devel := opt.Target != TargetPreRelease && IsDevelVersion(res.New, opt.Config.DevelSuffix)
 	if !devel {
 		res.Tag = withPrefix(module, res.New)
 	}

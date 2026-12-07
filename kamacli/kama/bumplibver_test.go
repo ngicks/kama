@@ -239,8 +239,42 @@ func TestBumpLibverPreReleaseOfDevel(t *testing.T) {
 	res, err := r.bump(BumpLibverOption{Target: TargetPreRelease})
 	assert.NilError(t, err)
 	assert.Equal(t, res.New.String(), "v0.1.0-devel.1")
-	assert.Equal(t, res.Tag, "")
+	assert.Equal(t, res.Tag, "v0.1.0-devel.1")
 	assert.Assert(t, !res.HasNext)
+	assert.DeepEqual(t, r.log(), []string{"🔖: release v0.1.0-devel.1", "init"})
+	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel.1")
+	assert.Equal(t, r.remoteRefs(), "refs/heads/main\nrefs/tags/v0.1.0-devel.1")
+
+	res, err = r.bump(BumpLibverOption{Target: TargetPreRelease})
+	assert.NilError(t, err)
+	assert.Equal(t, res.New.String(), "v0.1.0-devel.2")
+	assert.Equal(t, res.Tag, "v0.1.0-devel.2")
+	assert.DeepEqual(
+		t,
+		r.log(),
+		[]string{"🔖: release v0.1.0-devel.2", "🔖: release v0.1.0-devel.1", "init"},
+	)
+	assert.Equal(
+		t,
+		r.remoteRefs(),
+		"refs/heads/main\nrefs/tags/v0.1.0-devel.1\nrefs/tags/v0.1.0-devel.2",
+	)
+
+	// --release on the tagged test version gives the final release.
+	res, err = r.bump(BumpLibverOption{Release: true})
+	assert.NilError(t, err)
+	assert.Equal(t, res.New.String(), "v0.1.0")
+	assert.Equal(t, res.Tag, "v0.1.0")
+	assert.Equal(t, res.Next.String(), "v0.1.1-devel")
+}
+
+// Set and the other targets leave a development version untagged.
+func TestBumpLibverSetDevel(t *testing.T) {
+	r := defaultRepo(t)
+
+	res, err := r.bump(BumpLibverOption{Set: "v0.1.0-devel.1"})
+	assert.NilError(t, err)
+	assert.Equal(t, res.Tag, "")
 	assert.DeepEqual(t, r.log(), []string{"👷: start v0.1.0-devel.1 development cycle", "init"})
 	assert.Equal(t, r.git(r.dir, "tag", "--list"), "")
 }

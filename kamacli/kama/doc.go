@@ -34,7 +34,8 @@
 //	                                   lower ones to 0, keep the pre-release
 //	--target prerelease                increment the last identifier of the
 //	                                   pre-release when it is a number, else
-//	                                   append .1
+//	                                   append .1; the result is tagged, a
+//	                                   development version too
 //	--release                          drop the pre-release and the build
 //	                                   metadata, after --target if given
 //	--set <version>                    give the new version instead
@@ -47,8 +48,9 @@
 //     when HEAD or its parent is a release commit of the module whose tag is
 //     missing or, unless --skip-push, not on the remote.
 //  2. Rewrite the version. Commit "👷: start <tag> development cycle" for a
-//     development version, else commit "🔖: release <tag>" and tag it
-//     <module>/<version>, or <version> for the root module.
+//     development version that --target prerelease did not produce, else
+//     commit "🔖: release <tag>" and tag it <module>/<version>, or
+//     <version> for the root module.
 //  3. After a final release, rewrite the version to the next development
 //     version, the patch incremented with the devel suffix or --next, and
 //     commit "👷: start <tag> development cycle".
@@ -83,14 +85,15 @@
 //
 // Some runs, with the devel suffix devel:
 //
-//	current       flags                     new             tagged  next
-//	v0.1.0-devel  --release                 v0.1.0          yes     v0.1.1-devel
-//	v0.1.0-devel  --target minor --release  v0.2.0          yes     v0.2.1-devel
-//	v0.1.0-devel  --target minor            v0.2.0-devel    no      none
-//	v1.0.0-rc.1   --target prerelease       v1.0.0-rc.2     yes     none
-//	v1.0.0-rc     --target prerelease       v1.0.0-rc.1     yes     none
-//	v1.0.0-devel  --target prerelease       v1.0.0-devel.1  no      none
-//	v1.2.3        --target extra            v1.2.3.1        yes     v1.2.4.0-devel
+//	current         flags                     new             tagged  next
+//	v0.1.0-devel    --release                 v0.1.0          yes     v0.1.1-devel
+//	v0.1.0-devel    --target minor --release  v0.2.0          yes     v0.2.1-devel
+//	v0.1.0-devel    --target minor            v0.2.0-devel    no      none
+//	v1.0.0-rc.1     --target prerelease       v1.0.0-rc.2     yes     none
+//	v1.0.0-rc       --target prerelease       v1.0.0-rc.1     yes     none
+//	v1.0.0-devel    --target prerelease       v1.0.0-devel.1  yes     none
+//	v1.0.0-devel.1  --target prerelease       v1.0.0-devel.2  yes     none
+//	v1.2.3          --target extra            v1.2.3.1        yes     v1.2.4.0-devel
 //
 // # Configuration
 //
