@@ -60,8 +60,12 @@ earlier run stopped there, and the message tells how to finish it. Then it:
   2. commits "👷: start <tag> development cycle" when the new version is a
      development version (its pre-release is the devel suffix, or starts
      with the suffix and a dot) and --target is not prerelease, or else
-     commits "🔖: release <tag>" and tags it with an annotated tag
-     <submodule-dir>/<version>, or <version> for the root module;
+     commits the release and tags it with an annotated tag
+     <submodule-dir>/<version>, or <version> for the root module. The
+     subject of the commit is "🔖: release <tag>" for a final release,
+     "🔖: release candidate <tag>" for a pre-release whose first identifier
+     is rc or rc and a number, such as rc.1 or rc2.1, and
+     "🔖: experimental <tag>" for every other pre-release;
   3. after a final release (no pre-release), rewrites the version to the
      next development version, the patch incremented with the devel suffix
      or --next, and commits "👷: start <tag> development cycle";

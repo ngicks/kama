@@ -49,8 +49,12 @@
 //     missing or, unless --skip-push, not on the remote.
 //  2. Rewrite the version. Commit "👷: start <tag> development cycle" for a
 //     development version that --target prerelease did not produce, else
-//     commit "🔖: release <tag>" and tag it <module>/<version>, or
-//     <version> for the root module.
+//     commit the release and tag it <module>/<version>, or <version> for
+//     the root module. The subject of the release commit is
+//     "🔖: release <tag>" for a final release, "🔖: release candidate <tag>"
+//     for a pre-release whose first identifier is rc or rc and a number,
+//     such as rc.1 or rc2.1, and "🔖: experimental <tag>" for every other
+//     pre-release.
 //  3. After a final release, rewrite the version to the next development
 //     version, the patch incremented with the devel suffix or --next, and
 //     commit "👷: start <tag> development cycle".

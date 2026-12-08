@@ -48,7 +48,7 @@ dry run: nothing changed
 	assert.Equal(t, stdout, `current: v0.1.0-devel (internal/libver/libver.go)
 new:     v0.1.0-devel.1
 tag:     v0.1.0-devel.1
-would commit: 🔖: release v0.1.0-devel.1
+would commit: 🔖: experimental v0.1.0-devel.1
 push skipped (--skip-push)
 dry run: nothing changed
 `)

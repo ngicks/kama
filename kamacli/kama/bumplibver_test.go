@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ngicks/go-common/exver"
 	"github.com/ngicks/opiter"
 	"gotest.tools/v3/assert"
 
@@ -214,7 +215,7 @@ func TestBumpLibverPreReleaseOfSubmodule(t *testing.T) {
 	assert.Equal(t, res.New.String(), "v1.0.0-rc.2")
 	assert.Equal(t, res.Tag, "sub/v1.0.0-rc.2")
 	assert.Assert(t, !res.HasNext)
-	assert.DeepEqual(t, r.log(), []string{"🔖: release sub/v1.0.0-rc.2", "init"})
+	assert.DeepEqual(t, r.log(), []string{"🔖: release candidate sub/v1.0.0-rc.2", "init"})
 	assert.Equal(t, r.version("sub/internal/libver/v.go"), "v1.0.0-rc.2")
 	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel")
 	assert.Equal(t, r.remoteRefs(), "refs/heads/main\nrefs/tags/sub/v1.0.0-rc.2")
@@ -241,7 +242,7 @@ func TestBumpLibverPreReleaseOfDevel(t *testing.T) {
 	assert.Equal(t, res.New.String(), "v0.1.0-devel.1")
 	assert.Equal(t, res.Tag, "v0.1.0-devel.1")
 	assert.Assert(t, !res.HasNext)
-	assert.DeepEqual(t, r.log(), []string{"🔖: release v0.1.0-devel.1", "init"})
+	assert.DeepEqual(t, r.log(), []string{"🔖: experimental v0.1.0-devel.1", "init"})
 	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel.1")
 	assert.Equal(t, r.remoteRefs(), "refs/heads/main\nrefs/tags/v0.1.0-devel.1")
 
@@ -252,7 +253,7 @@ func TestBumpLibverPreReleaseOfDevel(t *testing.T) {
 	assert.DeepEqual(
 		t,
 		r.log(),
-		[]string{"🔖: release v0.1.0-devel.2", "🔖: release v0.1.0-devel.1", "init"},
+		[]string{"🔖: experimental v0.1.0-devel.2", "🔖: experimental v0.1.0-devel.1", "init"},
 	)
 	assert.Equal(
 		t,
@@ -649,6 +650,61 @@ func TestBumpLibverAtomicPush(t *testing.T) {
 		Filter(func(args []string) bool { return args[0] == "push" }).
 		Count()
 	assert.Equal(t, pushes, 1)
+}
+
+func TestReleasePrefix(t *testing.T) {
+	for version, prefix := range map[string]string{
+		"v1.0.0":         "🔖: release ",
+		"v1.0.0-rc":      "🔖: release candidate ",
+		"v1.0.0-rc.1":    "🔖: release candidate ",
+		"v1.0.0-rc2":     "🔖: release candidate ",
+		"v1.0.0-rc2.1":   "🔖: release candidate ",
+		"v1.0.0-rcx.1":   "🔖: experimental ",
+		"v1.0.0-pre.rc":  "🔖: experimental ",
+		"v1.0.0-devel.1": "🔖: experimental ",
+		"v1.0.0-alpha":   "🔖: experimental ",
+	} {
+		t.Run(version, func(t *testing.T) {
+			assert.Equal(t, releasePrefix(exver.MustParse(version)), prefix)
+
+			tag, ok := releaseTag(prefix + version)
+			assert.Assert(t, ok)
+			assert.Equal(t, tag, version)
+		})
+	}
+
+	_, ok := releaseTag("👷: start v1.0.1-devel development cycle")
+	assert.Assert(t, !ok)
+}
+
+// TestBumpLibverRerunAfterFailedPreReleasePush reruns the pre-releases whose
+// push failed: the release candidate of sub and the experimental version of
+// the root module.
+func TestBumpLibverRerunAfterFailedPreReleasePush(t *testing.T) {
+	for _, tc := range []struct{ module, tag string }{
+		{module: "sub", tag: "sub/v1.0.0-rc.2"},
+		{module: "", tag: "v0.1.0-devel.1"},
+	} {
+		t.Run(tc.tag, func(t *testing.T) {
+			r := defaultRepo(t)
+			opt := BumpLibverOption{Module: tc.module, Target: TargetPreRelease}
+
+			var calls [][]string
+
+			failing := opt
+			failing.Git = failingGit(&calls, "push", 1)
+
+			_, err := r.bump(failing)
+			assert.ErrorContains(t, err, "injected failure")
+
+			_, err = r.bump(opt)
+			assert.ErrorContains(
+				t,
+				err,
+				"the tag "+tc.tag+" is not on origin; an earlier run stopped before its push",
+			)
+		})
+	}
 }
 
 // TestBumpLibverRerunAfterFailedPush reruns a release whose push failed.
