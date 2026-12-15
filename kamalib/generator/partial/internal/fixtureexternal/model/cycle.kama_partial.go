@@ -4,11 +4,15 @@
 //	merge_nested: "recursive"
 //	option_file: "partial.yaml"
 //	package_option_file: null
-// generated: 2026-11-24T20:51:31Z
+// generated: 2026-12-15T04:43:36Z
 
 package model
 
-import "github.com/ngicks/option/und"
+import (
+	"strconv"
+
+	"github.com/ngicks/option/und"
+)
 
 // TreePartial is the partial variant of Tree.
 //
@@ -67,6 +71,20 @@ func (p TreePartial) ApplyTo(v Tree) Tree {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p TreePartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, y := range p.Kids.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"kids"}, y...))
+	}
+	return paths
+}
+
 // ForestPartial is the partial variant of Forest.
 //
 //kama:generated kama:partial
@@ -122,6 +140,21 @@ func (p ForestPartial) ApplyTo(v Forest) Forest {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members the elements
+// of p captured, each below the index of its element, in index order. It
+// returns nil when they captured none.
+//
+//kama:generated kama:partial
+func (p ForestPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for i, e := range p {
+		for _, y2 := range e.Value().UnknownKeys() {
+			paths = append(paths, append([]string{strconv.Itoa(i)}, y2...))
+		}
+	}
+	return paths
+}
+
 // RingPartial is the partial variant of Ring.
 //
 //kama:generated kama:partial
@@ -164,6 +197,20 @@ func (p RingPartial) ApplyTo(v Ring) Ring {
 	var base RingPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p RingPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, y := range p.Head.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"head"}, y...))
+	}
+	return paths
 }
 
 // ElemPartial is the partial variant of Elem.
@@ -214,4 +261,20 @@ func (p ElemPartial) ApplyTo(v Elem) Elem {
 	var base ElemPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p ElemPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	if p.Ring.Value() != nil {
+		for _, y := range p.Ring.Value().UnknownKeys() {
+			paths = append(paths, append([]string{"ring"}, y...))
+		}
+	}
+	return paths
 }

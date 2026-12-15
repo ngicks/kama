@@ -104,27 +104,31 @@ func isFallback(n *types.Named, v *types.Var) bool {
 		return false
 	}
 
-	st, ok := n.Underlying().(*types.Struct)
-	if !ok {
+	tags, err := structtag.Parse(reflect.StructTag(fieldTag(n, v)))
+	if err != nil {
 		return false
 	}
 
-	for i := range st.NumFields() {
-		if st.Field(i).Name() != v.Name() {
-			continue
-		}
+	_, _, err = tags.Get("json", "embed")
 
-		tags, err := structtag.Parse(reflect.StructTag(st.Tag(i)))
-		if err != nil {
-			return false
-		}
+	return err == nil
+}
 
-		_, _, err = tags.Get("json", "embed")
-
-		return err == nil
+// fieldTag returns the tag of the field v of the struct target n, empty
+// when n declares no field named like v.
+func fieldTag(n *types.Named, v *types.Var) string {
+	st, ok := n.Underlying().(*types.Struct)
+	if !ok {
+		return ""
 	}
 
-	return false
+	for i := range st.NumFields() {
+		if st.Field(i).Name() == v.Name() {
+			return st.Tag(i)
+		}
+	}
+
+	return ""
 }
 
 // matchValue matches t, the type of a slice element or a map value, for a

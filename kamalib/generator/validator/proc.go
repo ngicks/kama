@@ -2,15 +2,12 @@ package validator
 
 import (
 	"fmt"
-	"slices"
-	"strconv"
 
 	"github.com/ngicks/option/opt"
 
 	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/generator/validator/ext"
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
-	"github.com/ngicks/kama/kamalib/pkg/unknownkey"
 	"github.com/ngicks/kama/kamalib/workflow"
 )
 
@@ -38,23 +35,6 @@ type ProcParam struct {
 // leaves out.
 func DefaultProcParam() ProcParamPartial {
 	return ProcParamPartial{}
-}
-
-// UnknownKeys implements workflow.UnknownKeyer. It includes the unknown keys
-// of option_file and of each entry of extension_files.
-func (p *ProcParamPartial) UnknownKeys() [][]string {
-	keys := slices.Concat(
-		unknownkey.Paths(p.Unknown),
-		unknownkey.Under(p.OptionFile.Value().UnknownKeys(), "option_file"),
-	)
-
-	for i, in := range p.ExtensionFiles.Value() {
-		keys = append(
-			keys,
-			unknownkey.Under(in.UnknownKeys(), "extension_files", strconv.Itoa(i))...)
-	}
-
-	return keys
 }
 
 // NewProc returns the proc generating the Validate methods of the packages

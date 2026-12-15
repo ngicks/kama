@@ -4,11 +4,16 @@
 //	merge_nested: "overwrite"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-24T20:51:34Z
+// generated: 2026-12-15T04:43:38Z
 
 package fallback
 
-import "github.com/ngicks/option/und"
+import (
+	"maps"
+	"slices"
+
+	"github.com/ngicks/option/und"
+)
 
 // FallbackPartial is the partial variant of Fallback.
 //
@@ -58,4 +63,18 @@ func (p FallbackPartial) ApplyTo(v Fallback) Fallback {
 	var base FallbackPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p FallbackPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, k := range slices.Sorted(maps.Keys(p.Unknown)) {
+		paths = append(paths, []string{k})
+	}
+	return paths
 }

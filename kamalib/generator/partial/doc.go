@@ -334,6 +334,7 @@
 //	func (p XPartial) ToValue() X
 //	func (p XPartial) Merge(r XPartial) XPartial
 //	func (p XPartial) ApplyTo(v X) X
+//	func (p XPartial) UnknownKeys() [][]string
 //
 // FromValue sets every field to the partial form of the field of v, and
 // ToValue converts back:
@@ -365,6 +366,42 @@
 // can refer to a blank field, so FromValue, ToValue and Merge skip it.
 //
 // ApplyTo returns ToValue of FromValue of v merged with p.
+//
+// # Unknown keys
+//
+// UnknownKeys returns the key paths of the unknown members a partial value
+// captured, as an unknown member fallback holds them, and those of every
+// value it holds. A path lists the member names from the partial value
+// down to the unknown member. UnknownKeys returns nil when no member is
+// unknown. The generated code imports no package of this module.
+//
+// UnknownKeys of a struct partial lists the keys of its own fallback
+// first, in key order. The paths of its fields follow in field order:
+//
+//   - A field is named by the name of its json tag, or by its Go name
+//     when the tag gives none. A field tagged json:"-" and an unexported
+//     field that is not embedded give no path.
+//   - An und.Und[MPartial] or und.Und[*MPartial] gives the UnknownKeys of
+//     its value below the name of the field. Undefined, null and nil give
+//     none. An implementor is called alike, so its partial variant must
+//     come from a generator that writes UnknownKeys.
+//   - An embedded partial value without a json name gives its UnknownKeys
+//     as paths of p, since encoders inline its members. An embedded
+//     partial value with a json name gives them below that name.
+//   - A value held whole gives the UnknownKeys of the value when its type
+//     has the method UnknownKeys() [][]string. A method of the pointer type
+//     is called on a copy of the value. The elements of a slice, an array
+//     or a map of a type literal are visited for such values. Any other
+//     value held whole, an elastic.Elastic included, gives none.
+//
+// UnknownKeys of a slice partial gives the paths of each element below its
+// index, in index order. UnknownKeys of a map partial and the visit of a
+// map held whole give the paths of each entry below its key. A key of a
+// string kind gives its string, and any other key gives the text
+// fmt.Sprint formats it to. The entries are visited in the order of that
+// text, so the integer key 10 comes before 9.
+//
+// Each path of the result is a slice of its own.
 //
 // # Merge
 //

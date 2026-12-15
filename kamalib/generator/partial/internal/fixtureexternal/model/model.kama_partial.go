@@ -4,11 +4,14 @@
 //	merge_nested: "recursive"
 //	option_file: "partial.yaml"
 //	package_option_file: null
-// generated: 2026-11-25T22:35:50Z
+// generated: 2026-12-15T04:43:36Z
 
 package model
 
 import (
+	"maps"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/ngicks/option/elastic"
@@ -210,6 +213,40 @@ func (p UserPartial) ApplyTo(v User) User {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p UserPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	paths = append(paths, p.BasePartial.UnknownKeys()...)
+	paths = append(paths, p.AuditPartial.UnknownKeys()...)
+	for _, y := range p.Address.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"address"}, y...))
+	}
+	for _, y := range p.Geo.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"geo"}, y...))
+	}
+	for _, y := range p.Items.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"items"}, y...))
+	}
+	for _, y := range p.Index.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"index"}, y...))
+	}
+	for _, y := range p.Box.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"box"}, y...))
+	}
+	for _, y := range p.Pair.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"pair"}, y...))
+	}
+	for _, y := range p.Stat.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"stat"}, y...))
+	}
+	return paths
+}
+
 // BasePartial is the partial variant of Base.
 //
 //kama:generated kama:partial
@@ -256,6 +293,16 @@ func (p BasePartial) ApplyTo(v Base) Base {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p BasePartial) UnknownKeys() [][]string {
+	return nil
+}
+
 // AuditPartial is the partial variant of Audit.
 //
 //kama:generated kama:partial
@@ -300,6 +347,16 @@ func (p AuditPartial) ApplyTo(v Audit) Audit {
 	var base AuditPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p AuditPartial) UnknownKeys() [][]string {
+	return nil
 }
 
 // AddressPartial is the partial variant of Address.
@@ -352,6 +409,20 @@ func (p AddressPartial) ApplyTo(v Address) Address {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p AddressPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, y := range p.Geo.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"geo"}, y...))
+	}
+	return paths
+}
+
 // GeoPartial is the partial variant of Geo.
 //
 //kama:generated kama:partial
@@ -401,6 +472,16 @@ func (p GeoPartial) ApplyTo(v Geo) Geo {
 	var base GeoPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p GeoPartial) UnknownKeys() [][]string {
+	return nil
 }
 
 // ItemsPartial is the partial variant of Items.
@@ -458,6 +539,21 @@ func (p ItemsPartial) ApplyTo(v Items) Items {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members the elements
+// of p captured, each below the index of its element, in index order. It
+// returns nil when they captured none.
+//
+//kama:generated kama:partial
+func (p ItemsPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for i, e := range p {
+		for _, y2 := range e.Value().UnknownKeys() {
+			paths = append(paths, append([]string{strconv.Itoa(i)}, y2...))
+		}
+	}
+	return paths
+}
+
 // ItemPartial is the partial variant of Item.
 //
 //kama:generated kama:partial
@@ -513,6 +609,16 @@ func (p ItemPartial) ApplyTo(v Item) Item {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p ItemPartial) UnknownKeys() [][]string {
+	return nil
+}
+
 // IndexPartial is the partial variant of Index.
 //
 //kama:generated kama:partial
@@ -566,6 +672,24 @@ func (p IndexPartial) ApplyTo(v Index) Index {
 	var base IndexPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members the values
+// of p captured, each below the key of its entry. A key of a string kind
+// gives its string, and any other key the text fmt.Sprint gives. The
+// entries are visited in the order of that text. It returns nil when they
+// captured none.
+//
+//kama:generated kama:partial
+func (p IndexPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, k := range slices.Sorted(maps.Keys(p)) {
+		e := p[k]
+		for _, y2 := range e.Value().UnknownKeys() {
+			paths = append(paths, append([]string{k}, y2...))
+		}
+	}
+	return paths
 }
 
 // BoxPartial is the partial variant of Box.
@@ -629,6 +753,16 @@ func (p BoxPartial[T]) ApplyTo(v Box[T]) Box[T] {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p BoxPartial[T]) UnknownKeys() [][]string {
+	return nil
+}
+
 // OptionsPartial is the partial variant of Options.
 //
 //kama:generated kama:partial
@@ -687,6 +821,16 @@ func (p OptionsPartial[T]) ApplyTo(v Options[T]) Options[T] {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p OptionsPartial[T]) UnknownKeys() [][]string {
+	return nil
+}
+
 // PairPartial is the partial variant of Pair.
 //
 //kama:generated kama:partial
@@ -739,6 +883,16 @@ func (p PairPartial[K, V]) ApplyTo(v Pair[K, V]) Pair[K, V] {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p PairPartial[K, V]) UnknownKeys() [][]string {
+	return nil
+}
+
 // StatPartial is the partial variant of Stat.
 //
 //kama:generated kama:partial
@@ -783,4 +937,14 @@ func (p StatPartial[N]) ApplyTo(v Stat[N]) Stat[N] {
 	var base StatPartial[N]
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p StatPartial[N]) UnknownKeys() [][]string {
+	return nil
 }

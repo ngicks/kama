@@ -4,12 +4,13 @@
 //	merge_nested: "recursive"
 //	option_file: "partial.yaml"
 //	package_option_file: null
-// generated: 2026-11-24T20:51:31Z
+// generated: 2026-12-15T04:43:36Z
 
 package fallback
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -68,6 +69,20 @@ func (p FallbackPartial) ApplyTo(v Fallback) Fallback {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p FallbackPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, k := range slices.Sorted(maps.Keys(p.Unknown)) {
+		paths = append(paths, []string{k})
+	}
+	return paths
+}
+
 // EmbeddingPartial is the partial variant of Embedding.
 //
 //kama:generated kama:partial
@@ -116,6 +131,18 @@ func (p EmbeddingPartial) ApplyTo(v Embedding) Embedding {
 	var base EmbeddingPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p EmbeddingPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	paths = append(paths, p.FallbackPartial.UnknownKeys()...)
+	return paths
 }
 
 // PointerEmbeddingPartial is the partial variant of PointerEmbedding.
@@ -168,6 +195,18 @@ func (p PointerEmbeddingPartial) ApplyTo(v PointerEmbedding) PointerEmbedding {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p PointerEmbeddingPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	paths = append(paths, p.FallbackPartial.UnknownKeys()...)
+	return paths
+}
+
 // MaskedPartial is the partial variant of Masked.
 //
 //kama:generated kama:partial
@@ -218,6 +257,20 @@ func (p MaskedPartial) ApplyTo(v Masked) Masked {
 	var base MaskedPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p MaskedPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, k := range slices.Sorted(maps.Keys(p.Unknown)) {
+		paths = append(paths, []string{k})
+	}
+	return paths
 }
 
 // FieldMask returns the sorted paths of the fields p sets. It returns

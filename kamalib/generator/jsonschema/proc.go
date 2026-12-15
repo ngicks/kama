@@ -76,25 +76,14 @@ type Remote struct {
 	Unknown map[string]any `json:",embed"`
 }
 
+// UnknownKeys returns the key paths of the keys of a remote that name no
+// field.
+func (r Remote) UnknownKeys() [][]string { return unknownkey.Paths(r.Unknown) }
+
 // DefaultProcParam returns the values a ProcParam takes for the keys a spec
 // leaves out.
 func DefaultProcParam() ProcParamPartial {
 	return ProcParamPartial{Validate: und.Defined(true)}
-}
-
-// UnknownKeys implements workflow.UnknownKeyer.
-func (p *ProcParamPartial) UnknownKeys() [][]string {
-	paths := unknownkey.Paths(p.Unknown)
-
-	for i, r := range p.Remotes.Value() {
-		paths = append(paths, unknownkey.Paths(r.Unknown, "remotes", strconv.Itoa(i))...)
-	}
-
-	for i, d := range p.Documents.Value() {
-		paths = append(paths, unknownkey.Paths(d.Unknown, "documents", strconv.Itoa(i))...)
-	}
-
-	return paths
 }
 
 // proc runs Generator on the schema file of each package its in loaded and

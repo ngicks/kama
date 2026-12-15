@@ -27,6 +27,7 @@ import (
 	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/pkg/jsonschema"
 	"github.com/ngicks/kama/kamalib/pkg/pathglob"
+	"github.com/ngicks/kama/kamalib/pkg/unknownkey"
 )
 
 // ErrNoMatch is the warning of a pattern of schema files that matches no
@@ -56,6 +57,10 @@ type DocumentSet struct {
 	// Unknown captures the keys of a set that name no field.
 	Unknown map[string]any `json:",embed"`
 }
+
+// UnknownKeys returns the key paths of the keys of a set that name no
+// field.
+func (d DocumentSet) UnknownKeys() [][]string { return unknownkey.Paths(d.Unknown) }
 
 // Globs are patterns of files. They decode from a JSON array of strings or
 // from a string, which is one pattern.

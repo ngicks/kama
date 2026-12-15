@@ -15,7 +15,6 @@ import (
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
 	gopkg "github.com/ngicks/kama/kamalib/pkg/gopackages"
 	"github.com/ngicks/kama/kamalib/pkg/overlayfs"
-	"github.com/ngicks/kama/kamalib/pkg/unknownkey"
 	"github.com/ngicks/kama/kamalib/proc/gopackages"
 	"github.com/ngicks/kama/kamalib/workflow"
 )
@@ -37,9 +36,6 @@ type ProcParam struct {
 // DefaultProcParam returns the values a ProcParam takes for the keys a spec
 // leaves out.
 func DefaultProcParam() ProcParamPartial { return ProcParamPartial{} }
-
-// UnknownKeys implements workflow.UnknownKeyer.
-func (p *ProcParamPartial) UnknownKeys() [][]string { return unknownkey.Paths(p.Unknown) }
 
 // proc runs Generator on the template files of the packages its in loaded
 // and stages the files in its out, as base.Proc does. The template files

@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: "model/kama_partial.yaml"
-// generated: 2026-11-24T20:51:36Z
+// generated: 2026-12-15T04:43:40Z
 
 package model
 
@@ -66,6 +66,20 @@ func (p ConfigPartial) ApplyTo(v Config) Config {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p ConfigPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, y := range p.Limits.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"Limits"}, y...))
+	}
+	return paths
+}
+
 // LimitsPartial is the partial variant of Limits.
 //
 //kama:generated kama:partial
@@ -110,4 +124,14 @@ func (p LimitsPartial) ApplyTo(v Limits) Limits {
 	var base LimitsPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p LimitsPartial) UnknownKeys() [][]string {
+	return nil
 }
