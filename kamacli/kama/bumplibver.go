@@ -57,7 +57,8 @@ type BumpLibverResult struct {
 	File string
 	// Current is the version before the run and New the version it sets.
 	Current, New exver.Version
-	// Tag is the tag of New, or empty when New is a development version.
+	// Tag is the tag of New. It is empty when New is a development version
+	// that Target prerelease did not produce.
 	Tag string
 	// Next is the development version set after a final release, when
 	// HasNext.
@@ -138,8 +139,12 @@ func (res BumpLibverResult) Steps() []Step {
 //
 //  1. rewrites the version to the new version;
 //  2. commits "👷: start <tag> development cycle" when the new version is
-//     a development version, or else commits "🔖: release <tag>" and tags
-//     the commit with an annotated tag;
+//     a development version and opt.Target is not prerelease, or else
+//     commits the release and tags the commit with an annotated tag. The
+//     subject of a release commit is "🔖: release <tag>" for a final
+//     release, "🔖: release candidate <tag>" for a pre-release whose first
+//     identifier is rc or rc and a number, such as rc.1 or rc2.1, and
+//     "🔖: experimental <tag>" for every other pre-release;
 //  3. after a final release, one without a pre-release, rewrites the
 //     version to the next development version and commits "👷: start
 //     <tag> development cycle";
@@ -214,7 +219,10 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 		return release(ctx, git, dir, moduleDir, res)
 	}
 
-	devel := IsDevelVersion(res.New, opt.Config.DevelSuffix)
+	// The prerelease target cuts a version to install and test, so its
+	// result is released and tagged with the devel suffix too. The other
+	// targets and Set move a development version without publishing it.
+	devel := opt.Target != TargetPreRelease && IsDevelVersion(res.New, opt.Config.DevelSuffix)
 	if !devel {
 		res.Tag = withPrefix(module, res.New)
 	}
@@ -233,7 +241,7 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 	if devel {
 		res.Commits = append(res.Commits, startMessage(module, res.New))
 	} else {
-		res.Commits = append(res.Commits, releasePrefix+res.Tag)
+		res.Commits = append(res.Commits, releasePrefix(res.New)+res.Tag)
 	}
 
 	if res.HasNext {
@@ -495,7 +503,7 @@ func checkUnfinished(ctx context.Context, git Git, dir string, res BumpLibverRes
 	for line := range strings.Lines(out) {
 		hash, subject, _ := strings.Cut(strings.TrimSpace(line), " ")
 
-		tag, ok := strings.CutPrefix(subject, releasePrefix)
+		tag, ok := releaseTag(subject)
 		if !ok || !isModuleTag(res.Module, tag) {
 			continue
 		}
@@ -626,8 +634,50 @@ func withPrefix(module string, v exver.Version) string {
 	return module + "/" + v.String()
 }
 
-// releasePrefix starts the subject of a release commit, followed by the tag.
-const releasePrefix = "🔖: release "
+// The prefixes start the subject of a release commit, followed by the tag.
+const (
+	finalPrefix        = "🔖: release "
+	candidatePrefix    = "🔖: release candidate "
+	experimentalPrefix = "🔖: experimental "
+)
+
+// releasePrefix returns the prefix of the release commit of v: finalPrefix
+// without a pre-release, candidatePrefix for a release candidate and
+// experimentalPrefix for every other pre-release.
+func releasePrefix(v exver.Version) string {
+	switch {
+	case v.PreRelease() == "":
+		return finalPrefix
+	case isReleaseCandidate(v):
+		return candidatePrefix
+	default:
+		return experimentalPrefix
+	}
+}
+
+// isReleaseCandidate reports whether the first dot-separated identifier of
+// the pre-release of v is rc, or rc followed by digits: rc, rc.1, rc2 and
+// rc2.1 are release candidates, and rcx.1 is not.
+func isReleaseCandidate(v exver.Version) bool {
+	first, _, _ := strings.Cut(v.PreRelease(), ".")
+
+	digits, ok := strings.CutPrefix(first, "rc")
+
+	return ok && strings.Trim(digits, "0123456789") == ""
+}
+
+// releaseTag returns what follows the prefix of a release commit in
+// subject, and false when subject starts with none. candidatePrefix comes
+// before finalPrefix, which is its prefix.
+func releaseTag(subject string) (string, bool) {
+	for _, prefix := range []string{candidatePrefix, finalPrefix, experimentalPrefix} {
+		if tag, ok := strings.CutPrefix(subject, prefix); ok {
+			return tag, true
+		}
+	}
+
+	return "", false
+}
 
 func startMessage(module string, v exver.Version) string {
 	return "👷: start " + withPrefix(module, v) + " development cycle"

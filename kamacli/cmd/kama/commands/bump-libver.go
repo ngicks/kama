@@ -40,7 +40,10 @@ The new version comes from the current one:
   --target prerelease
       increments the last dot-separated identifier of the pre-release when it
       is a non-negative integer, and appends .1 otherwise: rc.1 gives rc.2,
-      and rc gives rc.1. A version without a pre-release is an error.
+      and rc gives rc.1. A version without a pre-release is an error. The
+      result is always released and tagged, a development version too:
+      vX.Y.Z-devel gives the tagged vX.Y.Z-devel.1, and that gives the
+      tagged vX.Y.Z-devel.2.
   --release
       drops the pre-release and the build metadata, after --target if given.
       On vX.Y.Z-devel, --release alone gives vX.Y.Z.
@@ -56,9 +59,13 @@ earlier run stopped there, and the message tells how to finish it. Then it:
   1. rewrites the version to the new version;
   2. commits "👷: start <tag> development cycle" when the new version is a
      development version (its pre-release is the devel suffix, or starts
-     with the suffix and a dot), or else commits "🔖: release <tag>" and
-     tags it with an annotated tag <submodule-dir>/<version>, or <version>
-     for the root module;
+     with the suffix and a dot) and --target is not prerelease, or else
+     commits the release and tags it with an annotated tag
+     <submodule-dir>/<version>, or <version> for the root module. The
+     subject of the commit is "🔖: release <tag>" for a final release,
+     "🔖: release candidate <tag>" for a pre-release whose first identifier
+     is rc or rc and a number, such as rc.1 or rc2.1, and
+     "🔖: experimental <tag>" for every other pre-release;
   3. after a final release (no pre-release), rewrites the version to the
      next development version, the patch incremented with the devel suffix
      or --next, and commits "👷: start <tag> development cycle";

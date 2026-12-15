@@ -40,6 +40,19 @@ push skipped (--skip-push)
 dry run: nothing changed
 `)
 
+	stdout, _, err = execute(t,
+		"-C", dir, "--config", filepath.Join(dir, "absent.json"),
+		"bump-libver", "--id", "v", "--skip-push", "--dry-run", "--target", "prerelease",
+	)
+	assert.NilError(t, err)
+	assert.Equal(t, stdout, `current: v0.1.0-devel (internal/libver/libver.go)
+new:     v0.1.0-devel.1
+tag:     v0.1.0-devel.1
+would commit: 🔖: experimental v0.1.0-devel.1
+push skipped (--skip-push)
+dry run: nothing changed
+`)
+
 	_, _, err = execute(
 		t,
 		"--config",
