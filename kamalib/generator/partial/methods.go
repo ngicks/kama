@@ -17,12 +17,13 @@ import (
 )
 
 // methodNames are the methods every partial type gets.
-var methodNames = []string{"FromValue", "ToValue", "Merge", "ApplyTo"}
+var methodNames = []string{"FromValue", "ToValue", "Merge", "ApplyTo", unknownKeysMethod}
 
 // localNames are the identifiers the generated methods and helpers
 // declare.
 var localNames = []string{
 	"p", "v", "r", "base", "i", "k", "e", "x", "f", "err", "l", "lv", "rv", "o",
+	"paths", "y",
 }
 
 // partialMethodNames returns the methods the partial type of n gets.
@@ -297,6 +298,10 @@ func (w *methodWriter) structMethods(st *types.Struct) error {
 	}
 
 	if err := w.applyTo(); err != nil {
+		return err
+	}
+
+	if err := w.unknownKeysMethodOf(st); err != nil {
 		return err
 	}
 

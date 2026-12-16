@@ -352,3 +352,21 @@ func TestProcRunRejectsPackagesWithErrors(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, len(staged), 2, "%v", staged)
 }
+
+func TestProcParamUnknownKeys(t *testing.T) {
+	var p ProcParamPartial
+	assert.NilError(t, json.Unmarshal([]byte(`{
+		"z": 1,
+		"option_file": {"base": "o", "x": 1},
+		"extension_files": [{"base": "a"}, {"base": "b", "y": 1, "fromats": []}],
+		"a": 1
+	}`), &p))
+
+	assert.DeepEqual(t, p.UnknownKeys(), [][]string{
+		{"a"},
+		{"z"},
+		{"option_file", "x"},
+		{"extension_files", "1", "fromats"},
+		{"extension_files", "1", "y"},
+	})
+}

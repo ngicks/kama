@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-24T20:51:28Z
+// generated: 2026-12-15T04:43:37Z
 
 package model
 
@@ -64,6 +64,22 @@ func (p MaskPingPartial) ApplyTo(v MaskPing) MaskPing {
 	var base MaskPingPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p MaskPingPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	if p.Pong.Value() != nil {
+		for _, y := range p.Pong.Value().UnknownKeys() {
+			paths = append(paths, append([]string{"Pong"}, y...))
+		}
+	}
+	return paths
 }
 
 // FieldMask returns the sorted paths of the fields p sets. It returns
@@ -204,6 +220,22 @@ func (p MaskPongPartial) ApplyTo(v MaskPong) MaskPong {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p MaskPongPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	if p.Ping.Value() != nil {
+		for _, y := range p.Ping.Value().UnknownKeys() {
+			paths = append(paths, append([]string{"Ping"}, y...))
+		}
+	}
+	return paths
+}
+
 // FieldMask returns the sorted paths of the fields p sets. It returns
 // nil when p sets no field. An undefined field gives no path. A null or
 // defined field gives its own path. A defined field holding a partial
@@ -334,6 +366,18 @@ func (p MaskHolderPartial) ApplyTo(v MaskHolder) MaskHolder {
 	var base MaskHolderPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p MaskHolderPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	paths = append(paths, p.MaskEmbeddedPartial.UnknownKeys()...)
+	return paths
 }
 
 // FieldMask returns the sorted paths of the fields p sets. It returns

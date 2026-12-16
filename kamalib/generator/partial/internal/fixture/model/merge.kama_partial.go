@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-12-06T23:19:18Z
+// generated: 2026-12-15T04:43:37Z
 
 package model
 
@@ -105,6 +105,29 @@ func (p MergingPartial) ApplyTo(v Merging) Merging {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p MergingPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, y := range p.Replaced.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"replaced"}, y...))
+	}
+	for _, y := range p.Nested.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"nested"}, y...))
+	}
+	for _, y := range p.Items.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"items"}, y...))
+	}
+	for _, y := range p.Index.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"index"}, y...))
+	}
+	return paths
+}
+
 // RegisterFlags defines on f a flag for each field of p with a flag
 // option. The name of a flag is prefix followed by the name of its option.
 // A flag gets its shorthand only when prefix is empty. Every flag defaults
@@ -180,6 +203,21 @@ func (p EmbedsPartial) ApplyTo(v Embeds) Embeds {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p EmbedsPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, y := range p.Labels.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"Labels"}, y...))
+	}
+	paths = append(paths, p.BasePartial.UnknownKeys()...)
+	return paths
+}
+
 // LabelsPartial is the partial variant of Labels.
 //
 //kama:generated kama:partial
@@ -233,4 +271,13 @@ func (p LabelsPartial) ApplyTo(v Labels) Labels {
 	var base LabelsPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members the elements
+// of p captured, each below the index of its element, in index order. It
+// returns nil when they captured none.
+//
+//kama:generated kama:partial
+func (p LabelsPartial) UnknownKeys() [][]string {
+	return nil
 }

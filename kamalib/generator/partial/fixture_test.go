@@ -45,6 +45,7 @@ var fixtures = []fixture{
 	},
 	{dir: "internal/fixturepackage"},
 	{dir: "internal/fixturetest", tests: true},
+	{dir: "internal/fixtureunknown"},
 }
 
 type fixture struct {

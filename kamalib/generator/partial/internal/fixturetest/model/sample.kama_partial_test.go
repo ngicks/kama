@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-24T20:51:39Z
+// generated: 2026-12-15T04:43:42Z
 
 package model
 
@@ -67,4 +67,22 @@ func (p SamplePartial) ApplyTo(v Sample) Sample {
 	var base SamplePartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p SamplePartial) UnknownKeys() [][]string {
+	var paths [][]string
+	paths = append(paths, p.ItemPartial.UnknownKeys()...)
+	for _, y := range p.Owner.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"owner"}, y...))
+	}
+	for _, y := range p.Parent.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"parent"}, y...))
+	}
+	return paths
 }

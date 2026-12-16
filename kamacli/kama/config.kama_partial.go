@@ -4,12 +4,14 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-12-06T23:46:44Z
+// generated: 2026-12-15T04:50:08Z
 
 package kama
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/ngicks/option/und"
 )
@@ -68,6 +70,26 @@ func (p ConfigPartial) ApplyTo(v Config) Config {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p ConfigPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, k := range slices.Sorted(maps.Keys(p.Unknown)) {
+		paths = append(paths, []string{k})
+	}
+	for _, y := range p.Run.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"run"}, y...))
+	}
+	for _, y := range p.BumpLibver.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"bump_libver"}, y...))
+	}
+	return paths
+}
+
 // RunConfigPartial is the partial variant of RunConfig.
 //
 //kama:generated kama:partial
@@ -124,6 +146,20 @@ func (p RunConfigPartial) ApplyTo(v RunConfig) RunConfig {
 	var base RunConfigPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p RunConfigPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, k := range slices.Sorted(maps.Keys(p.Unknown)) {
+		paths = append(paths, []string{k})
+	}
+	return paths
 }
 
 // RegisterFlags defines on f a flag for each field of p with a flag
@@ -221,6 +257,20 @@ func (p BumpLibverConfigPartial) ApplyTo(v BumpLibverConfig) BumpLibverConfig {
 	var base BumpLibverConfigPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p BumpLibverConfigPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, k := range slices.Sorted(maps.Keys(p.Unknown)) {
+		paths = append(paths, []string{k})
+	}
+	return paths
 }
 
 // RegisterFlags defines on f a flag for each field of p with a flag

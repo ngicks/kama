@@ -1,14 +1,11 @@
 package partial
 
 import (
-	"slices"
-
 	"github.com/ngicks/option/opt"
 	"github.com/ngicks/option/und"
 
 	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
-	"github.com/ngicks/kama/kamalib/pkg/unknownkey"
 	"github.com/ngicks/kama/kamalib/workflow"
 )
 
@@ -47,15 +44,6 @@ func DefaultProcParam() ProcParamPartial {
 		MergeNestedStrategy: und.Defined(string(MergeNestedRecursive)),
 		FlagSet:             und.Defined(true),
 	}
-}
-
-// UnknownKeys implements workflow.UnknownKeyer. It includes the unknown keys
-// of option_file.
-func (p *ProcParamPartial) UnknownKeys() [][]string {
-	return slices.Concat(
-		unknownkey.Paths(p.Unknown),
-		unknownkey.Under(p.OptionFile.Value().UnknownKeys(), "option_file"),
-	)
 }
 
 // NewProc returns the proc generating the partial types of the packages

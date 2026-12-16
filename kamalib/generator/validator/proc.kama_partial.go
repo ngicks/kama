@@ -4,11 +4,15 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-26T11:49:28Z
+// generated: 2026-12-15T04:48:49Z
 
 package validator
 
 import (
+	"maps"
+	"slices"
+	"strconv"
+
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
 	"github.com/ngicks/option/und"
 )
@@ -69,4 +73,26 @@ func (p ProcParamPartial) ApplyTo(v ProcParam) ProcParam {
 	var base ProcParamPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p ProcParamPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, k := range slices.Sorted(maps.Keys(p.Unknown)) {
+		paths = append(paths, []string{k})
+	}
+	for _, y := range p.OptionFile.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"option_file"}, y...))
+	}
+	for i, e := range p.ExtensionFiles.Value() {
+		for _, y2 := range e.UnknownKeys() {
+			paths = append(paths, append([]string{"extension_files", strconv.Itoa(i)}, y2...))
+		}
+	}
+	return paths
 }

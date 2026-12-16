@@ -4,11 +4,13 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: "options/pkgmark.yaml"
-// generated: 2026-11-24T20:51:36Z
+// generated: 2026-12-15T04:43:40Z
 
 package pkgmark
 
 import (
+	"strconv"
+
 	"github.com/ngicks/kama/kamalib/generator/partial/internal/fixturepackage/model"
 	"github.com/ngicks/kama/kamalib/generator/partial/internal/fixturepackage/shared"
 	"github.com/ngicks/option/und"
@@ -84,6 +86,26 @@ func (p OrderPartial) ApplyTo(v Order) Order {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p OrderPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for _, y := range p.Total.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"total"}, y...))
+	}
+	for _, y := range p.Lines.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"lines"}, y...))
+	}
+	for _, y := range p.Customer.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"customer"}, y...))
+	}
+	return paths
+}
+
 // LinesPartial is the partial variant of Lines.
 //
 //kama:generated kama:partial
@@ -139,6 +161,21 @@ func (p LinesPartial) ApplyTo(v Lines) Lines {
 	return base.Merge(p).ToValue()
 }
 
+// UnknownKeys returns the key paths of the unknown members the elements
+// of p captured, each below the index of its element, in index order. It
+// returns nil when they captured none.
+//
+//kama:generated kama:partial
+func (p LinesPartial) UnknownKeys() [][]string {
+	var paths [][]string
+	for i, e := range p {
+		for _, y2 := range e.Value().UnknownKeys() {
+			paths = append(paths, append([]string{strconv.Itoa(i)}, y2...))
+		}
+	}
+	return paths
+}
+
 // LinePartial is the partial variant of Line.
 //
 //kama:generated kama:partial
@@ -189,4 +226,14 @@ func (p LinePartial) ApplyTo(v Line) Line {
 	var base LinePartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
+}
+
+// UnknownKeys returns the key paths of the unknown members p captured,
+// those of the values it holds included. The members its own unknown
+// member fallback captured come first in key order. The paths of each
+// field follow in field order. It returns nil when p captured none.
+//
+//kama:generated kama:partial
+func (p LinePartial) UnknownKeys() [][]string {
+	return nil
 }

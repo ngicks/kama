@@ -2,6 +2,7 @@ package partial
 
 import (
 	"context"
+	"encoding/json/v2"
 	"testing"
 
 	"gotest.tools/v3/assert"
@@ -71,4 +72,15 @@ func TestProcRunRejectsPackagesWithErrors(t *testing.T) {
 	staged, err := f.Overlay()
 	assert.NilError(t, err)
 	assert.Equal(t, len(staged), 2, "%v", staged)
+}
+
+func TestProcParamUnknownKeys(t *testing.T) {
+	var p ProcParamPartial
+	assert.NilError(t, json.Unmarshal(
+		[]byte(`{"mrege":"x","option_file":{"base":"b","fromats":[],"a":1},"b":2}`), &p,
+	))
+
+	assert.DeepEqual(t, p.UnknownKeys(), [][]string{
+		{"b"}, {"mrege"}, {"option_file", "a"}, {"option_file", "fromats"},
+	})
 }

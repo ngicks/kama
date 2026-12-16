@@ -667,6 +667,10 @@ func (p *mapper) decl(n *typegraph.Node) ([]dst.Decl, error) {
 		if err == nil {
 			err = w.collectionMethods(false, u.Elem())
 		}
+
+		if err == nil {
+			err = w.unknownKeysCollection(nil, u.Elem())
+		}
 	case *types.Map:
 		var key, value dst.Expr
 
@@ -679,6 +683,10 @@ func (p *mapper) decl(n *typegraph.Node) ([]dst.Decl, error) {
 
 		if err == nil {
 			err = w.collectionMethods(true, u.Elem())
+		}
+
+		if err == nil {
+			err = w.unknownKeysCollection(u.Key(), u.Elem())
 		}
 	}
 

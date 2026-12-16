@@ -8,14 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/ngicks/opiter"
 
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
-	"github.com/ngicks/kama/kamalib/pkg/unknownkey"
 )
 
 const (
@@ -152,11 +150,7 @@ func LoadConfig(opt LoadConfigOption) (Config, []error, error) {
 }
 
 func unknownKeys(path string, p ConfigPartial) []error {
-	paths := unknownkey.Paths(p.Unknown)
-	paths = append(paths, unknownkey.Paths(p.Run.Value().Unknown, "run")...)
-	paths = append(paths, unknownkey.Paths(p.BumpLibver.Value().Unknown, "bump_libver")...)
-
-	return opiter.WrapSeq(slices.Values(paths)).
+	return opiter.SlicesValues(p.UnknownKeys()).
 		Map(func(k []string) error {
 			return fmt.Errorf("%w: %s: %s", ErrUnknownKey, path, strings.Join(k, "."))
 		}).

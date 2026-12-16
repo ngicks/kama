@@ -673,3 +673,19 @@ func runProcLoad(
 func inlinePatterns(t *testing.T) []string {
 	return []string{"./" + gentest.InlineDir(t) + "/..."}
 }
+
+func TestProcParamUnknownKeysOrder(t *testing.T) {
+	var p ProcParamPartial
+	assert.NilError(t, jsonv2.Unmarshal([]byte(`{
+		"tpye_name": "X",
+		"remotes": [{"uri": "u"}, {"uri": "v", "flie": "f"}],
+		"documents": [{"files": "a", "dri": "d"}]
+	}`), &p))
+
+	// The fields come in field order, so documents precede remotes.
+	assert.DeepEqual(t, p.UnknownKeys(), [][]string{
+		{"tpye_name"},
+		{"documents", "0", "dri"},
+		{"remotes", "1", "flie"},
+	})
+}
