@@ -58,7 +58,7 @@ type BumpLibverResult struct {
 	// Current is the version before the run and New the version it sets.
 	Current, New exver.Version
 	// Tag is the tag of New. It is empty when New is a development version
-	// that Target prerelease did not produce.
+	// that neither Target prerelease nor Target rc produced.
 	Tag string
 	// Next is the development version set after a final release, when
 	// HasNext.
@@ -139,7 +139,8 @@ func (res BumpLibverResult) Steps() []Step {
 //
 //  1. rewrites the version to the new version;
 //  2. commits "👷: start <tag> development cycle" when the new version is
-//     a development version and opt.Target is not prerelease, or else
+//     a development version and opt.Target is neither prerelease nor rc,
+//     or else
 //     commits the release and tags the commit with an annotated tag. The
 //     subject of a release commit is "🔖: release <tag>" for a final
 //     release, "🔖: release candidate <tag>" for a pre-release whose first
@@ -219,10 +220,12 @@ func BumpLibver(ctx context.Context, opt BumpLibverOption) (BumpLibverResult, er
 		return release(ctx, git, dir, moduleDir, res)
 	}
 
-	// The prerelease target cuts a version to install and test, so its
-	// result is released and tagged with the devel suffix too. The other
-	// targets and Set move a development version without publishing it.
-	devel := opt.Target != TargetPreRelease && IsDevelVersion(res.New, opt.Config.DevelSuffix)
+	// The prerelease and rc targets cut a version to install and test, so
+	// their result is released and tagged with the devel suffix too. The
+	// other targets and Set move a development version without publishing
+	// it.
+	devel := opt.Target != TargetPreRelease && opt.Target != TargetRc &&
+		IsDevelVersion(res.New, opt.Config.DevelSuffix)
 	if !devel {
 		res.Tag = withPrefix(module, res.New)
 	}
@@ -393,6 +396,10 @@ func versionChange(opt BumpLibverOption) (func(exver.Version) (exver.Version, er
 
 	if opt.Target == TargetNone && !opt.Release {
 		return nil, errors.New("give --target, --release or --set")
+	}
+
+	if opt.Target == TargetRc && opt.Release {
+		return nil, errors.New("--target rc excludes --release, which would drop the rc it sets")
 	}
 
 	return func(cur exver.Version) (exver.Version, error) {

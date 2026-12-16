@@ -269,6 +269,62 @@ func TestBumpLibverPreReleaseOfDevel(t *testing.T) {
 	assert.Equal(t, res.Next.String(), "v0.1.1-devel")
 }
 
+// TestBumpLibverRc cuts the first release candidate from a development
+// version, the next one from it, and the final release from that.
+func TestBumpLibverRc(t *testing.T) {
+	r := defaultRepo(t)
+
+	res, err := r.bump(BumpLibverOption{Target: TargetRc})
+	assert.NilError(t, err)
+	assert.Equal(t, res.New.String(), "v0.1.0-rc.1")
+	assert.Equal(t, res.Tag, "v0.1.0-rc.1")
+	assert.Assert(t, !res.HasNext)
+	assert.DeepEqual(t, r.log(), []string{"🔖: release candidate v0.1.0-rc.1", "init"})
+	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-rc.1")
+	assert.Equal(t, r.remoteRefs(), "refs/heads/main\nrefs/tags/v0.1.0-rc.1")
+
+	res, err = r.bump(BumpLibverOption{Target: TargetRc})
+	assert.NilError(t, err)
+	assert.Equal(t, res.Tag, "v0.1.0-rc.2")
+	assert.Equal(
+		t,
+		r.remoteRefs(),
+		"refs/heads/main\nrefs/tags/v0.1.0-rc.1\nrefs/tags/v0.1.0-rc.2",
+	)
+
+	res, err = r.bump(BumpLibverOption{Release: true})
+	assert.NilError(t, err)
+	assert.Equal(t, res.Tag, "v0.1.0")
+	assert.Equal(t, res.Next.String(), "v0.1.1-devel")
+}
+
+// TestBumpLibverRcAfterExperimental cuts the first release candidate from
+// a tagged experimental version of a submodule.
+func TestBumpLibverRcAfterExperimental(t *testing.T) {
+	r := newTestRepo(t, map[string]string{
+		"go.mod":                        "module example.com/m\n\ngo 1.22\n",
+		"sub/go.mod":                    "module example.com/m/sub\n\ngo 1.22\n",
+		"sub/internal/libver/libver.go": libverSrc("v0.2.0-devel.1"),
+	})
+
+	res, err := r.bump(BumpLibverOption{Module: "sub", Target: TargetRc})
+	assert.NilError(t, err)
+	assert.Equal(t, res.Tag, "sub/v0.2.0-rc.1")
+	assert.DeepEqual(t, r.log(), []string{"🔖: release candidate sub/v0.2.0-rc.1", "init"})
+}
+
+// TestBumpLibverRcOfRcSuffix tags the release candidate although the devel
+// suffix makes it a development version.
+func TestBumpLibverRcOfRcSuffix(t *testing.T) {
+	r := defaultRepo(t)
+
+	res, err := r.bump(BumpLibverOption{Target: TargetRc, Config: BumpLibverConfig{
+		Id: "libver", DevelSuffix: "rc", Remote: "origin", SkipPush: true,
+	}})
+	assert.NilError(t, err)
+	assert.Equal(t, res.Tag, "v0.1.0-rc.1")
+}
+
 // Set and the other targets leave a development version untagged.
 func TestBumpLibverSetDevel(t *testing.T) {
 	r := defaultRepo(t)
@@ -463,6 +519,16 @@ func TestBumpLibverErrors(t *testing.T) {
 			err:  "--set excludes",
 		},
 		{name: "bad set", opt: BumpLibverOption{Set: "nope"}, err: "--set nope"},
+		{
+			name: "rc with release",
+			opt:  BumpLibverOption{Target: TargetRc, Release: true},
+			err:  "--target rc excludes --release",
+		},
+		{
+			name: "rc with set",
+			opt:  BumpLibverOption{Set: "v1.0.0", Target: TargetRc},
+			err:  "--set excludes",
+		},
 		{name: "short set", opt: BumpLibverOption{Set: "v1.2"}, err: "want major, minor and patch"},
 		{
 			name: "short next",

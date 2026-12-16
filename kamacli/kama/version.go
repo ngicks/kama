@@ -20,11 +20,22 @@ const (
 	TargetPatch      Target = "patch"
 	TargetExtra      Target = "extra"
 	TargetPreRelease Target = "prerelease"
+	// TargetRc is no component: it sets the pre-release to the next release
+	// candidate.
+	TargetRc Target = "rc"
 )
 
-// Targets lists every target in the order of the components.
+// Targets lists every target: the components in their order, then
+// TargetRc.
 func Targets() []Target {
-	return []Target{TargetMajor, TargetMinor, TargetPatch, TargetExtra, TargetPreRelease}
+	return []Target{
+		TargetMajor,
+		TargetMinor,
+		TargetPatch,
+		TargetExtra,
+		TargetPreRelease,
+		TargetRc,
+	}
 }
 
 // ParseTarget returns the target s names. The empty string is TargetNone.
@@ -35,7 +46,7 @@ func ParseTarget(s string) (Target, error) {
 	}
 
 	return TargetNone, fmt.Errorf(
-		"unknown target %q; want one of major, minor, patch, extra, prerelease",
+		"unknown target %q; want one of major, minor, patch, extra, prerelease, rc",
 		s,
 	)
 }
@@ -49,7 +60,10 @@ func ParseTarget(s string) (Target, error) {
 // build metadata. prerelease increments the last dot-separated identifier of
 // the pre-release when it is a non-negative integer, and appends .1
 // otherwise: rc.1 gives rc.2, and rc gives rc.1. A version without a
-// pre-release is an error.
+// pre-release is an error. rc sets the pre-release to the next release
+// candidate: rc.N gives rc.N+1, and every other pre-release gives rc.1. A
+// version without a pre-release and an rc.N whose N is no non-negative
+// integer are errors.
 // TargetNone changes nothing.
 func BumpVersion(cur exver.Version, target Target, release bool) (exver.Version, error) {
 	next, err := bumpTarget(cur, target)
@@ -74,12 +88,21 @@ func bumpTarget(cur exver.Version, target Target) (exver.Version, error) {
 		return cur.WithPreRelease(pre)
 	}
 
+	if target == TargetRc {
+		pre, err := nextRc(cur.PreRelease())
+		if err != nil {
+			return exver.Version{}, fmt.Errorf("bump rc of %s: %w", cur, err)
+		}
+
+		return cur.WithPreRelease(pre)
+	}
+
 	if target == TargetNone {
 		return cur, nil
 	}
 
 	idx := slices.Index(Targets(), target)
-	if idx < 0 || target == TargetPreRelease {
+	if idx < 0 || idx > 3 {
 		return exver.Version{}, fmt.Errorf("unknown target %q", target)
 	}
 
@@ -126,6 +149,30 @@ func bumpPreRelease(pre string) (string, error) {
 	}
 
 	return head + strconv.FormatUint(n+1, 10), nil
+}
+
+// nextRc returns the pre-release of the release candidate after pre.
+func nextRc(pre string) (string, error) {
+	if pre == "" {
+		// A release candidate of a version already released would sort
+		// before that release.
+		return "", errors.New(
+			"the version has no pre-release, so it is released already; " +
+				"bump a component first or give --set",
+		)
+	}
+
+	last, ok := strings.CutPrefix(pre, "rc.")
+	if !ok {
+		return "rc.1", nil
+	}
+
+	n, err := strconv.ParseUint(last, 10, 64)
+	if err != nil {
+		return "", fmt.Errorf("the release candidate %q has no number to increment", pre)
+	}
+
+	return "rc." + strconv.FormatUint(n+1, 10), nil
 }
 
 // IsDevelVersion reports whether v is a development version: its
