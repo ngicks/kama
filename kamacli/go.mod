@@ -6,7 +6,7 @@ require (
 	github.com/ngicks/go-common/atomicsignal v0.0.2
 	github.com/ngicks/go-common/contextkey v0.3.0
 	github.com/ngicks/go-common/exver v1.2.0
-	github.com/ngicks/kama/kamalib v0.0.0-20261206233257-29d57eedfeb7
+	github.com/ngicks/kama/kamalib v0.0.0-20261216184653-314bbd769322
 	github.com/ngicks/opiter v0.0.0-20261125032700-03a99644b6ce
 	github.com/ngicks/option v0.0.5
 	github.com/spf13/cobra v1.10.2
