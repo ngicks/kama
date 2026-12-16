@@ -52,8 +52,8 @@ func Drive[I any](
 // Plan is what a run of a generator stages, as [Prepare] finds it.
 type Plan struct {
 	// Files are the files the run stages in the order the generator yielded
-	// them, with the content out stages: a Go file formatted, any other file
-	// as it is.
+	// them, with the content out stages: a Go file formatted unless it skips
+	// the formatter, any other file as it is.
 	Files []File
 	// Stale are the warnings of the stale check, each wrapping ErrStale.
 	Stale []error
@@ -67,11 +67,12 @@ type Plan struct {
 // panic of g as an error. It assembles each output as [Composed]
 // describes and checks it: its path is valid and is not yielded twice, a
 // Composed is a Go file, a Decl is not empty. It formats each file once,
-// with the formatter of out. It checks that out can take each file: no
-// path is yielded both as a file and as a directory of another file, no
-// path names an existing directory, no directory of a path is an existing
-// non-directory or a symbolic link, and a Composed replaces only a file g
-// generated. It then runs the stale check of scope on the files of out.
+// with the formatter of out, except a Whole setting SkipFormat. It checks
+// that out can take each file: no path is yielded both as a file and as a
+// directory of another file, no path names an existing directory, no
+// directory of a path is an existing non-directory or a symbolic link, and
+// a Composed replaces only a file g generated. It then runs the stale
+// check of scope on the files of out.
 //
 // When anything of that fails, or ctx is done, Prepare returns every error
 // joined.
@@ -113,6 +114,11 @@ func Prepare[I any](
 	files := make([]File, 0, len(outs))
 
 	for _, o := range outs {
+		if o.SkipFormat {
+			files = append(files, o.File)
+			continue
+		}
+
 		content, err := out.Format(ctx, o.Path, o.Content)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: format %q: %w", g.Id, o.Path, err))

@@ -75,6 +75,35 @@ func TestWriteFormatted(t *testing.T) {
 	assert.Equal(t, string(got), "package x\nfunc F( ) {}\n")
 }
 
+func TestWriteUnformatted(t *testing.T) {
+	ctx := context.Background()
+
+	f, err := New(t.TempDir())
+	assert.NilError(t, err)
+
+	defer f.Close()
+
+	assert.NilError(t, f.WriteUnformatted("sub/x.go", []byte("package x\nfunc F( ) {}\n")))
+	assert.NilError(t, f.WriteUnformatted("y.go", []byte("package x\n")))
+	assert.NilError(t, f.WriteFormatted("z.go", []byte("package x\n")))
+
+	got, err := fs.ReadFile(f.FS(), "sub/x.go")
+	assert.NilError(t, err)
+	assert.Equal(t, string(got), "package x\nfunc F( ) {}\n")
+	assert.Assert(t, f.Unformatted("sub/x.go"))
+	assert.Assert(t, !f.Unformatted("z.go"))
+	assert.DeepEqual(t, f.UnformattedFiles(), []string{"sub/x.go", "y.go"})
+
+	// A formatted write of a path clears its record, with or without the
+	// formatter running.
+	assert.NilError(t, f.Write(ctx, "sub/x.go", []byte("package x\n")))
+	assert.NilError(t, f.WriteFormatted("y.go", []byte("package x\n")))
+	assert.Equal(t, len(f.UnformattedFiles()), 0)
+
+	assert.NilError(t, f.Close())
+	assert.ErrorIs(t, f.WriteUnformatted("x.go", nil), ErrClosed)
+}
+
 type formatterFunc func(ctx context.Context, path string, src []byte) ([]byte, error)
 
 func (fn formatterFunc) Format(ctx context.Context, path string, src []byte) ([]byte, error) {

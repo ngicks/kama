@@ -232,6 +232,34 @@ func TestCopyDownSkipsCheckWithoutGoFiles(t *testing.T) {
 	assert.Equal(t, string(onDisk), "notes\n")
 }
 
+func TestCopyDownReportsUnformatted(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+
+	f, err := overlayfs.New(root)
+	assert.NilError(t, err)
+
+	defer f.Close()
+
+	assert.NilError(t, f.WriteUnformatted("a.txt", []byte("a\n")))
+	assert.NilError(t, f.WriteUnformatted("b.txt", []byte("b\n")))
+	assert.NilError(t, f.WriteFormatted("c.txt", []byte("c\n")))
+
+	down, err := CopyDownProc{}.Instantiate(ctx, false)
+	assert.NilError(t, err)
+	assert.NilError(t, down.(*copyDownInstance).Param(CopyDownParam{}))
+	down.(*copyDownInstance).In(f)
+
+	r := &gentest.RecordReporter{}
+	assert.NilError(t, down.Run(ctx, r))
+	assert.DeepEqual(t, r.Messages, []string{"2 files staged without the formatter"})
+
+	// The staged content reaches the disk as it is.
+	onDisk, err := os.ReadFile(filepath.Join(root, "a.txt"))
+	assert.NilError(t, err)
+	assert.Equal(t, string(onDisk), "a\n")
+}
+
 func TestCopyDownParamRejectsEmptyPattern(t *testing.T) {
 	down, err := CopyDownProc{}.Instantiate(context.Background(), true)
 	assert.NilError(t, err)
