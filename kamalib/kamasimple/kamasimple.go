@@ -19,6 +19,7 @@ import (
 
 	// The procs a spec may name.
 	_ "github.com/ngicks/kama/kamalib/generator/contextkey"
+	_ "github.com/ngicks/kama/kamalib/generator/enum"
 	_ "github.com/ngicks/kama/kamalib/generator/fieldtree"
 	_ "github.com/ngicks/kama/kamalib/generator/jsonschema"
 	_ "github.com/ngicks/kama/kamalib/generator/partial"

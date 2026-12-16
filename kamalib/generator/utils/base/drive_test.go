@@ -260,6 +260,39 @@ func TestDriveWholeEditsInPlace(t *testing.T) {
 	)
 }
 
+func TestDriveWholeSkipFormat(t *testing.T) {
+	ctx := context.Background()
+	env, f, _ := driveEnv(t)
+
+	const raw = "package p\nfunc  F( ) {}\n"
+
+	g := yielding([]base.Output{
+		base.Whole{Path: "raw.go", Content: []byte(raw), SkipFormat: true},
+		base.Whole{Path: "formatted.go", Content: []byte(raw)},
+		base.Composed{
+			Path:    "composed.go",
+			Package: "p",
+			Parts:   []base.Part{base.Decl("var A = 1")},
+		},
+	})
+
+	plan, err := base.Prepare(ctx, g, env, struct{}{}, base.Scope{}, f)
+	assert.NilError(t, err)
+	assert.DeepEqual(
+		t,
+		plan.Files[0],
+		base.File{Path: "raw.go", Content: []byte(raw), SkipFormat: true},
+	)
+	assert.Equal(t, string(plan.Files[1].Content), "package p\n\nfunc F() {}\n")
+
+	assert.NilError(t, base.Drive(ctx, g, env, struct{}{}, base.Scope{}, f))
+
+	src, err := fs.ReadFile(f.FS(), "raw.go")
+	assert.NilError(t, err)
+	assert.Equal(t, string(src), raw)
+	assert.DeepEqual(t, f.UnformattedFiles(), []string{"raw.go"})
+}
+
 // TestDriveStale runs generators into two sibling directories of one
 // output, and one of them again without a file and with none.
 func TestDriveStale(t *testing.T) {

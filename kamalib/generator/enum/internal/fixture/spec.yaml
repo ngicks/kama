@@ -1,0 +1,23 @@
+version: 1
+steps:
+  root:
+    proc: overlayfs.open
+  load:
+    proc: packages.load
+    in: root
+    param:
+      patterns: [./...]
+      # Code written by hand refers to declarations a run generates, so a
+      # package does not type-check before its first run.
+      allow_type_errors: true
+  generate:
+    proc: enum.generate
+    in: load
+    out: root
+    param:
+      allow_type_errors: true
+  final:
+    proc: overlayfs.copy_down
+    in: root
+    # copy_down reads root but does not wait for steps writing into it.
+    after: generate

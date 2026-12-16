@@ -58,6 +58,11 @@ type Output interface{ isOutput() }
 type Whole struct {
 	Path    string
 	Content []byte
+	// SkipFormat stages Content without the formatter of the output, and the
+	// output records the file as staged that way. A generator editing a file
+	// written by hand sets it to leave the formatting to the author of the
+	// file. The zero value formats.
+	SkipFormat bool
 }
 
 // Composed is a Go file the framework assembles: the header naming the

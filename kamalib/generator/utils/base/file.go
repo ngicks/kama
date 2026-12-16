@@ -25,6 +25,10 @@ type File struct {
 	// the output.
 	Path    string
 	Content []byte
+	// SkipFormat tells that Content bypasses the formatter of the output, as
+	// Whole.SkipFormat asks. The output records the file as staged without
+	// the formatter.
+	SkipFormat bool
 }
 
 // inside reports whether rel, a path relative to a directory, stays in it.
@@ -57,7 +61,12 @@ func stage(ctx context.Context, fsys *overlayfs.Fs, files []File, r workflow.Rep
 			continue
 		}
 
-		if err := fsys.WriteFormatted(f.Path, f.Content); err != nil {
+		write := fsys.WriteFormatted
+		if f.SkipFormat {
+			write = fsys.WriteUnformatted
+		}
+
+		if err := write(f.Path, f.Content); err != nil {
 			return fmt.Errorf("base: write %q: %w", f.Path, err)
 		}
 

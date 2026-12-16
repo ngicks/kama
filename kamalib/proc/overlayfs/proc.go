@@ -241,6 +241,10 @@ func (p *CopyDownParam) UnknownKeys() [][]string { return unknownkey.Paths(p.Unk
 // skipped when no Go file is staged, and when
 // CopyDownParam.FastIgnoreCompileErrors is set.
 //
+// It copies the files as they are staged and runs no formatter. After the
+// copy it reports through the reporter how many of them were staged without
+// the formatter, as overlayfs.Fs.UnformattedFiles lists them, when any was.
+//
 // It takes the setting allow_type_errors, as workflow.SettingTaker
 // describes. With it set, the check fails only on the errors of the staged
 // files and on errors that name no file, and it warns about the errors of
@@ -316,7 +320,23 @@ func (i *copyDownInstance) Run(ctx context.Context, rep workflow.Reporter) error
 		}
 	}
 
-	return i.in.CopyDown(ctx)
+	if err := i.in.CopyDown(ctx); err != nil {
+		return err
+	}
+
+	if n := len(i.in.UnformattedFiles()); n > 0 {
+		rep.Progress(fmt.Sprintf("%s staged without the formatter", stagedCount(n)))
+	}
+
+	return nil
+}
+
+func stagedCount(n int) string {
+	if n == 1 {
+		return "1 file"
+	}
+
+	return fmt.Sprintf("%d files", n)
 }
 
 // checkCompiles fails when a package of the project, staged files included,
