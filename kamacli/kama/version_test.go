@@ -33,6 +33,14 @@ func TestBumpVersion(t *testing.T) {
 		{cur: "v1.0.0-rc.1", target: TargetPreRelease, release: true, want: "v1.0.0"},
 		{cur: "v1.0.0-rc.1+b", target: TargetPreRelease, want: "v1.0.0-rc.2+b"},
 		{cur: "v1.0.0-rc", target: TargetPreRelease, want: "v1.0.0-rc.1"},
+		{cur: "v1.0.0-devel", target: TargetRc, want: "v1.0.0-rc.1"},
+		{cur: "v1.0.0-devel.3", target: TargetRc, want: "v1.0.0-rc.1"},
+		{cur: "v1.0.0-rc", target: TargetRc, want: "v1.0.0-rc.1"},
+		{cur: "v1.0.0-rc.1", target: TargetRc, want: "v1.0.0-rc.2"},
+		{cur: "v1.0.0-rc.9+b", target: TargetRc, want: "v1.0.0-rc.10+b"},
+		{cur: "v1.2.3.4-alpha", target: TargetRc, want: "v1.2.3.4-rc.1"},
+		{cur: "v1.0.0", target: TargetRc, err: "no pre-release"},
+		{cur: "v1.0.0-rc.x", target: TargetRc, err: "no number to increment"},
 		{cur: "v1.0.0-beta", target: TargetPreRelease, want: "v1.0.0-beta.1"},
 		{cur: "v1.0.0-devel", target: TargetPreRelease, want: "v1.0.0-devel.1"},
 		{cur: "v1.0.0-alpha.x", target: TargetPreRelease, want: "v1.0.0-alpha.x.1"},
@@ -56,7 +64,7 @@ func TestBumpVersion(t *testing.T) {
 }
 
 func TestParseTarget(t *testing.T) {
-	for _, s := range []string{"", "major", "minor", "patch", "extra", "prerelease"} {
+	for _, s := range []string{"", "major", "minor", "patch", "extra", "prerelease", "rc"} {
 		got, err := ParseTarget(s)
 		assert.NilError(t, err)
 		assert.Equal(t, string(got), s)

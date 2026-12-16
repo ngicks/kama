@@ -36,6 +36,9 @@
 //	                                   pre-release when it is a number, else
 //	                                   append .1; the result is tagged, a
 //	                                   development version too
+//	--target rc                        set the pre-release to the next
+//	                                   release candidate: rc.N+1 after rc.N,
+//	                                   else rc.1; the result is tagged
 //	--release                          drop the pre-release and the build
 //	                                   metadata, after --target if given
 //	--set <version>                    give the new version instead
@@ -48,7 +51,8 @@
 //     when HEAD or its parent is a release commit of the module whose tag is
 //     missing or, unless --skip-push, not on the remote.
 //  2. Rewrite the version. Commit "👷: start <tag> development cycle" for a
-//     development version that --target prerelease did not produce, else
+//     development version that neither --target prerelease nor --target rc
+//     produced, else
 //     commit the release and tag it <module>/<version>, or <version> for
 //     the root module. The subject of the release commit is
 //     "🔖: release <tag>" for a final release, "🔖: release candidate <tag>"
@@ -97,6 +101,8 @@
 //	v1.0.0-rc       --target prerelease       v1.0.0-rc.1     yes     none
 //	v1.0.0-devel    --target prerelease       v1.0.0-devel.1  yes     none
 //	v1.0.0-devel.1  --target prerelease       v1.0.0-devel.2  yes     none
+//	v1.0.0-devel.2  --target rc               v1.0.0-rc.1     yes     none
+//	v1.0.0-rc.1     --target rc               v1.0.0-rc.2     yes     none
 //	v1.2.3          --target extra            v1.2.3.1        yes     v1.2.4.0-devel
 //
 // # Configuration

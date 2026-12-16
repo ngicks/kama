@@ -44,6 +44,12 @@ The new version comes from the current one:
       result is always released and tagged, a development version too:
       vX.Y.Z-devel gives the tagged vX.Y.Z-devel.1, and that gives the
       tagged vX.Y.Z-devel.2.
+  --target rc
+      sets the pre-release to the next release candidate: rc.N gives rc.N+1,
+      and every other pre-release gives rc.1, so vX.Y.Z-devel and
+      vX.Y.Z-devel.2 give vX.Y.Z-rc.1. The result is always released and
+      tagged. A version without a pre-release is an error, and so is
+      --release beside it.
   --release
       drops the pre-release and the build metadata, after --target if given.
       On vX.Y.Z-devel, --release alone gives vX.Y.Z.
@@ -59,8 +65,8 @@ earlier run stopped there, and the message tells how to finish it. Then it:
   1. rewrites the version to the new version;
   2. commits "👷: start <tag> development cycle" when the new version is a
      development version (its pre-release is the devel suffix, or starts
-     with the suffix and a dot) and --target is not prerelease, or else
-     commits the release and tags it with an annotated tag
+     with the suffix and a dot) and --target is neither prerelease nor rc,
+     or else commits the release and tags it with an annotated tag
      <submodule-dir>/<version>, or <version> for the root module. The
      subject of the commit is "🔖: release <tag>" for a final release,
      "🔖: release candidate <tag>" for a pre-release whose first identifier
@@ -86,6 +92,7 @@ the version, without requiring a clean work tree, and excludes --next.`,
 		Example: `  kama bump-libver --release
   kama bump-libver --target minor --release kamacli
   kama bump-libver --target prerelease --skip-push sub
+  kama bump-libver --target rc kamacli
   kama bump-libver --dry-run --set v1.0.0 --next v1.1.0-devel`,
 		Args: cobra.MaximumNArgs(1),
 		ValidArgsFunction: func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
@@ -100,7 +107,7 @@ the version, without requiring a clean work tree, and excludes --next.`,
 		&flags.target,
 		"target",
 		"",
-		"component to bump: major, minor, patch, extra or prerelease",
+		"what to bump: major, minor, patch, extra, prerelease or rc",
 	)
 	cmd.Flags().BoolVar(&flags.release, "release", false, "drop the pre-release and build metadata")
 	cmd.Flags().StringVar(&flags.set, "set", "", "new version, instead of --target and --release")
@@ -126,7 +133,7 @@ the version, without requiring a clean work tree, and excludes --next.`,
 	_ = cmd.RegisterFlagCompletionFunc(
 		"target",
 		cobra.FixedCompletions(
-			[]string{"major", "minor", "patch", "extra", "prerelease"},
+			[]string{"major", "minor", "patch", "extra", "prerelease", "rc"},
 			cobra.ShellCompDirectiveNoFileComp,
 		),
 	)
