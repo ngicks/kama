@@ -1,6 +1,7 @@
 package kama
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -115,9 +116,10 @@ func (res VerBumpResult) Stopped() (ModuleBump, []ModuleBump, bool) {
 // clean work tree, a branch to push, and the tags absent locally and, when
 // pushing, on the remote. Then for each module it:
 //
-//  1. moves its requirements on in-repo dependencies with go get and go mod
-//     tidy run with GOWORK=off, and commits "📦(<module>): pin <dependency>
-//     at <version>", one commit for each. A dependency bumped earlier in
+//  1. moves its requirements on in-repo dependencies with one go get and
+//     one go mod tidy run with GOWORK=off, and commits them in one commit
+//     "📦(<module>): pin <dependency> at <version>, ...", dependencies
+//     first. A dependency bumped earlier in
 //     the run is pinned at its new tag, or at its last commit when its bump
 //     made no tag. A dependency with a version mark whose highest tag is
 //     greater than the version required is pinned at that tag, which must
@@ -655,6 +657,14 @@ func (p *planner) planPins(
 
 		b.Pins = append(b.Pins, pin)
 	}
+
+	// m.deps runs by directory; the subject of the pin commit lists the
+	// dependencies in the order they are bumped.
+	order := func(pin Pin) int {
+		return slices.IndexFunc(p.mods, func(x goModule) bool { return x.dir == pin.Dir })
+	}
+
+	slices.SortStableFunc(b.Pins, func(x, y Pin) int { return cmp.Compare(order(x), order(y)) })
 
 	return b, warnings, nil
 }

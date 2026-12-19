@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/ngicks/opiter"
 )
 
 // Git runs git with args in dir and returns its standard output.
@@ -28,12 +30,7 @@ func ExecGit(env ...string) Git {
 		cmd.Stderr = &stderr
 
 		if err := cmd.Run(); err != nil {
-			return stdout.String(), fmt.Errorf(
-				"git %s: %w: %s",
-				strings.Join(args, " "),
-				err,
-				strings.TrimSpace(stderr.String()),
-			)
+			return stdout.String(), commandError("git", args, err, stderr.String())
 		}
 
 		return stdout.String(), nil
@@ -57,14 +54,31 @@ func ExecGo() Go {
 		cmd.Stderr = &stderr
 
 		if err := cmd.Run(); err != nil {
-			return stdout.String(), fmt.Errorf(
-				"go %s: %w: %s",
-				strings.Join(args, " "),
-				err,
-				strings.TrimSpace(stderr.String()),
-			)
+			return stdout.String(), commandError("go", args, err, stderr.String())
 		}
 
 		return stdout.String(), nil
 	}
+}
+
+// commandError wraps the error of a command. The standard error of the
+// command follows on the next lines, indented, since tools such as the go
+// command write several lines that read poorly glued after a colon.
+func commandError(name string, args []string, err error, stderr string) error {
+	stderr = strings.TrimSpace(stderr)
+	if stderr == "" {
+		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
+	}
+
+	indented := opiter.StringsLines(stderr).
+		Map(func(l string) string { return "  " + l }).
+		CollectSlice()
+
+	return fmt.Errorf(
+		"%s %s: %w:\n%s",
+		name,
+		strings.Join(args, " "),
+		err,
+		strings.TrimRight(strings.Join(indented, ""), "\n"),
+	)
 }

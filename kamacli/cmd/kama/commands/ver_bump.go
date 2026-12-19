@@ -92,9 +92,12 @@ found (see below), then a clean work tree, a branch, and the tags absent
 locally and, unless --skip-push is given, on the remote. Then for each
 module it:
 
-  1. pins its in-repo dependencies: for each, runs "go get <path>@<version>"
-     and "go mod tidy" with GOWORK=off in the module and commits
-     "📦(<module-dir>): pin <dep-dir> at <version>". A dependency is pinned
+  1. pins its in-repo dependencies: runs one "go get <path>@<version>..."
+     naming all of them and one "go mod tidy" with GOWORK=off in the module,
+     and commits "📦(<module-dir>): pin <dep-dir> at <version>", with one
+     "<dep-dir> at <version>" per dependency, dependencies first, separated
+     by commas. Moving them together lets go mod tidy see every dependency
+     at its new version. A dependency is pinned
      - at its new tag when it is bumped earlier in the run, or at the hash
        of its last commit when that bump made no tag;
      - at its highest tag when it has a mark, is not bumped in the run and
@@ -133,9 +136,10 @@ to finish or undo it.
 
 When a step fails, bump stops and undoes nothing. It prints the modules
 finished (pushed, or committed locally with --skip-push), the steps of the
-stopped module done and not done, the commands that finish that module by
-hand and the commands that undo it, the modules not started, and the
-commands that continue the run after either. The continuing command names
+stopped module done and not done, the modules not started, the commands
+that finish that module by hand and the command continuing the run after
+them, and the commands that undo it and the command continuing the run
+after them. An empty line separates these parts. The continuing command names
 the modules: once a dependency is released, a run with nothing given no
 longer selects its unchanged dependents.
 

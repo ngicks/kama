@@ -106,7 +106,8 @@ would push:   main, sub/v1.0.0-rc.2 to origin
 module:  app
 current: v0.1.0-devel (app/internal/libver/libver.go)
 new:     v0.2.0-devel
-would pin:    sub at v1.0.0-rc.2 (📦(app): pin sub at v1.0.0-rc.2)
+would pin:    sub at v1.0.0-rc.2
+would commit: 📦(app): pin sub at v1.0.0-rc.2
 would commit: 👷: start app/v0.2.0-devel development cycle
 would push:   main to origin
 skipped: other is v1.0.0 already
@@ -160,6 +161,7 @@ func TestVerBumpStoppedAtPush(t *testing.T) {
 		Config:  kama.DefaultConfig().Ver,
 	})
 	assert.Equal(t, b.String(), `ver bump stopped before it finished; it undid nothing.
+
 stopped: .
 done:
   rewrote internal/libver/libver.go to v0.1.0
@@ -171,13 +173,17 @@ done:
   committed 👷: start v0.1.1-devel development cycle
 not done:
   push main, v0.1.0 to origin
+
 to finish by hand, run from the repository root:
   git push --atomic origin main refs/tags/v0.1.0
+
 or to undo by hand, run from the repository root:
   git tag -d v0.1.0
   git reset --hard HEAD~2
+
 after undoing by hand, continue from the repository root with:
   kama ver bump --release .
+
 `)
 }
 
@@ -199,6 +205,7 @@ func TestVerBumpStoppedAtCommit(t *testing.T) {
 		Config:  kama.DefaultConfig().Ver,
 	})
 	assert.Equal(t, b.String(), `ver bump stopped before it finished; it undid nothing.
+
 stopped: sub
 done:
   rewrote sub/internal/libver/libver.go to v0.1.0
@@ -210,6 +217,7 @@ not done:
   stage sub/internal/libver/libver.go
   commit 👷: start sub/v0.1.1-devel development cycle
   push main, sub/v0.1.0 to origin
+
 to finish by hand, run from the repository root:
   git commit -m '🔖: release sub/v0.1.0'
   git tag -a -m sub/v0.1.0 -- sub/v0.1.0
@@ -217,15 +225,19 @@ to finish by hand, run from the repository root:
   git add -- sub/internal/libver/libver.go
   git commit -m '👷: start sub/v0.1.1-devel development cycle'
   git push --atomic origin main refs/tags/sub/v0.1.0
+
 or to undo by hand, run from the repository root:
   git checkout HEAD -- sub/internal/libver/libver.go
+
 after undoing by hand, continue from the repository root with:
   kama ver bump --release sub
+
 `)
 }
 
-// TestVerBumpStoppedAtPin reports a stop in the pin of the second module
-// after the first finished, with a third not started.
+// TestVerBumpStoppedAtPin reports a stop in the pins of the third module
+// after the first two finished, with a fourth not started. The pins of a
+// module share one go get, one go mod tidy and one commit.
 func TestVerBumpStoppedAtPin(t *testing.T) {
 	app := kama.ModuleBump{
 		Dir:     "app",
@@ -235,18 +247,16 @@ func TestVerBumpStoppedAtPin(t *testing.T) {
 		Current: exver.MustParse("v0.1.0-devel"),
 		New:     exver.MustParse("v0.1.0-devel.1"),
 		Tag:     "app/v0.1.0-devel.1",
-		Pins: []kama.Pin{{
-			Dir:     "lib",
-			Module:  "lib",
-			Path:    "github.com/t/lib",
-			Version: "v0.1.0-devel.1",
-		}},
+		Pins: []kama.Pin{
+			{Dir: "lib", Module: "lib", Path: "github.com/t/lib", Version: "v0.1.0-devel.1"},
+			{Dir: "util", Module: "util", Path: "github.com/t/util", Version: "v0.2.0"},
+		},
 		Commits: []string{"🔖: experimental app/v0.1.0-devel.1"},
 		Remote:  "origin",
 		Pushed:  []string{"main", "app/v0.1.0-devel.1"},
 		Branch:  "main",
 		GoSum:   true,
-		Done:    []kama.Step{kama.StepPinGet, kama.StepPinTidy},
+		Done:    []kama.Step{kama.StepPinGet},
 	}
 
 	var b strings.Builder
@@ -259,43 +269,74 @@ func TestVerBumpStoppedAtPin(t *testing.T) {
 	}
 
 	VerBumpStopped(&b, kama.VerBumpResult{
-		Modules:  []kama.ModuleBump{{Dir: "lib"}, app, tool},
-		Finished: 1,
+		Modules:  []kama.ModuleBump{{Dir: "lib"}, {Dir: "util"}, app, tool},
+		Finished: 2,
 		Target:   kama.TargetPreRelease,
 		Config:   kama.DefaultConfig().Ver,
 	})
 	assert.Equal(t, b.String(), `ver bump stopped before it finished; it undid nothing.
+
 finished, pushed:
   lib
+  util
+
 stopped: app
 done:
-  required github.com/t/lib@v0.1.0-devel.1 in app/go.mod
-  tidied app/go.mod
+  required github.com/t/lib@v0.1.0-devel.1, github.com/t/util@v0.2.0 in app/go.mod
 not done:
+  tidy app/go.mod
   stage app/go.mod and go.sum
-  commit 📦(app): pin lib at v0.1.0-devel.1
+  commit 📦(app): pin lib at v0.1.0-devel.1, util at v0.2.0
   rewrite app/internal/libver/libver.go to v0.1.0-devel.1
   stage app/internal/libver/libver.go
   commit 🔖: experimental app/v0.1.0-devel.1
   tag app/v0.1.0-devel.1
   push main, app/v0.1.0-devel.1 to origin
+
+not started:
+  tool
+
 to finish by hand, run from the repository root:
+  GOWORK=off go -C app mod tidy
   git add -- app/go.mod app/go.sum
-  git commit -m '📦(app): pin lib at v0.1.0-devel.1'
+  git commit -m '📦(app): pin lib at v0.1.0-devel.1, util at v0.2.0'
   kama ver bump --no-commit --id libver --input '{"app":{"ver":"v0.1.0-devel.1"}}'
   git add -- app/internal/libver/libver.go
   git commit -m '🔖: experimental app/v0.1.0-devel.1'
   git tag -a -m app/v0.1.0-devel.1 -- app/v0.1.0-devel.1
   git push --atomic origin main refs/tags/app/v0.1.0-devel.1
-or to undo by hand, run from the repository root:
-  git checkout HEAD -- app/go.mod app/go.sum
-not started:
-  tool
+
 after finishing by hand, continue from the repository root with:
   kama ver bump --input '{"tool":{"ver":"v1.0.0"}}'
+
+or to undo by hand, run from the repository root:
+  git checkout HEAD -- app/go.mod app/go.sum
+
 after undoing by hand, continue from the repository root with:
   kama ver bump --target prerelease --input '{"app":{"update":true},"tool":{"ver":"v1.0.0"}}'
+
 `)
+
+	b.Reset()
+
+	app.Done = nil
+	VerBumpStopped(&b, kama.VerBumpResult{
+		Modules:  []kama.ModuleBump{{Dir: "lib"}, app},
+		Finished: 1,
+		Target:   kama.TargetPreRelease,
+		Config:   kama.DefaultConfig().Ver,
+	})
+	assert.Assert(
+		t,
+		strings.Contains(
+			b.String(),
+			"  GOWORK=off go -C app get github.com/t/lib@v0.1.0-devel.1 github.com/t/util@v0.2.0\n"+
+				"  GOWORK=off go -C app mod tidy\n",
+		),
+		b.String(),
+	)
+
+	app.Done = []kama.Step{kama.StepPinGet}
 
 	// A module without a go.sum at HEAD has the one go mod tidy wrote
 	// removed instead.
@@ -312,8 +353,10 @@ after undoing by hand, continue from the repository root with:
 		strings.HasSuffix(b.String(), `or to undo by hand, run from the repository root:
   git checkout HEAD -- app/go.mod
   rm -f -- app/go.sum
+
 after undoing by hand, continue from the repository root with:
   kama ver bump --target prerelease app
+
 `),
 		b.String(),
 	)
@@ -370,7 +413,7 @@ func TestVerBumpStoppedFinishedState(t *testing.T) {
 			assert.Assert(t, !strings.Contains(out, "pushed"), out)
 			assert.Assert(
 				t,
-				strings.HasSuffix(out, "continue from the repository root with:\n  "+c.cmd+"\n"),
+				strings.HasSuffix(out, "continue from the repository root with:\n  "+c.cmd+"\n\n"),
 				out,
 			)
 		})

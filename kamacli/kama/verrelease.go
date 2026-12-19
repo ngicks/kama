@@ -45,7 +45,8 @@ type ModuleBump struct {
 	Next    exver.Version
 	HasNext bool
 	// Pins are the requirements of go.mod moved to in-repo dependencies
-	// before the release, each in its own commit.
+	// before the release, dependencies first. One go get moves all of
+	// them and one commit holds them.
 	Pins []Pin
 	// Commits are the messages of the release commits, in order. The pin
 	// commits are not in it.
@@ -93,29 +94,41 @@ type Pin struct {
 	Stale bool
 }
 
-// Subject returns the subject of the pin commit of the module at module.
-func (p Pin) Subject(module string) string {
+// PinSubject returns the subject of the commit of the pins of b:
+// "📦(<module>): pin <dep> at <version>", with one "<dep> at <version>" per
+// pin, separated by commas.
+func (b ModuleBump) PinSubject() string {
 	scope := ""
-	if module != "" {
-		scope = "(" + module + ")"
+	if b.Module != "" {
+		scope = "(" + b.Module + ")"
 	}
 
-	dep := cmpOrDot(p.Module)
+	pins := opiter.SlicesValues(b.Pins).
+		Map(func(p Pin) string { return cmpOrDot(p.Module) + " at " + p.Version }).
+		CollectSlice()
 
-	return "📦" + scope + ": pin " + dep + " at " + p.Version
+	return "📦" + scope + ": pin " + strings.Join(pins, ", ")
+}
+
+// PinArgs returns the arguments of the go get of the pins of b, one
+// <path>@<version> per pin.
+func (b ModuleBump) PinArgs() []string {
+	return opiter.SlicesValues(b.Pins).
+		Map(func(p Pin) string { return p.Path + "@" + p.Version }).
+		CollectSlice()
 }
 
 // Step is one change VerBump makes to the repository for a module.
 type Step string
 
 const (
-	// StepPinGet runs go get to move the requirement of a pin.
+	// StepPinGet runs one go get moving the requirements of every pin.
 	StepPinGet Step = "pin-get"
 	// StepPinTidy runs go mod tidy after StepPinGet.
 	StepPinTidy Step = "pin-tidy"
 	// StepPinStage stages go.mod and go.sum.
 	StepPinStage Step = "pin-stage"
-	// StepPinCommit commits the pin.
+	// StepPinCommit commits the pins.
 	StepPinCommit Step = "pin-commit"
 	// StepRewrite rewrites the version to New.
 	StepRewrite Step = "rewrite"
@@ -135,8 +148,11 @@ const (
 	StepPush Step = "push"
 )
 
-// pinSteps are the steps of one pin, in order. Steps puts them first, so
-// the pin of the step at index i is Pins[i/len(pinSteps)].
+// pinSteps are the steps of the pins, in order.
+//
+// The pins share one go get and one go mod tidy. A go mod tidy between two
+// go get runs sees the second dependency at its old version and fails when
+// the module already imports a package only its new version has.
 var pinSteps = []Step{StepPinGet, StepPinTidy, StepPinStage, StepPinCommit}
 
 // Steps returns the changes b plans, in the order VerBump makes them.
@@ -147,7 +163,7 @@ func (b ModuleBump) Steps() []Step {
 
 	var steps []Step
 
-	for range b.Pins {
+	if len(b.Pins) > 0 {
 		steps = append(steps, pinSteps...)
 	}
 
@@ -168,16 +184,6 @@ func (b ModuleBump) Steps() []Step {
 	return steps
 }
 
-// PinOf returns the pin the step at index i of Steps belongs to, and false
-// for a step of no pin.
-func (b ModuleBump) PinOf(i int) (Pin, bool) {
-	if b.NoCommit || i < 0 || i >= len(b.Pins)*len(pinSteps) {
-		return Pin{}, false
-	}
-
-	return b.Pins[i/len(pinSteps)], true
-}
-
 // releaseEnv is what the steps of a module need besides the module.
 type releaseEnv struct {
 	git   Git
@@ -194,8 +200,8 @@ type releaseEnv struct {
 // listing those that completed and, when every step completed, Commit set
 // to HEAD. It stops at the first failure and undoes nothing.
 func release(ctx context.Context, env releaseEnv, b ModuleBump) (ModuleBump, error) {
-	for i, step := range b.Steps() {
-		if err := runStep(ctx, env, b, i, step); err != nil {
+	for _, step := range b.Steps() {
+		if err := runStep(ctx, env, b, step); err != nil {
 			return b, fmt.Errorf("%s: %s: %w", cmpOrDot(b.Module), step, err)
 		}
 
@@ -216,10 +222,8 @@ func release(ctx context.Context, env releaseEnv, b ModuleBump) (ModuleBump, err
 	return b, nil
 }
 
-func runStep(ctx context.Context, env releaseEnv, b ModuleBump, i int, step Step) error {
+func runStep(ctx context.Context, env releaseEnv, b ModuleBump, step Step) error {
 	var err error
-
-	pin, _ := b.PinOf(i)
 
 	// go reads a go.work above the module and would resolve the dependency
 	// to its directory in the work tree instead of the version pinned.
@@ -227,7 +231,7 @@ func runStep(ctx context.Context, env releaseEnv, b ModuleBump, i int, step Step
 
 	switch step {
 	case StepPinGet:
-		_, err = env.gocmd(ctx, env.moduleDir, goEnv, "get", pin.Path+"@"+pin.Version)
+		_, err = env.gocmd(ctx, env.moduleDir, goEnv, append([]string{"get"}, b.PinArgs()...)...)
 	case StepPinTidy:
 		_, err = env.gocmd(ctx, env.moduleDir, goEnv, "mod", "tidy")
 	case StepPinStage:
@@ -238,7 +242,7 @@ func runStep(ctx context.Context, env releaseEnv, b ModuleBump, i int, step Step
 
 		_, err = env.git(ctx, env.top, append([]string{"add", "--"}, files...)...)
 	case StepPinCommit:
-		_, err = env.git(ctx, env.top, "commit", "-m", pin.Subject(b.Module))
+		_, err = env.git(ctx, env.top, "commit", "-m", b.PinSubject())
 	case StepRewrite:
 		err = writeVersion(ctx, env.moduleDir, b.Id, b.New)
 	case StepRewriteNext:
