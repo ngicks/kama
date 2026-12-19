@@ -18,4 +18,4 @@ package libver
 // kama ver bump is the release tool.
 //
 //kama:textmod libver, format="ver"
-const Version = "v0.0.1"
+const Version = "v0.0.2-devel"
