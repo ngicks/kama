@@ -17,4 +17,4 @@ package libver
 // unavailable (e.g. cherry-pick of a release commit).
 //
 //kama:textmod libver, format="ver"
-const Version = "v0.0.0-devel"
+const Version = "v0.0.1"
