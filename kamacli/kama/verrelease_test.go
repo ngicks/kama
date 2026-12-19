@@ -103,9 +103,9 @@ func defaultRepo(t *testing.T) testRepo {
 	t.Helper()
 
 	return newTestRepo(t, map[string]string{
-		"go.mod":                     "module example.com/m\n\ngo 1.22\n",
+		"go.mod":                     "module github.com/t/m\n\ngo 1.22\n",
 		"internal/libver/libver.go":  libverSrc("v0.1.0-devel"),
-		"sub/go.mod":                 "module example.com/m/sub\n\ngo 1.22\n",
+		"sub/go.mod":                 "module github.com/t/m/sub\n\ngo 1.22\n",
 		"sub/internal/libver/doc.go": "package libver\n",
 		"sub/internal/libver/v.go":   libverSrc("v1.0.0-rc.1"),
 	})
@@ -326,8 +326,8 @@ func TestVerBumpRc(t *testing.T) {
 // a tagged experimental version of a submodule.
 func TestVerBumpRcAfterExperimental(t *testing.T) {
 	r := newTestRepo(t, map[string]string{
-		"go.mod":                        "module example.com/m\n\ngo 1.22\n",
-		"sub/go.mod":                    "module example.com/m/sub\n\ngo 1.22\n",
+		"go.mod":                        "module github.com/t/m\n\ngo 1.22\n",
+		"sub/go.mod":                    "module github.com/t/m/sub\n\ngo 1.22\n",
 		"sub/internal/libver/libver.go": libverSrc("v0.2.0-devel.1"),
 	})
 
@@ -459,7 +459,7 @@ func TestVerBumpFromSubdirectory(t *testing.T) {
 // which textmod keeps raw.
 func TestVerBumpRawString(t *testing.T) {
 	r := newTestRepo(t, map[string]string{
-		"go.mod": "module example.com/m\n\ngo 1.22\n",
+		"go.mod": "module github.com/t/m\n\ngo 1.22\n",
 		"internal/libver/libver.go": strings.ReplaceAll(libverSrc("v0.1.0-devel"), `"v0.1.0-devel"`,
 			"`v0.1.0-devel`"),
 	})
@@ -472,7 +472,7 @@ func TestVerBumpRawString(t *testing.T) {
 
 func TestVerBumpDuplicateId(t *testing.T) {
 	r := newTestRepo(t, map[string]string{
-		"go.mod":      "module example.com/m\n\ngo 1.22\n",
+		"go.mod":      "module github.com/t/m\n\ngo 1.22\n",
 		"a/libver.go": strings.Replace(libverSrc("v0.1.0-devel"), "libver\n", "a\n", 1),
 		"b/libver.go": strings.Replace(libverSrc("v9.0.0-devel"), "libver\n", "b\n", 1),
 	})

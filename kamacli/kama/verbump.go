@@ -219,6 +219,8 @@ type planner struct {
 	w      workspace
 	change func(exver.Version) (exver.Version, error)
 	mods   []goModule
+	// dirs are the directories of every module found, excluded ones too.
+	dirs []string
 	// branch is the branch to push. It is empty when nothing is pushed.
 	branch string
 }
@@ -293,14 +295,15 @@ func (p *planner) plan(ctx context.Context, res VerBumpResult) (VerBumpResult, e
 
 	slices.Sort(names)
 
-	mods, warnings, err := scanModules(p.w, names, p.opt.MaxDepth)
+	scan, err := scanModules(p.w, names, p.opt.MaxDepth, p.opt.Config.Exclude)
 	if err != nil {
 		return res, err
 	}
 
-	p.mods = mods
+	p.mods, p.dirs = scan.mods, scan.dirs
+	mods := scan.mods
 
-	res.Warnings = append(res.Warnings, warnings...)
+	res.Warnings = append(res.Warnings, scan.warnings...)
 
 	states := map[string]moduleState{}
 	describe := func(m goModule) (moduleState, error) {
@@ -308,7 +311,7 @@ func (p *planner) plan(ctx context.Context, res VerBumpResult) (VerBumpResult, e
 			return st, nil
 		}
 
-		st, err := describeModule(ctx, p.w, mods, m, p.opt.Config.Id)
+		st, err := describeModule(ctx, p.w, p.dirs, m, p.opt.Config.Id)
 		if err != nil {
 			return st, err
 		}
@@ -630,7 +633,7 @@ func (p *planner) planPins(
 			continue
 		}
 
-		pin, ok, err := unmarkedPin(ctx, p.w, p.mods, m, depMod)
+		pin, ok, err := unmarkedPin(ctx, p.w, p.dirs, m, depMod)
 		if err != nil {
 			warnings = append(warnings, err)
 			continue

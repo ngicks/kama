@@ -75,6 +75,7 @@ ver:
   id: file-id
   remote: upstream
   skip_push: true
+  exclude: [tools/*]
 `)
 
 	cfg, warnings, err := LoadConfig(LoadConfigOption{
@@ -82,6 +83,7 @@ ver:
 		LookupEnv: lookupIn(map[string]string{
 			"KAMA_VER_ID":        "env-id",
 			"KAMA_VER_SKIP_PUSH": "false",
+			"KAMA_VER_EXCLUDE":   "a,,b/*",
 		}),
 		Flags: ConfigPartial{
 			Ver: und.Defined(VerConfigPartial{Remote: und.Defined("flag-remote")}),
@@ -96,8 +98,13 @@ ver:
 			DevelSuffix: "devel",
 			Remote:      "flag-remote",
 			SkipPush:    false,
+			Exclude:     []string{"a", "b/*"},
 		},
 	})
+
+	cfg, _, err = LoadConfig(LoadConfigOption{Path: path, LookupEnv: lookupIn(nil)})
+	assert.NilError(t, err)
+	assert.DeepEqual(t, cfg.Ver.Exclude, []string{"tools/*"})
 }
 
 func TestLoadConfigPathFromEnv(t *testing.T) {

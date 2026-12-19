@@ -134,20 +134,46 @@ type goModule struct {
 
 func (m goModule) path() string { return m.file.Module.Mod.Path }
 
+// moduleScan is what scanModules found.
+type moduleScan struct {
+	// mods are the modules to list, dependencies first, ties by directory.
+	// The excluded modules are not among them.
+	mods []goModule
+	// dirs are the directories of every module found, excluded ones too.
+	// The files of a module nested in another never count as the files of
+	// the other, so the excluded modules still shape the pathspecs.
+	dirs     []string
+	warnings []error
+}
+
 // scanModules finds the modules below the base directory of w, up to
-// maxDepth directories down, adds the ones explicit names, and returns them
-// dependencies first, ties by directory. It skips vendor, testdata and
-// directories whose name starts with a dot or an underscore, as the go
-// command does for packages. An explicit directory is taken also when the
-// walk skips it.
-func scanModules(w workspace, explicit []string, maxDepth int) ([]goModule, []error, error) {
+// maxDepth directories down, and adds the ones explicit names. It skips
+// vendor, testdata and directories whose name starts with a dot or an
+// underscore, as the go command does for packages. An explicit directory is
+// taken also when the walk skips it.
+//
+// It leaves out a module whose path is unfetchable and a module whose
+// directory matches a pattern of exclude. An excluded module is no
+// dependency of another. Naming one in explicit gives a warning.
+func scanModules(
+	w workspace,
+	explicit []string,
+	maxDepth int,
+	exclude []string,
+) (moduleScan, error) {
 	if maxDepth <= 0 {
 		maxDepth = DefaultMaxDepth
 	}
 
+	for _, pat := range exclude {
+		if _, err := path.Match(pat, ""); err != nil {
+			return moduleScan{}, fmt.Errorf("ver.exclude: pattern %q: %w", pat, err)
+		}
+	}
+
 	dirs, err := walkModules(w.root.FS(), maxDepth)
 	if err != nil {
-		return nil, nil, err
+		return moduleScan{}, err
 	}
 
 	for _, d := range explicit {
@@ -156,12 +182,13 @@ func scanModules(w workspace, explicit []string, maxDepth int) ([]goModule, []er
 		}
 
 		if _, err := w.root.Stat(filepath.Join(filepath.FromSlash(d), "go.mod")); err != nil {
-			return nil, nil, fmt.Errorf("module directory %s: %w", d, err)
+			return moduleScan{}, fmt.Errorf("module directory %s: %w", d, err)
 		}
 
 		dirs = append(dirs, d)
 	}
 
+	res := moduleScan{dirs: dirs}
 	mods := make([]goModule, 0, len(dirs))
 
 	for _, d := range dirs {
@@ -169,19 +196,29 @@ func scanModules(w workspace, explicit []string, maxDepth int) ([]goModule, []er
 
 		b, err := w.root.ReadFile(filepath.FromSlash(name))
 		if err != nil {
-			return nil, nil, err
+			return moduleScan{}, err
 		}
 
 		f, err := modfile.ParseLax(name, b, nil)
 		if err != nil {
-			return nil, nil, err
+			return moduleScan{}, err
 		}
 
 		if f.Module == nil {
-			return nil, nil, fmt.Errorf("%s has no module directive", name)
+			return moduleScan{}, fmt.Errorf("%s has no module directive", name)
 		}
 
-		mods = append(mods, goModule{dir: d, file: f})
+		m := goModule{dir: d, file: f}
+
+		if reason := excludeReason(m, exclude); reason != "" {
+			if slices.Contains(explicit, d) {
+				res.warnings = append(res.warnings, fmt.Errorf("%s %s; skipped", d, reason))
+			}
+
+			continue
+		}
+
+		mods = append(mods, m)
 	}
 
 	byPath := map[string]string{}
@@ -198,8 +235,56 @@ func scanModules(w workspace, explicit []string, maxDepth int) ([]goModule, []er
 	}
 
 	sorted, warnings := orderModules(mods)
+	res.mods = sorted
+	res.warnings = append(res.warnings, warnings...)
 
-	return sorted, warnings, nil
+	return res, nil
+}
+
+// excludeReason tells why m is left out of the listing, or returns "" when
+// it is not.
+func excludeReason(m goModule, exclude []string) string {
+	if unfetchable(m.path()) {
+		return fmt.Sprintf(
+			"has the module path %s, which cannot be fetched over the network",
+			m.path(),
+		)
+	}
+
+	pat, ok := opiter.SlicesValues(exclude).
+		Filter(func(pat string) bool { ok, _ := path.Match(pat, m.dir); return ok }).
+		First().
+		Unpack()
+	if ok {
+		return fmt.Sprintf("is excluded by the ver.exclude pattern %q", pat)
+	}
+
+	return ""
+}
+
+// unfetchable tells whether the module path modPath cannot be fetched over
+// the network. Nothing can require such a module by version, so it has
+// nothing to release and no one pins it. It is a test fixture or a local
+// tool, such as a module example.invalid/suite.
+//
+// module.CheckPath rejects a path whose first element has no dot, which
+// covers a bare localhost. The reserved top-level names come from RFC 2606
+// and RFC 6761. The reserved second-level names of RFC 2606 count too: Go's
+// own tests and docs name modules that do not exist under example.com.
+func unfetchable(modPath string) bool {
+	if module.CheckPath(modPath) != nil {
+		return true
+	}
+
+	host, _, _ := strings.Cut(modPath, "/")
+
+	switch host[strings.LastIndex(host, ".")+1:] {
+	case "invalid", "test", "example", "localhost":
+		return true
+	}
+
+	return opiter.SlicesValues([]string{"example.com", "example.org", "example.net"}).
+		Any(func(d string) bool { return host == d || strings.HasSuffix(host, "."+d) })
 }
 
 func walkModules(fsys fs.FS, maxDepth int) ([]string, error) {
@@ -277,12 +362,12 @@ func orderModules(mods []goModule) ([]goModule, []error) {
 	return out, nil
 }
 
-// nestedExcludes returns the pathspecs excluding the modules of mods inside
+// nestedExcludes returns the pathspecs excluding the modules at dirs inside
 // the module at repoDir, which git diff and git log would count as changes
 // of it.
-func nestedExcludes(w workspace, mods []goModule, repoDir string) []string {
-	return opiter.SlicesValues(mods).
-		Map(func(m goModule) string { return w.repoDir(m.dir) }).
+func nestedExcludes(w workspace, dirs []string, repoDir string) []string {
+	return opiter.SlicesValues(dirs).
+		Map(w.repoDir).
 		Filter(func(d string) bool {
 			return d != repoDir && (repoDir == "" || strings.HasPrefix(d, repoDir+"/"))
 		}).
@@ -291,8 +376,8 @@ func nestedExcludes(w workspace, mods []goModule, repoDir string) []string {
 }
 
 // pathspecs returns the pathspecs of the files of the module at repoDir.
-func pathspecs(w workspace, mods []goModule, repoDir string) []string {
-	return append([]string{cmpOrDot(repoDir)}, nestedExcludes(w, mods, repoDir)...)
+func pathspecs(w workspace, dirs []string, repoDir string) []string {
+	return append([]string{cmpOrDot(repoDir)}, nestedExcludes(w, dirs, repoDir)...)
 }
 
 // moduleState is what the source and git tell of a module.
@@ -307,7 +392,7 @@ type moduleState struct {
 func describeModule(
 	ctx context.Context,
 	w workspace,
-	mods []goModule,
+	dirs []string,
 	m goModule,
 	id string,
 ) (moduleState, error) {
@@ -343,7 +428,7 @@ func describeModule(
 		return st, nil
 	}
 
-	specs := pathspecs(w, mods, repoDir)
+	specs := pathspecs(w, dirs, repoDir)
 
 	// After a final release, ver bump commits the next development version
 	// on top of the tag. That commit alone must not make the module
@@ -423,7 +508,7 @@ func stalePin(m, dep goModule, st moduleState) (Pin, bool) {
 func unmarkedPin(
 	ctx context.Context,
 	w workspace,
-	mods []goModule,
+	dirs []string,
 	m, dep goModule,
 ) (Pin, bool, error) {
 	if slices.ContainsFunc(
@@ -447,7 +532,7 @@ func unmarkedPin(
 	}
 
 	depDir := w.repoDir(dep.dir)
-	specs := pathspecs(w, mods, depDir)
+	specs := pathspecs(w, dirs, depDir)
 
 	last, err := w.git(ctx, w.top, append([]string{"rev-list", "-1", "HEAD", "--"}, specs...)...)
 	if err != nil {

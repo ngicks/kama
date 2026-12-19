@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-12-19T12:16:33Z
+// generated: 2026-12-19T13:39:14Z
 
 package kama
 
@@ -193,11 +193,12 @@ func (p *RunConfigPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
 //
 //kama:generated kama:partial
 type VerConfigPartial struct {
-	Id          und.Und[string] `json:"id,omitzero" yaml:"id,omitempty" env:"ID"`
-	DevelSuffix und.Und[string] `json:"devel_suffix,omitzero" yaml:"devel_suffix,omitempty" env:"DEVEL_SUFFIX"`
-	Remote      und.Und[string] `json:"remote,omitzero" yaml:"remote,omitempty" env:"REMOTE"`
-	SkipPush    und.Und[bool]   `json:"skip_push,omitzero" yaml:"skip_push,omitempty" env:"SKIP_PUSH"`
-	Unknown     map[string]any  `json:",embed" yaml:"-"`
+	Id          und.Und[string]   `json:"id,omitzero" yaml:"id,omitempty" env:"ID"`
+	DevelSuffix und.Und[string]   `json:"devel_suffix,omitzero" yaml:"devel_suffix,omitempty" env:"DEVEL_SUFFIX"`
+	Remote      und.Und[string]   `json:"remote,omitzero" yaml:"remote,omitempty" env:"REMOTE"`
+	SkipPush    und.Und[bool]     `json:"skip_push,omitzero" yaml:"skip_push,omitempty" env:"SKIP_PUSH"`
+	Exclude     und.Und[[]string] `json:"exclude,omitzero" yaml:"exclude,omitempty" env:"EXCLUDE"`
+	Unknown     map[string]any    `json:",embed" yaml:"-"`
 }
 
 // FromValue sets every field of p to the partial form of the field of v.
@@ -209,6 +210,7 @@ func (p *VerConfigPartial) FromValue(v VerConfig) {
 	p.DevelSuffix = und.Defined(v.DevelSuffix)
 	p.Remote = und.Defined(v.Remote)
 	p.SkipPush = und.Defined(v.SkipPush)
+	p.Exclude = und.WrapSlice(v.Exclude).CollapseToNull()
 	p.Unknown = v.Unknown
 }
 
@@ -222,6 +224,7 @@ func (p VerConfigPartial) ToValue() VerConfig {
 	v.DevelSuffix = p.DevelSuffix.Value()
 	v.Remote = p.Remote.Value()
 	v.SkipPush = p.SkipPush.Value()
+	v.Exclude = p.Exclude.Value()
 	v.Unknown = p.Unknown
 	return v
 }
@@ -242,6 +245,9 @@ func (p VerConfigPartial) Merge(r VerConfigPartial) VerConfigPartial {
 	}
 	if !r.SkipPush.IsUndefined() {
 		p.SkipPush = r.SkipPush
+	}
+	if !r.Exclude.IsUndefined() {
+		p.Exclude = r.Exclude
 	}
 	if r.Unknown != nil {
 		p.Unknown = r.Unknown
@@ -284,6 +290,7 @@ func (p *VerConfigPartial) RegisterFlags(f PartialFlagSet, prefix string) {
 	f.StringP(prefix+"devel-suffix", "", "", "pre-release of a devel version (default devel)")
 	f.StringP(prefix+"remote", "", "", "git remote to push to (default origin)")
 	f.BoolP(prefix+"skip-push", "", false, "commit and tag locally but do not push")
+	f.StringSliceP(prefix+"exclude", "", nil, "exclude modules whose directory matches the pattern")
 }
 
 // FromFlagSet sets each field of p with a flag option to the value of
@@ -320,6 +327,13 @@ func (p *VerConfigPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
 			return fmt.Errorf("flag --%s: %w", prefix+"skip-push", err)
 		}
 		p.SkipPush = und.Defined(v)
+	}
+	if f.Changed(prefix + "exclude") {
+		v, err := f.GetStringSlice(prefix + "exclude")
+		if err != nil {
+			return fmt.Errorf("flag --%s: %w", prefix+"exclude", err)
+		}
+		p.Exclude = und.Defined(v)
 	}
 	return nil
 }

@@ -33,6 +33,17 @@
 // A module depends on the modules found whose module path its go.mod
 // requires, and modules are handled dependencies first, ties by directory.
 //
+// Both leave out a module whose module path cannot be fetched over the
+// network, such as a test fixture declaring example.invalid/suite. Such a
+// path fails module.CheckPath, the top-level name of its host is invalid,
+// test, example or localhost, or its host is example.com, example.org,
+// example.net or a subdomain of one. Both leave out a module whose
+// directory matches a path.Match pattern of ver.exclude, matched against
+// the whole directory relative to the base directory. An excluded module
+// is never listed, selected or pinned and is no dependency of another.
+// Naming one explicitly gives a warning. Its files still do not count as
+// changes of a module that contains it.
+//
 // A module carries its version in its mark: the string spec tagged
 // //kama:textmod <id>, format="ver" in the packages of the module, with the
 // id libver by default. A workflow graph built in code runs the textmod

@@ -25,14 +25,16 @@ fully-resolved configuration. With no flags it prints indented JSON; with
 
 The value passed to --format has this shape:
   Config
-  ├─ .Run  RunConfig               # Run configures run.                                                    (run)
-  │   ├─ .Spec             string  #   Spec is the spec run reads without an argument.                      (run.spec)
-  │   └─ .AllowTypeErrors  bool    #   AllowTypeErrors sets allow_type_errors in the defaults of the spec.  (run.allow_type_errors)
-  └─ .Ver  VerConfig               # Ver configures ver.                                                    (ver)
-      ├─ .Id           string      #   Id is the textmod id tagging the version.                            (ver.id)
-      ├─ .DevelSuffix  string      #   DevelSuffix is the pre-release of a devel version.                   (ver.devel_suffix)
-      ├─ .Remote       string      #   Remote is the git remote pushed to.                                  (ver.remote)
-      └─ .SkipPush     bool        #   SkipPush keeps commits and tags local.                               (ver.skip_push)
+  ├─ .Run  RunConfig                       # Run configures run.                                                    (run)
+  │   ├─ .Spec             string          #   Spec is the spec run reads without an argument.                      (run.spec)
+  │   └─ .AllowTypeErrors  bool            #   AllowTypeErrors sets allow_type_errors in the defaults of the spec.  (run.allow_type_errors)
+  └─ .Ver  VerConfig                       # Ver configures ver.                                                    (ver)
+      ├─ .Id           string              #   Id is the textmod id tagging the version.                            (ver.id)
+      ├─ .DevelSuffix  string              #   DevelSuffix is the pre-release of a devel version.                   (ver.devel_suffix)
+      ├─ .Remote       string              #   Remote is the git remote pushed to.                                  (ver.remote)
+      ├─ .SkipPush     bool                #   SkipPush keeps commits and tags local.                               (ver.skip_push)
+      └─ .Exclude      []string            #   Exclude lists path.Match patterns over module directories, slash     (ver.exclude)
+          └─ index .Ver.Exclude i  string  #     element i; range .Ver.Exclude                                      (ver.exclude[i])
 Use the Go field names in --format (e.g. {{.Run.Spec}}); the default JSON
 output uses the keys shown in parentheses. The template also sees these
 helper functions:

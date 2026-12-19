@@ -84,6 +84,12 @@ type VerConfig struct {
 	//
 	//kama:partial:flag name="skip-push", usage="commit and tag locally but do not push"
 	SkipPush bool `json:"skip_push" yaml:"skip_push" env:"SKIP_PUSH"`
+	// Exclude lists path.Match patterns over module directories, slash
+	// separated and relative to the base directory. A pattern matches the
+	// whole directory. The environment takes them comma separated.
+	//
+	//kama:partial:flag name="exclude", usage="exclude modules whose directory matches the pattern"
+	Exclude []string `json:"exclude" yaml:"exclude" env:"EXCLUDE"`
 	// Unknown captures the keys of a config file that name no field.
 	Unknown map[string]any `json:",embed" yaml:"-"`
 }
@@ -296,6 +302,14 @@ func envValues(
 			}
 
 			out[key] = b
+		case reflect.Slice:
+			if f.Type.Elem().Kind() != reflect.String {
+				return nil, fmt.Errorf("%s%s: no parser for %s", prefix, name, f.Type)
+			}
+
+			out[key] = opiter.StringsSplitSeq(v, ",").
+				Filter(func(s string) bool { return s != "" }).
+				CollectSlice()
 		default:
 			return nil, fmt.Errorf("%s%s: no parser for %s", prefix, name, f.Type)
 		}

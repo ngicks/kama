@@ -22,6 +22,9 @@ type VerLsOption struct {
 	MaxDepth int
 	// Id is the textmod id tagging the version.
 	Id string
+	// Exclude lists path.Match patterns over the module directories, as
+	// VerConfig.Exclude does.
+	Exclude []string
 	// Git runs git. It is ExecGit() when nil.
 	Git Git
 }
@@ -112,19 +115,19 @@ func VerLs(ctx context.Context, opt VerLsOption) (VerLsResult, error) {
 		return VerLsResult{}, err
 	}
 
-	mods, warnings, err := scanModules(w, explicit, opt.MaxDepth)
+	scan, err := scanModules(w, explicit, opt.MaxDepth, opt.Exclude)
 	if err != nil {
 		return VerLsResult{}, err
 	}
 
-	res := VerLsResult{Warnings: warnings}
+	res := VerLsResult{Warnings: scan.warnings}
 
-	for _, m := range mods {
+	for _, m := range scan.mods {
 		if len(explicit) > 0 && !slices.Contains(explicit, m.dir) {
 			continue
 		}
 
-		st, err := describeModule(ctx, w, mods, m, opt.Id)
+		st, err := describeModule(ctx, w, scan.dirs, m, opt.Id)
 		if err != nil {
 			return res, err
 		}

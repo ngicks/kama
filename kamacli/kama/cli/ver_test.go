@@ -238,7 +238,7 @@ func TestVerBumpStoppedAtPin(t *testing.T) {
 		Pins: []kama.Pin{{
 			Dir:     "lib",
 			Module:  "lib",
-			Path:    "example.com/lib",
+			Path:    "github.com/t/lib",
 			Version: "v0.1.0-devel.1",
 		}},
 		Commits: []string{"🔖: experimental app/v0.1.0-devel.1"},
@@ -269,7 +269,7 @@ finished, pushed:
   lib
 stopped: app
 done:
-  required example.com/lib@v0.1.0-devel.1 in app/go.mod
+  required github.com/t/lib@v0.1.0-devel.1 in app/go.mod
   tidied app/go.mod
 not done:
   stage app/go.mod and go.sum
