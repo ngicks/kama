@@ -9,3 +9,5 @@ go.work.sum
 # Test binaries and profiles that go test -c and -cpuprofile leave behind.
 *.test
 *.prof
+
+ver.json
