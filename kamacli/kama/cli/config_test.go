@@ -21,7 +21,8 @@ func TestRenderConfig(t *testing.T) {
     "id": "libver",
     "devel_suffix": "devel",
     "remote": "origin",
-    "skip_push": false
+    "skip_push": false,
+    "exclude": []
   }
 }
 `)

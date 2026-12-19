@@ -59,11 +59,11 @@ func TestVerCommands(t *testing.T) {
 	}
 
 	dir := verRepo(t, map[string]string{
-		"go.mod":                          "module example.com/m\n\ngo 1.22\n",
+		"go.mod":                          "module github.com/t/m\n\ngo 1.22\n",
 		"internal/libver/libver.go":       libver("v0.1.0-devel"),
-		"sub/go.mod":                      "module example.com/m/sub\n\ngo 1.22\n",
+		"sub/go.mod":                      "module github.com/t/m/sub\n\ngo 1.22\n",
 		"sub/internal/libver/libver.go":   libver("v1.0.0-rc.1"),
-		"other/go.mod":                    "module example.com/other\n\ngo 1.22\n",
+		"other/go.mod":                    "module github.com/t/other\n\ngo 1.22\n",
 		"other/internal/libver/libver.go": libver("v2.0.0-devel"),
 	})
 	noConfig := filepath.Join(dir, "absent.json")

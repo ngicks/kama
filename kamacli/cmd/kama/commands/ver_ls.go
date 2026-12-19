@@ -15,6 +15,7 @@ func verLsCmd(parent *cobra.Command, flagConfig *string) {
 		flagFormat   string
 		flagMaxDepth int
 		flagId       string
+		flagExclude  []string
 	)
 
 	cmd := &cobra.Command{
@@ -23,7 +24,26 @@ func verLsCmd(parent *cobra.Command, flagConfig *string) {
 		Long: `ls lists the Go modules of the repository, dependencies first.
 
 <module-dir> is a directory relative to the working directory. Without one, ls
-lists every module found below the working directory.
+lists every module found below the working directory, up to --max-depth
+directories down. The walk skips vendor, testdata and directories whose name
+starts with a dot or an underscore.
+
+ls leaves out two kinds of modules:
+
+  - a module whose module path cannot be fetched over the network: the path
+    fails module.CheckPath, its first element has no dot, the top-level name
+    of its host is invalid, test, example or localhost, or its host is
+    example.com, example.org, example.net or a subdomain of one. Nothing can
+    require such a module by version, so it has nothing to release.
+  - a module whose directory matches a pattern of --exclude, or of ver.exclude
+    in the config file. A pattern follows path.Match and matches the whole
+    directory, slash-separated and relative to the working directory: tools
+    matches the directory tools, and tools/* the directories one level below
+    it.
+
+An excluded module is never listed and is no dependency of another. Naming
+one as <module-dir> warns and skips it. Its files still do not count as
+changes of a module that contains it.
 
 --format text, the default, prints one line per module in aligned columns:
 
@@ -59,13 +79,14 @@ for a module listed as updated by the text form. deps lists the keys of the
 in-repo dependencies. An empty or false member is left out.`,
 		Example: `  kama ver ls
   kama ver ls --format json
+  kama ver ls --exclude 'tools/*'
   kama -C kamalib ver ls .`,
 		Args: cobra.ArbitraryArgs,
 		ValidArgsFunction: func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 			return nil, cobra.ShellCompDirectiveFilterDirs
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runVerLs(cmd, args, *flagConfig, flagFormat, flagMaxDepth, flagId)
+			return runVerLs(cmd, args, *flagConfig, flagFormat, flagMaxDepth, flagId, flagExclude)
 		},
 	}
 
@@ -77,6 +98,12 @@ in-repo dependencies. An empty or false member is left out.`,
 		"how many directories down to look for go.mod",
 	)
 	cmd.Flags().StringVar(&flagId, "id", "", "textmod id tagging the version (default libver)")
+	cmd.Flags().StringSliceVar(
+		&flagExclude,
+		"exclude",
+		nil,
+		"exclude modules whose directory matches the pattern",
+	)
 
 	_ = cmd.RegisterFlagCompletionFunc(
 		"format",
@@ -92,6 +119,7 @@ func runVerLs(
 	flagConfig, format string,
 	maxDepth int,
 	id string,
+	exclude []string,
 ) error {
 	if format != "text" && format != "json" {
 		return fmt.Errorf("unknown --format %q; want text or json", format)
@@ -100,6 +128,10 @@ func runVerLs(
 	var fromFlags kama.VerConfigPartial
 	if cmd.Flags().Changed("id") {
 		fromFlags.Id = und.Defined(id)
+	}
+
+	if cmd.Flags().Changed("exclude") {
+		fromFlags.Exclude = und.Defined(exclude)
 	}
 
 	cfg, warnings, err := kama.LoadConfig(kama.LoadConfigOption{
@@ -116,6 +148,7 @@ func runVerLs(
 		Modules:  args,
 		MaxDepth: maxDepth,
 		Id:       cfg.Ver.Id,
+		Exclude:  cfg.Ver.Exclude,
 	})
 
 	cli.Warnings(cmd.ErrOrStderr(), res.Warnings)

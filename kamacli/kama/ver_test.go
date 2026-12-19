@@ -68,13 +68,13 @@ func multiRepo(t *testing.T) testRepo {
 	t.Setenv("GOPROXY", "off")
 
 	return newTestRepo(t, map[string]string{
-		"a/go.mod":                    "module example.com/a\n\ngo 1.22\n",
+		"a/go.mod":                    "module github.com/t/a\n\ngo 1.22\n",
 		"a/internal/libver/libver.go": libverSrc("v0.1.0-devel"),
-		"b/go.mod": "module example.com/b\n\ngo 1.22\n\n" +
-			"require example.com/a v0.0.0-20000101000000-000000000000\n\n" +
-			"replace example.com/a => ../a\n",
+		"b/go.mod": "module github.com/t/b\n\ngo 1.22\n\n" +
+			"require github.com/t/a v0.0.0-20000101000000-000000000000\n\n" +
+			"replace github.com/t/a => ../a\n",
 		"b/internal/libver/libver.go": libverSrc("v0.1.0-devel"),
-		"c/go.mod":                    "module example.com/c\n\ngo 1.22\n",
+		"c/go.mod":                    "module github.com/t/c\n\ngo 1.22\n",
 		"c/c.go":                      "package c\n",
 	})
 }
@@ -157,14 +157,14 @@ func TestVerLs(t *testing.T) {
 
 func TestVerLsSkipsAndDepth(t *testing.T) {
 	r := newTestRepo(t, map[string]string{
-		"go.mod":                "module example.com/m\n\ngo 1.22\n",
-		"testdata/x/go.mod":     "module example.com/x\n\ngo 1.22\n",
-		"_skip/go.mod":          "module example.com/s\n\ngo 1.22\n",
-		".hidden/go.mod":        "module example.com/h\n\ngo 1.22\n",
-		"vendor/v/go.mod":       "module example.com/v\n\ngo 1.22\n",
-		"d1/d2/go.mod":          "module example.com/d\n\ngo 1.22\n",
-		"d1/d2/d3/go.mod":       "module example.com/d3\n\ngo 1.22\n",
-		"d1/d2/d3/d4/d5/go.mod": "module example.com/d5\n\ngo 1.22\n",
+		"go.mod":                "module github.com/t/m\n\ngo 1.22\n",
+		"testdata/x/go.mod":     "module github.com/t/x\n\ngo 1.22\n",
+		"_skip/go.mod":          "module github.com/t/s\n\ngo 1.22\n",
+		".hidden/go.mod":        "module github.com/t/h\n\ngo 1.22\n",
+		"vendor/v/go.mod":       "module github.com/t/v\n\ngo 1.22\n",
+		"d1/d2/go.mod":          "module github.com/t/d\n\ngo 1.22\n",
+		"d1/d2/d3/go.mod":       "module github.com/t/d3\n\ngo 1.22\n",
+		"d1/d2/d3/d4/d5/go.mod": "module github.com/t/d5\n\ngo 1.22\n",
 	})
 
 	dirs := func(res VerLsResult) []string {
@@ -186,6 +186,138 @@ func TestVerLsSkipsAndDepth(t *testing.T) {
 		dirs(r.ls(VerLsOption{Modules: []string{"testdata/x"}})),
 		[]string{"testdata/x"},
 	)
+}
+
+func TestUnfetchable(t *testing.T) {
+	for _, tc := range []struct {
+		path string
+		want bool
+	}{
+		{"example.invalid/x", true},
+		{"foo/bar", true},
+		{"localhost/x", true},
+		{"x.test/y", true},
+		{"a.example/b", true},
+		{"my.localhost/b", true},
+		{"example.com/a", true},
+		{"example.org/x", true},
+		{"sub.example.net/y", true},
+		{"github.com/a/b", false},
+		{"myexample.com/a", false},
+		{"example.com.evil.dev/a", false},
+	} {
+		assert.Equal(t, unfetchable(tc.path), tc.want, tc.path)
+	}
+}
+
+// excludeRepo holds the root module at v0.1.0, tagged, with a nested
+// fixture of an unfetchable path in suite and a nested module in tools.
+func excludeRepo(t *testing.T) testRepo {
+	t.Helper()
+	t.Setenv("GOPROXY", "off")
+
+	r := newTestRepo(t, map[string]string{
+		"go.mod": "module github.com/t/m\n\ngo 1.22\n\n" +
+			"require github.com/t/m/tools v0.0.0-20000101000000-000000000000\n\n" +
+			"replace github.com/t/m/tools => ./tools\n",
+		"internal/libver/libver.go":       libverSrc("v0.1.0"),
+		"suite/go.mod":                    "module example.invalid/suite\n\ngo 1.22\n",
+		"suite/s.go":                      "package suite\n",
+		"tools/go.mod":                    "module github.com/t/m/tools\n\ngo 1.22\n",
+		"tools/internal/libver/libver.go": libverSrc("v0.1.0"),
+	})
+	r.git(r.dir, "tag", "v0.1.0")
+
+	return r
+}
+
+func TestVerLsExclude(t *testing.T) {
+	r := excludeRepo(t)
+
+	// The files of the excluded modules still do not count as changes of
+	// the root module.
+	for _, name := range []string{"suite/s.go", "tools/internal/libver/libver.go"} {
+		p := filepath.Join(r.dir, filepath.FromSlash(name))
+		assert.NilError(t, os.WriteFile(p, []byte("package x\n\n// changed\n"), 0o644))
+	}
+
+	r.git(r.dir, "commit", "-q", "-am", "change nested modules")
+
+	res := r.ls(VerLsOption{})
+	assert.Equal(t, len(res.Modules), 2)
+	assert.Equal(t, res.Modules[0].Dir, "tools")
+	assert.Equal(t, res.Modules[1].Dir, ".")
+	assert.DeepEqual(t, res.Modules[1].Deps, []string{"tools"})
+	assert.Assert(t, !res.Modules[1].Updated)
+	assert.Equal(t, len(res.Warnings), 0)
+
+	res = r.ls(VerLsOption{Exclude: []string{"too*"}})
+	assert.Equal(t, len(res.Modules), 1)
+	assert.Equal(t, res.Modules[0].Dir, ".")
+	assert.Equal(t, len(res.Modules[0].Deps), 0)
+	assert.Assert(t, !res.Modules[0].Updated)
+
+	// A pattern matches the whole directory.
+	res = r.ls(VerLsOption{Exclude: []string{"too"}})
+	assert.Equal(t, len(res.Modules), 2)
+
+	// Naming an excluded module warns and skips it.
+	res = r.ls(VerLsOption{Modules: []string{"suite", "tools"}, Exclude: []string{"tools"}})
+	assert.Equal(t, len(res.Modules), 0)
+	assert.Equal(t, len(res.Warnings), 2)
+	assert.ErrorContains(
+		t,
+		res.Warnings[0],
+		"suite has the module path example.invalid/suite, "+
+			"which cannot be fetched over the network; skipped",
+	)
+	assert.ErrorContains(
+		t,
+		res.Warnings[1],
+		`tools is excluded by the ver.exclude pattern "tools"; skipped`,
+	)
+
+	_, err := VerLs(t.Context(), VerLsOption{
+		Dir:     r.dir,
+		Id:      "libver",
+		Exclude: []string{"[a"},
+		Git:     testGit(),
+	})
+	assert.ErrorContains(t, err, `ver.exclude: pattern "[a"`)
+}
+
+func TestVerBumpExclude(t *testing.T) {
+	r := excludeRepo(t)
+
+	cfg := DefaultConfig().Ver
+	cfg.Exclude = []string{"tools"}
+
+	for _, opt := range []VerBumpOption{
+		{Modules: []string{"suite", "tools"}},
+		{Input: `{"suite": {}, "tools": {}}`},
+	} {
+		opt.Config = cfg
+		opt.Target = TargetPatch
+		opt.DryRun = true
+
+		res, err := r.bumpAll(opt)
+		assert.NilError(t, err)
+		assert.Equal(t, len(res.Modules), 0)
+		assert.Equal(t, len(res.Warnings), 2)
+		assert.ErrorContains(t, res.Warnings[0], "suite has the module path example.invalid/suite")
+		assert.ErrorContains(t, res.Warnings[1], "tools is excluded by the ver.exclude pattern")
+	}
+
+	// The root module neither depends on nor pins the excluded tools.
+	res, err := r.bumpAll(VerBumpOption{
+		Modules: []string{"."},
+		Config:  cfg,
+		Target:  TargetPatch,
+		DryRun:  true,
+	})
+	assert.NilError(t, err)
+	assert.DeepEqual(t, dirsOf(res), []string{"."})
+	assert.Equal(t, len(res.Modules[0].Pins), 0)
 }
 
 func TestParseVerDoc(t *testing.T) {
@@ -231,7 +363,7 @@ func TestVerBumpModulesInOrder(t *testing.T) {
 	assert.DeepEqual(
 		t,
 		b.Pins,
-		[]Pin{{Dir: "a", Module: "a", Path: "example.com/a", Version: "v0.1.0"}},
+		[]Pin{{Dir: "a", Module: "a", Path: "github.com/t/a", Version: "v0.1.0"}},
 	)
 
 	assert.DeepEqual(t, r.log(), []string{
@@ -243,13 +375,17 @@ func TestVerBumpModulesInOrder(t *testing.T) {
 		"init",
 	})
 	assert.DeepEqual(t, goCalls, [][]string{
-		{"b", "get", "example.com/a@v0.1.0"},
+		{"b", "get", "github.com/t/a@v0.1.0"},
 		{"b", "mod", "tidy"},
 	})
 
 	gomod, err := os.ReadFile(filepath.Join(r.dir, "b", "go.mod"))
 	assert.NilError(t, err)
-	assert.Assert(t, strings.Contains(string(gomod), "require example.com/a v0.1.0"), string(gomod))
+	assert.Assert(
+		t,
+		strings.Contains(string(gomod), "require github.com/t/a v0.1.0"),
+		string(gomod),
+	)
 
 	// Each module is pushed on its own, right after its release.
 	pushes := opiter.SlicesValues(gitCalls).
@@ -292,7 +428,7 @@ func TestVerBumpModulesInOrder(t *testing.T) {
 	assert.DeepEqual(t, dirsOf(res), []string{"a", "b"})
 	assert.Equal(t, res.Modules[0].New.String(), "v0.1.1")
 	assert.DeepEqual(t, res.Modules[1].Pins, []Pin{
-		{Dir: "a", Module: "a", Path: "example.com/a", Version: "v0.1.1"},
+		{Dir: "a", Module: "a", Path: "github.com/t/a", Version: "v0.1.1"},
 	})
 }
 
@@ -456,15 +592,15 @@ func TestVerBumpInputDepsDisagree(t *testing.T) {
 
 func TestUnmarkedPin(t *testing.T) {
 	r := newTestRepo(t, map[string]string{
-		"c/go.mod": "module example.com/c\n\ngo 1.22\n",
+		"c/go.mod": "module github.com/t/c\n\ngo 1.22\n",
 		"c/c.go":   "package c\n",
-		"d/go.mod": "module example.com/d\n\ngo 1.22\n",
+		"d/go.mod": "module github.com/t/d\n\ngo 1.22\n",
 	})
 
 	pinned := r.git(r.dir, "rev-parse", "HEAD")
 
 	// d requires c at the commit init, then c changes.
-	gomod := "module example.com/d\n\ngo 1.22\n\nrequire example.com/c v0.0.0-20000101000000-" +
+	gomod := "module github.com/t/d\n\ngo 1.22\n\nrequire github.com/t/c v0.0.0-20000101000000-" +
 		pinned[:12] + "\n"
 	assert.NilError(t, os.WriteFile(filepath.Join(r.dir, "d", "go.mod"), []byte(gomod), 0o644))
 	r.git(r.dir, "commit", "-q", "-am", "require c")
@@ -475,10 +611,10 @@ func TestUnmarkedPin(t *testing.T) {
 	defer w.Close()
 
 	pin := func() (Pin, bool) {
-		mods, _, err := scanModules(w, nil, 0)
+		scan, err := scanModules(w, nil, 0, nil)
 		assert.NilError(t, err)
 
-		pin, ok, err := unmarkedPin(t.Context(), w, mods, mods[1], mods[0])
+		pin, ok, err := unmarkedPin(t.Context(), w, scan.dirs, scan.mods[1], scan.mods[0])
 		assert.NilError(t, err)
 
 		return pin, ok
@@ -500,7 +636,7 @@ func TestUnmarkedPin(t *testing.T) {
 	assert.DeepEqual(
 		t,
 		p,
-		Pin{Dir: "c", Module: "c", Path: "example.com/c", Version: last, Unmarked: true},
+		Pin{Dir: "c", Module: "c", Path: "github.com/t/c", Version: last, Unmarked: true},
 	)
 }
 
@@ -534,7 +670,7 @@ func TestVerBumpRerunPinsReleasedDependency(t *testing.T) {
 	assert.NilError(t, err)
 	assert.DeepEqual(t, dirsOf(res), []string{"b"})
 	assert.DeepEqual(t, res.Modules[0].Pins, []Pin{
-		{Dir: "a", Module: "a", Path: "example.com/a", Version: "v0.1.0", Stale: true},
+		{Dir: "a", Module: "a", Path: "github.com/t/a", Version: "v0.1.0", Stale: true},
 	})
 	assert.DeepEqual(t, r.log()[:3], []string{
 		"👷: start b/v0.1.1-devel development cycle",
@@ -582,7 +718,7 @@ func TestVerBumpStalePin(t *testing.T) {
 
 	// A dry run shows the pin, and skip-push accepts it: the tag is on the
 	// remote already.
-	stale := []Pin{{Dir: "a", Module: "a", Path: "example.com/a", Version: "v0.1.1", Stale: true}}
+	stale := []Pin{{Dir: "a", Module: "a", Path: "github.com/t/a", Version: "v0.1.1", Stale: true}}
 
 	res, err = r.bumpAll(VerBumpOption{
 		Modules: []string{"b"},
@@ -596,7 +732,7 @@ func TestVerBumpStalePin(t *testing.T) {
 	res, err = r.bumpAll(VerBumpOption{Modules: []string{"b"}, Target: TargetPatch})
 	assert.NilError(t, err)
 	assert.DeepEqual(t, res.Modules[0].Pins, stale)
-	assert.Assert(t, strings.Contains(gomod(), "require example.com/a v0.1.1"), gomod())
+	assert.Assert(t, strings.Contains(gomod(), "require github.com/t/a v0.1.1"), gomod())
 	assert.Equal(t, r.log()[1], "📦(b): pin a at v0.1.1")
 }
 
@@ -622,11 +758,11 @@ func TestVerBumpUnmarkedDependencyDoesNotSelect(t *testing.T) {
 	t.Setenv("GOPROXY", "off")
 
 	r := newTestRepo(t, map[string]string{
-		"b/go.mod": "module example.com/b\n\ngo 1.22\n\n" +
-			"require example.com/c v0.0.0-20000101000000-000000000000\n\n" +
-			"replace example.com/c => ../c\n",
+		"b/go.mod": "module github.com/t/b\n\ngo 1.22\n\n" +
+			"require github.com/t/c v0.0.0-20000101000000-000000000000\n\n" +
+			"replace github.com/t/c => ../c\n",
 		"b/internal/libver/libver.go": libverSrc("v0.1.0-devel"),
-		"c/go.mod":                    "module example.com/c\n\ngo 1.22\n",
+		"c/go.mod":                    "module github.com/t/c\n\ngo 1.22\n",
 		"c/c.go":                      "package c\n",
 	})
 

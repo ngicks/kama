@@ -54,6 +54,13 @@ It bumps:
 A selected module without a mark is warned about and skipped. A module that
 is not selected keeps its requirements.
 
+bump leaves out the modules kama ver ls leaves out: a module whose module path
+cannot be fetched over the network, and a module whose directory matches a
+pattern of --exclude or ver.exclude. A pattern follows path.Match and matches
+the whole directory relative to the working directory. An excluded module is
+never selected, bumped or pinned. Naming one as <module-dir> or as a key of
+--input warns and skips it.
+
 The version a bump starts from is the greater of the version in the mark and
 the highest tag. The new version comes from it:
 
