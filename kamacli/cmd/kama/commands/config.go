@@ -25,14 +25,14 @@ fully-resolved configuration. With no flags it prints indented JSON; with
 
 The value passed to --format has this shape:
   Config
-  ├─ .Run         RunConfig         # Run configures run.                                                    (run)
-  │   ├─ .Spec             string   #   Spec is the spec run reads without an argument.                      (run.spec)
-  │   └─ .AllowTypeErrors  bool     #   AllowTypeErrors sets allow_type_errors in the defaults of the spec.  (run.allow_type_errors)
-  └─ .BumpLibver  BumpLibverConfig  # BumpLibver configures bump-libver.                                     (bump_libver)
-      ├─ .Id           string       #   Id is the textmod id tagging the version.                            (bump_libver.id)
-      ├─ .DevelSuffix  string       #   DevelSuffix is the pre-release of a devel version.                   (bump_libver.devel_suffix)
-      ├─ .Remote       string       #   Remote is the git remote pushed to.                                  (bump_libver.remote)
-      └─ .SkipPush     bool         #   SkipPush keeps commits and tags local.                               (bump_libver.skip_push)
+  ├─ .Run  RunConfig               # Run configures run.                                                    (run)
+  │   ├─ .Spec             string  #   Spec is the spec run reads without an argument.                      (run.spec)
+  │   └─ .AllowTypeErrors  bool    #   AllowTypeErrors sets allow_type_errors in the defaults of the spec.  (run.allow_type_errors)
+  └─ .Ver  VerConfig               # Ver configures ver.                                                    (ver)
+      ├─ .Id           string      #   Id is the textmod id tagging the version.                            (ver.id)
+      ├─ .DevelSuffix  string      #   DevelSuffix is the pre-release of a devel version.                   (ver.devel_suffix)
+      ├─ .Remote       string      #   Remote is the git remote pushed to.                                  (ver.remote)
+      └─ .SkipPush     bool        #   SkipPush keeps commits and tags local.                               (ver.skip_push)
 Use the Go field names in --format (e.g. {{.Run.Spec}}); the default JSON
 output uses the keys shown in parentheses. The template also sees these
 helper functions:
@@ -40,7 +40,7 @@ helper functions:
 %s`
 
 const configExample = `  kama config
-  kama config --format '{{.BumpLibver.Remote}}'
+  kama config --format '{{.Ver.Remote}}'
   kama config --format '{{ json .Run }}'`
 
 func configCmd(parent *cobra.Command, flagConfig *string) {

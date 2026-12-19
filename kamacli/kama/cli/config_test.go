@@ -17,7 +17,7 @@ func TestRenderConfig(t *testing.T) {
     "spec": "kama.yaml",
     "allow_type_errors": false
   },
-  "bump_libver": {
+  "ver": {
     "id": "libver",
     "devel_suffix": "devel",
     "remote": "origin",
@@ -27,7 +27,7 @@ func TestRenderConfig(t *testing.T) {
 `)
 
 	b.Reset()
-	assert.NilError(t, RenderConfig(&b, kama.DefaultConfig(), "{{.BumpLibver.Remote}}"))
+	assert.NilError(t, RenderConfig(&b, kama.DefaultConfig(), "{{.Ver.Remote}}"))
 	assert.Equal(t, b.String(), "origin\n")
 
 	assert.ErrorContains(t, RenderConfig(&b, kama.DefaultConfig(), "{{.Nope}}"), "--format")

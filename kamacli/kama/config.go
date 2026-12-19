@@ -24,7 +24,7 @@ const (
 	ENV_KAMA_CONF = "KAMA_CONF"
 
 	// EnvPrefix is prepended to every tag-declared variable, yielding
-	// KAMA_RUN_SPEC, KAMA_BUMP_LIBVER_ID and so on.
+	// KAMA_RUN_SPEC, KAMA_VER_ID and so on.
 	EnvPrefix = "KAMA_"
 
 	// defaultConfigDir is the directory under os.UserConfigDir() holding the
@@ -48,8 +48,8 @@ var ErrUnknownKey = errors.New("kama: unknown config key")
 type Config struct {
 	// Run configures run.
 	Run RunConfig `json:"run" yaml:"run" envPrefix:"RUN_"`
-	// BumpLibver configures bump-libver.
-	BumpLibver BumpLibverConfig `json:"bump_libver" yaml:"bump_libver" envPrefix:"BUMP_LIBVER_"`
+	// Ver configures ver.
+	Ver VerConfig `json:"ver" yaml:"ver" envPrefix:"VER_"`
 	// Unknown captures the keys of a config file that name no field.
 	Unknown map[string]any `json:",embed" yaml:"-"`
 }
@@ -66,8 +66,8 @@ type RunConfig struct {
 	Unknown map[string]any `json:",embed" yaml:"-"`
 }
 
-// BumpLibverConfig configures the bump-libver subcommand.
-type BumpLibverConfig struct {
+// VerConfig configures the ver subcommands.
+type VerConfig struct {
 	// Id is the textmod id tagging the version.
 	//
 	//kama:partial:flag name="id", usage="textmod id tagging the version (default libver)"
@@ -92,7 +92,7 @@ type BumpLibverConfig struct {
 func DefaultConfig() Config {
 	return Config{
 		Run: RunConfig{Spec: "kama.yaml"},
-		BumpLibver: BumpLibverConfig{
+		Ver: VerConfig{
 			Id:          "libver",
 			DevelSuffix: "devel",
 			Remote:      "origin",
@@ -144,7 +144,7 @@ func LoadConfig(opt LoadConfigOption) (Config, []error, error) {
 
 	// The unknown keys are reported below; the resolved config does not
 	// carry them on.
-	cfg.Unknown, cfg.Run.Unknown, cfg.BumpLibver.Unknown = nil, nil, nil
+	cfg.Unknown, cfg.Run.Unknown, cfg.Ver.Unknown = nil, nil, nil
 
 	return cfg, warnings, nil
 }

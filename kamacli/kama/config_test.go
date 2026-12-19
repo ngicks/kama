@@ -40,8 +40,8 @@ func TestLoadConfigDefaults(t *testing.T) {
 // partial setting nothing.
 func TestLoadConfigNullSection(t *testing.T) {
 	files := map[string]string{
-		"config.yaml": "bump_libver:\n  # id: x\nrun:\n",
-		"config.json": `{"run": null, "bump_libver": {"id": null, "remote": "upstream"}}`,
+		"config.yaml": "ver:\n  # id: x\nrun:\n",
+		"config.json": `{"run": null, "ver": {"id": null, "remote": "upstream"}}`,
 	}
 
 	for name, content := range files {
@@ -50,8 +50,8 @@ func TestLoadConfigNullSection(t *testing.T) {
 				Path:      writeFile(t, name, content),
 				LookupEnv: lookupIn(nil),
 				Flags: ConfigPartial{
-					Run:        und.Defined(RunConfigPartial{}),
-					BumpLibver: und.Defined(BumpLibverConfigPartial{}),
+					Run: und.Defined(RunConfigPartial{}),
+					Ver: und.Defined(VerConfigPartial{}),
 				},
 			})
 			assert.NilError(t, err)
@@ -59,7 +59,7 @@ func TestLoadConfigNullSection(t *testing.T) {
 
 			want := DefaultConfig()
 			if name == "config.json" {
-				want.BumpLibver.Remote = "upstream"
+				want.Ver.Remote = "upstream"
 			}
 
 			assert.DeepEqual(t, cfg, want)
@@ -71,7 +71,7 @@ func TestLoadConfigLayers(t *testing.T) {
 	path := writeFile(t, "config.yaml", `
 run:
   spec: file.yaml
-bump_libver:
+ver:
   id: file-id
   remote: upstream
   skip_push: true
@@ -80,18 +80,18 @@ bump_libver:
 	cfg, warnings, err := LoadConfig(LoadConfigOption{
 		Path: path,
 		LookupEnv: lookupIn(map[string]string{
-			"KAMA_BUMP_LIBVER_ID":        "env-id",
-			"KAMA_BUMP_LIBVER_SKIP_PUSH": "false",
+			"KAMA_VER_ID":        "env-id",
+			"KAMA_VER_SKIP_PUSH": "false",
 		}),
 		Flags: ConfigPartial{
-			BumpLibver: und.Defined(BumpLibverConfigPartial{Remote: und.Defined("flag-remote")}),
+			Ver: und.Defined(VerConfigPartial{Remote: und.Defined("flag-remote")}),
 		},
 	})
 	assert.NilError(t, err)
 	assert.Equal(t, len(warnings), 0)
 	assert.DeepEqual(t, cfg, Config{
 		Run: RunConfig{Spec: "file.yaml"},
-		BumpLibver: BumpLibverConfig{
+		Ver: VerConfig{
 			Id:          "env-id",
 			DevelSuffix: "devel",
 			Remote:      "flag-remote",
@@ -114,7 +114,7 @@ func TestLoadConfigUnknownKeys(t *testing.T) {
 	path := writeFile(
 		t,
 		"config.json",
-		`{"nope": 1, "run": {"spek": "x"}, "bump_libver": {"idd": "y", "remot": null}}`,
+		`{"nope": 1, "run": {"spek": "x"}, "ver": {"idd": "y", "remot": null}}`,
 	)
 
 	cfg, warnings, err := LoadConfig(LoadConfigOption{Path: path, LookupEnv: lookupIn(nil)})
@@ -131,8 +131,8 @@ func TestLoadConfigUnknownKeys(t *testing.T) {
 	assert.DeepEqual(t, got, []string{
 		"kama: unknown config key: " + path + ": nope",
 		"kama: unknown config key: " + path + ": run.spek",
-		"kama: unknown config key: " + path + ": bump_libver.idd",
-		"kama: unknown config key: " + path + ": bump_libver.remot",
+		"kama: unknown config key: " + path + ": ver.idd",
+		"kama: unknown config key: " + path + ": ver.remot",
 	})
 }
 
@@ -145,7 +145,7 @@ func TestLoadConfigErrors(t *testing.T) {
 
 	_, _, err = LoadConfig(LoadConfigOption{
 		Path:      filepath.Join(t.TempDir(), "absent.json"),
-		LookupEnv: lookupIn(map[string]string{"KAMA_BUMP_LIBVER_SKIP_PUSH": "maybe"}),
+		LookupEnv: lookupIn(map[string]string{"KAMA_VER_SKIP_PUSH": "maybe"}),
 	})
-	assert.ErrorContains(t, err, "KAMA_BUMP_LIBVER_SKIP_PUSH")
+	assert.ErrorContains(t, err, "KAMA_VER_SKIP_PUSH")
 }

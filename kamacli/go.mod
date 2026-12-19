@@ -10,6 +10,7 @@ require (
 	github.com/ngicks/opiter v0.0.0-20261125032700-03a99644b6ce
 	github.com/ngicks/option v0.0.5
 	github.com/spf13/cobra v1.10.2
+	golang.org/x/mod v0.43.0
 	gotest.tools/v3 v3.5.2
 )
 
@@ -28,7 +29,6 @@ require (
 	github.com/spf13/pflag v1.1.0 // indirect
 	go.starlark.net v0.0.0-20261204002516-d911e04ae551 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
-	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect

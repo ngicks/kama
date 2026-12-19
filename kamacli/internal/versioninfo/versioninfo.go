@@ -2,7 +2,7 @@
 // VCS / build info embedded by `go build` (via runtime/debug.ReadBuildInfo).
 //
 // The project's version constant lives in internal/libver/libver.go, and
-// kama bump-libver rewrites it. Callers pass that constant into
+// kama ver bump rewrites it. Callers pass that constant into
 // ReadVersionInfo to get the full picture.
 package versioninfo
 

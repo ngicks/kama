@@ -4,7 +4,7 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-12-15T04:50:08Z
+// generated: 2026-12-19T12:16:33Z
 
 package kama
 
@@ -20,9 +20,9 @@ import (
 //
 //kama:generated kama:partial
 type ConfigPartial struct {
-	Run        und.Und[RunConfigPartial]        `json:"run,omitzero" yaml:"run,omitempty" envPrefix:"RUN_"`
-	BumpLibver und.Und[BumpLibverConfigPartial] `json:"bump_libver,omitzero" yaml:"bump_libver,omitempty" envPrefix:"BUMP_LIBVER_"`
-	Unknown    map[string]any                   `json:",embed" yaml:"-"`
+	Run     und.Und[RunConfigPartial] `json:"run,omitzero" yaml:"run,omitempty" envPrefix:"RUN_"`
+	Ver     und.Und[VerConfigPartial] `json:"ver,omitzero" yaml:"ver,omitempty" envPrefix:"VER_"`
+	Unknown map[string]any            `json:",embed" yaml:"-"`
 }
 
 // FromValue sets every field of p to the partial form of the field of v.
@@ -31,7 +31,7 @@ type ConfigPartial struct {
 //kama:generated kama:partial
 func (p *ConfigPartial) FromValue(v Config) {
 	p.Run = kamaPartialFromTarget_e962aae7c2_38aa3f65c6(v.Run)
-	p.BumpLibver = kamaPartialFromTarget_350fcc7fc2_73bccca03d(v.BumpLibver)
+	p.Ver = kamaPartialFromTarget_07b3c42f11_7f4516f26f(v.Ver)
 	p.Unknown = v.Unknown
 }
 
@@ -42,7 +42,7 @@ func (p *ConfigPartial) FromValue(v Config) {
 func (p ConfigPartial) ToValue() Config {
 	var v Config
 	v.Run = p.Run.Value().ToValue()
-	v.BumpLibver = p.BumpLibver.Value().ToValue()
+	v.Ver = p.Ver.Value().ToValue()
 	v.Unknown = p.Unknown
 	return v
 }
@@ -53,7 +53,7 @@ func (p ConfigPartial) ToValue() Config {
 //kama:generated kama:partial
 func (p ConfigPartial) Merge(r ConfigPartial) ConfigPartial {
 	p.Run = kamaPartialMergeRecursive_bdc8c43e51_38aa3f65c6(p.Run, r.Run)
-	p.BumpLibver = kamaPartialMergeRecursive_6919da76b3_73bccca03d(p.BumpLibver, r.BumpLibver)
+	p.Ver = kamaPartialMergeRecursive_27465c9365_7f4516f26f(p.Ver, r.Ver)
 	if r.Unknown != nil {
 		p.Unknown = r.Unknown
 	}
@@ -84,8 +84,8 @@ func (p ConfigPartial) UnknownKeys() [][]string {
 	for _, y := range p.Run.Value().UnknownKeys() {
 		paths = append(paths, append([]string{"run"}, y...))
 	}
-	for _, y := range p.BumpLibver.Value().UnknownKeys() {
-		paths = append(paths, append([]string{"bump_libver"}, y...))
+	for _, y := range p.Ver.Value().UnknownKeys() {
+		paths = append(paths, append([]string{"ver"}, y...))
 	}
 	return paths
 }
@@ -189,10 +189,10 @@ func (p *RunConfigPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
 	return nil
 }
 
-// BumpLibverConfigPartial is the partial variant of BumpLibverConfig.
+// VerConfigPartial is the partial variant of VerConfig.
 //
 //kama:generated kama:partial
-type BumpLibverConfigPartial struct {
+type VerConfigPartial struct {
 	Id          und.Und[string] `json:"id,omitzero" yaml:"id,omitempty" env:"ID"`
 	DevelSuffix und.Und[string] `json:"devel_suffix,omitzero" yaml:"devel_suffix,omitempty" env:"DEVEL_SUFFIX"`
 	Remote      und.Und[string] `json:"remote,omitzero" yaml:"remote,omitempty" env:"REMOTE"`
@@ -204,7 +204,7 @@ type BumpLibverConfigPartial struct {
 // A nil pointer, slice or map and a none option become null.
 //
 //kama:generated kama:partial
-func (p *BumpLibverConfigPartial) FromValue(v BumpLibverConfig) {
+func (p *VerConfigPartial) FromValue(v VerConfig) {
 	p.Id = und.Defined(v.Id)
 	p.DevelSuffix = und.Defined(v.DevelSuffix)
 	p.Remote = und.Defined(v.Remote)
@@ -216,8 +216,8 @@ func (p *BumpLibverConfigPartial) FromValue(v BumpLibverConfig) {
 // gives the zero value of the field.
 //
 //kama:generated kama:partial
-func (p BumpLibverConfigPartial) ToValue() BumpLibverConfig {
-	var v BumpLibverConfig
+func (p VerConfigPartial) ToValue() VerConfig {
+	var v VerConfig
 	v.Id = p.Id.Value()
 	v.DevelSuffix = p.DevelSuffix.Value()
 	v.Remote = p.Remote.Value()
@@ -230,7 +230,7 @@ func (p BumpLibverConfigPartial) ToValue() BumpLibverConfig {
 // field of r keeps the field of p. Merge writes to neither p nor r.
 //
 //kama:generated kama:partial
-func (p BumpLibverConfigPartial) Merge(r BumpLibverConfigPartial) BumpLibverConfigPartial {
+func (p VerConfigPartial) Merge(r VerConfigPartial) VerConfigPartial {
 	if !r.Id.IsUndefined() {
 		p.Id = r.Id
 	}
@@ -253,8 +253,8 @@ func (p BumpLibverConfigPartial) Merge(r BumpLibverConfigPartial) BumpLibverConf
 // FromValue of v merged with p, converted back with ToValue.
 //
 //kama:generated kama:partial
-func (p BumpLibverConfigPartial) ApplyTo(v BumpLibverConfig) BumpLibverConfig {
-	var base BumpLibverConfigPartial
+func (p VerConfigPartial) ApplyTo(v VerConfig) VerConfig {
+	var base VerConfigPartial
 	base.FromValue(v)
 	return base.Merge(p).ToValue()
 }
@@ -265,7 +265,7 @@ func (p BumpLibverConfigPartial) ApplyTo(v BumpLibverConfig) BumpLibverConfig {
 // field follow in field order. It returns nil when p captured none.
 //
 //kama:generated kama:partial
-func (p BumpLibverConfigPartial) UnknownKeys() [][]string {
+func (p VerConfigPartial) UnknownKeys() [][]string {
 	var paths [][]string
 	for _, k := range slices.Sorted(maps.Keys(p.Unknown)) {
 		paths = append(paths, []string{k})
@@ -279,7 +279,7 @@ func (p BumpLibverConfigPartial) UnknownKeys() [][]string {
 // to the zero value; FromFlagSet reads the flags back after f is parsed.
 //
 //kama:generated kama:partial
-func (p *BumpLibverConfigPartial) RegisterFlags(f PartialFlagSet, prefix string) {
+func (p *VerConfigPartial) RegisterFlags(f PartialFlagSet, prefix string) {
 	f.StringP(prefix+"id", "", "", "textmod id tagging the version (default libver)")
 	f.StringP(prefix+"devel-suffix", "", "", "pre-release of a devel version (default devel)")
 	f.StringP(prefix+"remote", "", "", "git remote to push to (default origin)")
@@ -292,7 +292,7 @@ func (p *BumpLibverConfigPartial) RegisterFlags(f PartialFlagSet, prefix string)
 // partial value keeps the fields of the flags not set.
 //
 //kama:generated kama:partial
-func (p *BumpLibverConfigPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
+func (p *VerConfigPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
 	if f.Changed(prefix + "id") {
 		v, err := f.GetString(prefix + "id")
 		if err != nil {
