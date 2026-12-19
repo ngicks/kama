@@ -3,6 +3,7 @@ package kama
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,7 +16,7 @@ import (
 )
 
 // fakeGo stands in for the go command and touches no network. go get
-// <path>@<version> sets the requirement in go.mod, turning a commit hash
+// <path>@<version>... sets the requirements in go.mod, turning a commit hash
 // into a pseudo-version; go mod tidy does nothing. It records every call in
 // calls when it is non-nil.
 func fakeGo(t *testing.T, calls *[][]string) Go {
@@ -30,11 +31,6 @@ func fakeGo(t *testing.T, calls *[][]string) Go {
 			return "", nil
 		}
 
-		p, v, _ := strings.Cut(args[1], "@")
-		if !strings.HasPrefix(v, "v") {
-			v = "v0.0.0-20000101000000-" + v[:12]
-		}
-
 		name := filepath.Join(dir, "go.mod")
 
 		b, err := os.ReadFile(name)
@@ -47,8 +43,15 @@ func fakeGo(t *testing.T, calls *[][]string) Go {
 			return "", err
 		}
 
-		if err := f.AddRequire(p, v); err != nil {
-			return "", err
+		for _, arg := range args[1:] {
+			p, v, _ := strings.Cut(arg, "@")
+			if !strings.HasPrefix(v, "v") {
+				v = "v0.0.0-20000101000000-" + v[:12]
+			}
+
+			if err := f.AddRequire(p, v); err != nil {
+				return "", err
+			}
 		}
 
 		out, err := f.Format()
@@ -496,6 +499,54 @@ func TestVerBumpStopsBetweenModules(t *testing.T) {
 		StepRewriteNext, StepStageNext, StepCommitNext,
 	})
 	assert.Equal(t, r.remoteRefs(), "refs/heads/main\nrefs/tags/a/v0.1.0")
+}
+
+// TestVerBumpPinsTogether bumps a module requiring two modules bumped in
+// the run. Its go mod tidy fails unless both requirements are at their new
+// versions, as it does when the module imports a package only the new
+// version of each has.
+func TestVerBumpPinsTogether(t *testing.T) {
+	t.Setenv("GOPROXY", "off")
+
+	r := newTestRepo(t, map[string]string{
+		"a/go.mod":                    "module github.com/t/a\n\ngo 1.22\n",
+		"a/internal/libver/libver.go": libverSrc("v0.1.0-devel"),
+		"b/go.mod":                    "module github.com/t/b\n\ngo 1.22\n",
+		"b/internal/libver/libver.go": libverSrc("v0.1.0-devel"),
+		"c/go.mod": "module github.com/t/c\n\ngo 1.22\n\n" +
+			"require (\n" +
+			"\tgithub.com/t/a v0.0.0-20000101000000-000000000000\n" +
+			"\tgithub.com/t/b v0.0.0-20000101000000-000000000000\n" +
+			")\n\n" +
+			"replace github.com/t/a => ../a\n\n" +
+			"replace github.com/t/b => ../b\n",
+		"c/internal/libver/libver.go": libverSrc("v0.1.0-devel"),
+	})
+
+	gocmd := fakeGo(t, nil)
+	strict := func(ctx context.Context, dir string, env []string, args ...string) (string, error) {
+		if slices.Equal(args, []string{"mod", "tidy"}) {
+			b, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+			assert.NilError(t, err)
+
+			f, err := modfile.Parse("go.mod", b, nil)
+			assert.NilError(t, err)
+
+			for _, req := range f.Require {
+				if req.Mod.Version != "v0.1.0" {
+					return "", fmt.Errorf("go mod tidy: %s is at %s", req.Mod.Path, req.Mod.Version)
+				}
+			}
+		}
+
+		return gocmd(ctx, dir, env, args...)
+	}
+
+	res, err := r.bumpAll(VerBumpOption{Release: true, Go: strict})
+	assert.NilError(t, err)
+	assert.DeepEqual(t, dirsOf(res), []string{"a", "b", "c"})
+	assert.Equal(t, len(res.Modules[2].Pins), 2)
+	assert.Assert(t, slices.Contains(r.log(), "📦(c): pin a at v0.1.0, b at v0.1.0"), r.log())
 }
 
 // TestVerBumpInputUpdate feeds the document of VerLs back: update bumps a

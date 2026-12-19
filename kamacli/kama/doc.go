@@ -97,9 +97,12 @@
 //  1. Pin each in-repo dependency bumped earlier in the run at its new tag
 //     or its last commit, each dependency whose highest tag is greater than
 //     the version required at that tag, and each dependency without a mark
-//     that changed at its last commit: go get and go mod tidy with
-//     GOWORK=off, then commit "📦(<module>): pin <dep> at <version>". The
-//     pins follow from the tags and go.mod, so a run continuing a stopped
+//     that changed at its last commit: one go get naming every pin and one
+//     go mod tidy with GOWORK=off, then one commit "📦(<module>): pin <dep>
+//     at <version>", which lists every pin, dependencies first, as in
+//     "📦(c): pin a at v0.1.0, b at v0.2.0". A go mod tidy run between two
+//     pins would see the other dependency at its old version. The pins
+//     follow from the tags and go.mod, so a run continuing a stopped
 //     one pins what the earlier run released.
 //  2. Rewrite the version through another textmod graph, which copies the
 //     file down through the formatter of the overlay. Commit "👷: start

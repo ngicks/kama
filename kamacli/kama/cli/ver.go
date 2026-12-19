@@ -128,7 +128,11 @@ func VerBump(w io.Writer, res kama.VerBumpResult) {
 		}
 
 		for _, p := range b.Pins {
-			fmt.Fprintf(w, "%spin:    %s\n", would, pinText(b, p))
+			fmt.Fprintf(w, "%spin:    %s\n", would, pinText(p))
+		}
+
+		if len(b.Pins) > 0 {
+			fmt.Fprintf(w, "%scommit: %s\n", would, b.PinSubject())
 		}
 
 		for _, c := range b.Commits {
@@ -153,20 +157,22 @@ func VerBump(w io.Writer, res kama.VerBumpResult) {
 
 // pinText names the dependency of p and the version it is pinned at, or,
 // before the commit is made, the commit it will be pinned at.
-func pinText(b kama.ModuleBump, p kama.Pin) string {
+func pinText(p kama.Pin) string {
 	dep := cmpOrDot(p.Module)
 	if p.Version == "" {
 		return dep + " at the last commit of its bump"
 	}
 
-	return fmt.Sprintf("%s at %s (%s)", dep, p.Version, p.Subject(b.Module))
+	return dep + " at " + p.Version
 }
 
 // VerBumpStopped writes the report of a run of kama.VerBump that failed
 // after it changed the repository: the modules finished, the steps of the
-// stopped module done and not done, the commands that finish that module by
-// hand and the commands that undo it by hand, and the modules not started.
-// The commands are suggestions; kama runs none of them.
+// stopped module done and not done, the modules not started, the commands
+// that finish the stopped module by hand, the commands that undo it by hand
+// and the commands that continue the run. An empty line separates the
+// chunks and ends the report, which the error of the run follows. The
+// commands are suggestions; kama runs none of them.
 func VerBumpStopped(w io.Writer, res kama.VerBumpResult) {
 	stopped, notStarted, ok := res.Stopped()
 	if !ok {
@@ -174,6 +180,7 @@ func VerBumpStopped(w io.Writer, res kama.VerBumpResult) {
 	}
 
 	fmt.Fprintln(w, "ver bump stopped before it finished; it undid nothing.")
+	fmt.Fprintln(w)
 
 	if res.Finished > 0 {
 		state := "pushed"
@@ -190,37 +197,27 @@ func VerBumpStopped(w io.Writer, res kama.VerBumpResult) {
 		for _, b := range res.Modules[:res.Finished] {
 			fmt.Fprintf(w, "  %s\n", b.Dir)
 		}
-	}
 
-	fmt.Fprintf(w, "stopped: %s\n", stopped.Dir)
+		fmt.Fprintln(w)
+	}
 
 	steps := stopped.Steps()
 	todo := steps[min(len(stopped.Done), len(steps)):]
-	first := len(stopped.Done)
 
+	fmt.Fprintf(w, "stopped: %s\n", stopped.Dir)
 	fmt.Fprintln(w, "done:")
 
-	for i, s := range stopped.Done {
-		fmt.Fprintf(w, "  %s\n", doneText(stopped, i, s))
+	for _, s := range stopped.Done {
+		fmt.Fprintf(w, "  %s\n", doneText(stopped, s))
 	}
 
 	fmt.Fprintln(w, "not done:")
 
-	for i, s := range todo {
-		fmt.Fprintf(w, "  %s\n", todoText(stopped, first+i, s))
+	for _, s := range todo {
+		fmt.Fprintf(w, "  %s\n", todoText(stopped, s))
 	}
 
-	fmt.Fprintln(w, "to finish by hand, run from the repository root:")
-
-	for i, s := range todo {
-		fmt.Fprintf(w, "  %s\n", finishCommand(stopped, first+i, s))
-	}
-
-	fmt.Fprintln(w, "or to undo by hand, run from the repository root:")
-
-	for _, c := range undoCommands(stopped) {
-		fmt.Fprintf(w, "  %s\n", c)
-	}
+	fmt.Fprintln(w)
 
 	if len(notStarted) > 0 {
 		fmt.Fprintln(w, "not started:")
@@ -229,16 +226,37 @@ func VerBumpStopped(w io.Writer, res kama.VerBumpResult) {
 			fmt.Fprintf(w, "  %s\n", b.Dir)
 		}
 
-		fmt.Fprintln(w, "after finishing by hand, continue from the repository root with:")
-		fmt.Fprintf(w, "  %s\n", continueCommand(res, notStarted))
+		fmt.Fprintln(w)
 	}
 
+	fmt.Fprintln(w, "to finish by hand, run from the repository root:")
+
+	for _, s := range todo {
+		fmt.Fprintf(w, "  %s\n", finishCommand(stopped, s))
+	}
+
+	fmt.Fprintln(w)
+
+	if len(notStarted) > 0 {
+		fmt.Fprintln(w, "after finishing by hand, continue from the repository root with:")
+		fmt.Fprintf(w, "  %s\n", continueCommand(res, notStarted))
+		fmt.Fprintln(w)
+	}
+
+	fmt.Fprintln(w, "or to undo by hand, run from the repository root:")
+
+	for _, c := range undoCommands(stopped) {
+		fmt.Fprintf(w, "  %s\n", c)
+	}
+
+	fmt.Fprintln(w)
 	fmt.Fprintln(w, "after undoing by hand, continue from the repository root with:")
 	fmt.Fprintf(
 		w,
 		"  %s\n",
 		continueCommand(res, append([]kama.ModuleBump{stopped}, notStarted...)),
 	)
+	fmt.Fprintln(w)
 }
 
 // continueCommand returns the kama command bumping mods as res bumped them.
@@ -306,18 +324,16 @@ func jsonString(s string) string {
 	return string(b)
 }
 
-func doneText(b kama.ModuleBump, i int, s kama.Step) string {
-	p, _ := b.PinOf(i)
-
+func doneText(b kama.ModuleBump, s kama.Step) string {
 	switch s {
 	case kama.StepPinGet:
-		return fmt.Sprintf("required %s@%s in %s", p.Path, p.Version, goModOf(b))
+		return fmt.Sprintf("required %s in %s", strings.Join(b.PinArgs(), ", "), goModOf(b))
 	case kama.StepPinTidy:
 		return "tidied " + goModOf(b)
 	case kama.StepPinStage:
 		return "staged " + goModOf(b) + " and go.sum"
 	case kama.StepPinCommit:
-		return "committed " + p.Subject(b.Module)
+		return "committed " + b.PinSubject()
 	case kama.StepRewrite:
 		return fmt.Sprintf("rewrote %s to %s", b.File, b.New)
 	case kama.StepRewriteNext:
@@ -337,18 +353,16 @@ func doneText(b kama.ModuleBump, i int, s kama.Step) string {
 	return string(s)
 }
 
-func todoText(b kama.ModuleBump, i int, s kama.Step) string {
-	p, _ := b.PinOf(i)
-
+func todoText(b kama.ModuleBump, s kama.Step) string {
 	switch s {
 	case kama.StepPinGet:
-		return fmt.Sprintf("require %s@%s in %s", p.Path, p.Version, goModOf(b))
+		return fmt.Sprintf("require %s in %s", strings.Join(b.PinArgs(), ", "), goModOf(b))
 	case kama.StepPinTidy:
 		return "tidy " + goModOf(b)
 	case kama.StepPinStage:
 		return "stage " + goModOf(b) + " and go.sum"
 	case kama.StepPinCommit:
-		return "commit " + p.Subject(b.Module)
+		return "commit " + b.PinSubject()
 	case kama.StepRewrite:
 		return fmt.Sprintf("rewrite %s to %s", b.File, b.New)
 	case kama.StepRewriteNext:
@@ -368,8 +382,7 @@ func todoText(b kama.ModuleBump, i int, s kama.Step) string {
 	return string(s)
 }
 
-func finishCommand(b kama.ModuleBump, i int, s kama.Step) string {
-	p, _ := b.PinOf(i)
+func finishCommand(b kama.ModuleBump, s kama.Step) string {
 	dir := cmpOrDot(b.Module)
 
 	rewrite := func(v fmt.Stringer) string {
@@ -379,13 +392,14 @@ func finishCommand(b kama.ModuleBump, i int, s kama.Step) string {
 
 	switch s {
 	case kama.StepPinGet:
-		return "GOWORK=off " + shellJoin("go", "-C", dir, "get", p.Path+"@"+p.Version)
+		return "GOWORK=off " + shellJoin(
+			append([]string{"go", "-C", dir, "get"}, b.PinArgs()...)...)
 	case kama.StepPinTidy:
 		return "GOWORK=off " + shellJoin("go", "-C", dir, "mod", "tidy")
 	case kama.StepPinStage:
 		return shellJoin("git", "add", "--", goModOf(b), goSumOf(b))
 	case kama.StepPinCommit:
-		return shellJoin("git", "commit", "-m", p.Subject(b.Module))
+		return shellJoin("git", "commit", "-m", b.PinSubject())
 	case kama.StepRewrite:
 		return rewrite(b.New)
 	case kama.StepRewriteNext:
