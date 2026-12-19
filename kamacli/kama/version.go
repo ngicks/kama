@@ -10,7 +10,7 @@ import (
 	"github.com/ngicks/go-common/exver"
 )
 
-// Target names the component of a version that bump-libver increments.
+// Target names the component of a version that ver bump increments.
 type Target string
 
 const (
@@ -137,7 +137,9 @@ func setComponent(c exver.Core, idx int, n uint16) (exver.Core, error) {
 
 func bumpPreRelease(pre string) (string, error) {
 	if pre == "" {
-		return "", errors.New("the version has no pre-release to bump; give --set to add one")
+		return "", errors.New(
+			"the version has no pre-release to bump; give a version with one in --input",
+		)
 	}
 
 	i := strings.LastIndexByte(pre, '.')
@@ -158,7 +160,7 @@ func nextRc(pre string) (string, error) {
 		// before that release.
 		return "", errors.New(
 			"the version has no pre-release, so it is released already; " +
-				"bump a component first or give --set",
+				"bump a component first or give the version in --input",
 		)
 	}
 

@@ -6,13 +6,14 @@
 package libver
 
 // Version is the human-readable version string for the whole module.
-// kama bump-libver finds it by its textmod directive, rewrites it, commits
+// kama ver bump finds it by its textmod directive, rewrites it, commits
 // and tags the release, then bumps it to the next development version. From
 // the repository root:
 //
-//	just bump-libver --release
+//	just ver bump --release
 //
-// bumps it together with the version of kamacli. Edit by hand only when the
+// bumps it together with the version of kamacli, which it pins to the
+// release of kamalib. Edit by hand only when the
 // release tool is unavailable (e.g. cherry-pick of a release commit).
 //
 //kama:textmod libver, format="ver"

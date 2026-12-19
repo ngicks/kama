@@ -67,7 +67,7 @@ one.`,
 	versionCmd(cmd)
 	configCmd(cmd, &flagConfig)
 	runCmd(cmd, &flagConfig)
-	bumpLibverCmd(cmd, &flagConfig)
+	verCmd(cmd, &flagConfig)
 
 	return cmd
 }

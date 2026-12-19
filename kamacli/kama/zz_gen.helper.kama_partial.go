@@ -4,18 +4,18 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-27T02:25:35Z
+// generated: 2026-12-19T12:16:33Z
 
 package kama
 
 import "github.com/ngicks/option/und"
 
-// kamaPartialFromTarget_350fcc7fc2_73bccca03d converts BumpLibverConfig
-// into und.Und[BumpLibverConfigPartial], defined.
+// kamaPartialFromTarget_07b3c42f11_7f4516f26f converts VerConfig into
+// und.Und[VerConfigPartial], defined.
 //
 //kama:generated kama:partial
-func kamaPartialFromTarget_350fcc7fc2_73bccca03d(v BumpLibverConfig) und.Und[BumpLibverConfigPartial] {
-	var x BumpLibverConfigPartial
+func kamaPartialFromTarget_07b3c42f11_7f4516f26f(v VerConfig) und.Und[VerConfigPartial] {
+	var x VerConfigPartial
 	x.FromValue(v)
 	return und.Defined(x)
 }
@@ -30,12 +30,12 @@ func kamaPartialFromTarget_e962aae7c2_38aa3f65c6(v RunConfig) und.Und[RunConfigP
 	return und.Defined(x)
 }
 
-// kamaPartialMergeRecursive_6919da76b3_73bccca03d merges r onto l, both
-// und.Und[BumpLibverConfigPartial]: it returns the merge of their values
-// when both are defined, l when r is undefined, and r otherwise.
+// kamaPartialMergeRecursive_27465c9365_7f4516f26f merges r onto l, both
+// und.Und[VerConfigPartial]: it returns the merge of their values when both
+// are defined, l when r is undefined, and r otherwise.
 //
 //kama:generated kama:partial
-func kamaPartialMergeRecursive_6919da76b3_73bccca03d(l, r und.Und[BumpLibverConfigPartial]) und.Und[BumpLibverConfigPartial] {
+func kamaPartialMergeRecursive_27465c9365_7f4516f26f(l, r und.Und[VerConfigPartial]) und.Und[VerConfigPartial] {
 	if r.IsUndefined() {
 		return l
 	}

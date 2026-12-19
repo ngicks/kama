@@ -1,13 +1,13 @@
 package kama
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -23,7 +23,7 @@ import (
 // GIT_DIR a git hook exports, and sets no global or system config, a fixed
 // identity and no signing.
 func testGit() Git {
-	env := opiter.WrapSeq(slices.Values(os.Environ())).
+	env := opiter.SlicesValues(os.Environ()).
 		Filter(func(kv string) bool { return !strings.HasPrefix(kv, "GIT_") }).
 		CollectSlice()
 
@@ -139,23 +139,51 @@ func (r testRepo) version(file string) string {
 	return strings.Trim(strings.TrimSpace(v), `"`)
 }
 
-func (r testRepo) bump(opt BumpLibverOption) (BumpLibverResult, error) {
-	opt.Dir = r.dir
+func (r testRepo) bumpAll(opt VerBumpOption) (VerBumpResult, error) {
+	if opt.Dir == "" {
+		opt.Dir = r.dir
+	}
+
 	if opt.Git == nil {
 		opt.Git = testGit()
 	}
 
-	if opt.Config.Id == "" {
-		opt.Config = DefaultConfig().BumpLibver
+	if opt.Go == nil {
+		opt.Go = fakeGo(r.t, nil)
 	}
 
-	return BumpLibver(r.t.Context(), opt)
+	if opt.Config.Id == "" {
+		opt.Config = DefaultConfig().Ver
+	}
+
+	return VerBump(r.t.Context(), opt)
 }
 
-func TestBumpLibverReleaseFromDevel(t *testing.T) {
+// bump bumps the module at module, "." for the root module, alone and
+// returns its bump.
+func (r testRepo) bump(module string, opt VerBumpOption) (ModuleBump, error) {
+	opt.Modules = []string{module}
+
+	res, err := r.bumpAll(opt)
+	if len(res.Modules) == 0 {
+		return ModuleBump{}, err
+	}
+
+	return res.Modules[0], err
+}
+
+// skipPush is the default config with skip-push set.
+func skipPush() VerConfig {
+	cfg := DefaultConfig().Ver
+	cfg.SkipPush = true
+
+	return cfg
+}
+
+func TestVerBumpReleaseFromDevel(t *testing.T) {
 	r := defaultRepo(t)
 
-	res, err := r.bump(BumpLibverOption{Release: true})
+	res, err := r.bump(".", VerBumpOption{Release: true})
 	assert.NilError(t, err)
 
 	assert.Equal(t, res.File, "internal/libver/libver.go")
@@ -183,14 +211,10 @@ func TestBumpLibverReleaseFromDevel(t *testing.T) {
 	assert.Equal(t, r.git(r.dir, "status", "--porcelain"), "")
 }
 
-func TestBumpLibverMinorRelease(t *testing.T) {
+func TestVerBumpMinorRelease(t *testing.T) {
 	r := defaultRepo(t)
 
-	res, err := r.bump(
-		BumpLibverOption{Target: TargetMinor, Release: true, Config: BumpLibverConfig{
-			Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
-		}},
-	)
+	res, err := r.bump(".", VerBumpOption{Target: TargetMinor, Release: true, Config: skipPush()})
 	assert.NilError(t, err)
 	assert.Equal(t, res.New.String(), "v0.2.0")
 	assert.Equal(t, res.Next.String(), "v0.2.1-devel")
@@ -206,10 +230,10 @@ func TestBumpLibverMinorRelease(t *testing.T) {
 	assert.Equal(t, r.git(r.dir, "tag", "--list"), "v0.2.0")
 }
 
-func TestBumpLibverPreReleaseOfSubmodule(t *testing.T) {
+func TestVerBumpPreReleaseOfSubmodule(t *testing.T) {
 	r := defaultRepo(t)
 
-	res, err := r.bump(BumpLibverOption{Module: "sub/", Target: TargetPreRelease})
+	res, err := r.bump("sub/", VerBumpOption{Target: TargetPreRelease})
 	assert.NilError(t, err)
 	assert.Equal(t, res.File, "sub/internal/libver/v.go")
 	assert.Equal(t, res.New.String(), "v1.0.0-rc.2")
@@ -221,10 +245,10 @@ func TestBumpLibverPreReleaseOfSubmodule(t *testing.T) {
 	assert.Equal(t, r.remoteRefs(), "refs/heads/main\nrefs/tags/sub/v1.0.0-rc.2")
 }
 
-func TestBumpLibverDevelBump(t *testing.T) {
+func TestVerBumpDevelBump(t *testing.T) {
 	r := defaultRepo(t)
 
-	res, err := r.bump(BumpLibverOption{Target: TargetMinor})
+	res, err := r.bump(".", VerBumpOption{Target: TargetMinor})
 	assert.NilError(t, err)
 	assert.Equal(t, res.New.String(), "v0.2.0-devel")
 	assert.Equal(t, res.Tag, "")
@@ -234,10 +258,10 @@ func TestBumpLibverDevelBump(t *testing.T) {
 	assert.Equal(t, r.remoteRefs(), "refs/heads/main")
 }
 
-func TestBumpLibverPreReleaseOfDevel(t *testing.T) {
+func TestVerBumpPreReleaseOfDevel(t *testing.T) {
 	r := defaultRepo(t)
 
-	res, err := r.bump(BumpLibverOption{Target: TargetPreRelease})
+	res, err := r.bump(".", VerBumpOption{Target: TargetPreRelease})
 	assert.NilError(t, err)
 	assert.Equal(t, res.New.String(), "v0.1.0-devel.1")
 	assert.Equal(t, res.Tag, "v0.1.0-devel.1")
@@ -246,7 +270,7 @@ func TestBumpLibverPreReleaseOfDevel(t *testing.T) {
 	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel.1")
 	assert.Equal(t, r.remoteRefs(), "refs/heads/main\nrefs/tags/v0.1.0-devel.1")
 
-	res, err = r.bump(BumpLibverOption{Target: TargetPreRelease})
+	res, err = r.bump(".", VerBumpOption{Target: TargetPreRelease})
 	assert.NilError(t, err)
 	assert.Equal(t, res.New.String(), "v0.1.0-devel.2")
 	assert.Equal(t, res.Tag, "v0.1.0-devel.2")
@@ -262,19 +286,19 @@ func TestBumpLibverPreReleaseOfDevel(t *testing.T) {
 	)
 
 	// --release on the tagged test version gives the final release.
-	res, err = r.bump(BumpLibverOption{Release: true})
+	res, err = r.bump(".", VerBumpOption{Release: true})
 	assert.NilError(t, err)
 	assert.Equal(t, res.New.String(), "v0.1.0")
 	assert.Equal(t, res.Tag, "v0.1.0")
 	assert.Equal(t, res.Next.String(), "v0.1.1-devel")
 }
 
-// TestBumpLibverRc cuts the first release candidate from a development
+// TestVerBumpRc cuts the first release candidate from a development
 // version, the next one from it, and the final release from that.
-func TestBumpLibverRc(t *testing.T) {
+func TestVerBumpRc(t *testing.T) {
 	r := defaultRepo(t)
 
-	res, err := r.bump(BumpLibverOption{Target: TargetRc})
+	res, err := r.bump(".", VerBumpOption{Target: TargetRc})
 	assert.NilError(t, err)
 	assert.Equal(t, res.New.String(), "v0.1.0-rc.1")
 	assert.Equal(t, res.Tag, "v0.1.0-rc.1")
@@ -283,7 +307,7 @@ func TestBumpLibverRc(t *testing.T) {
 	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-rc.1")
 	assert.Equal(t, r.remoteRefs(), "refs/heads/main\nrefs/tags/v0.1.0-rc.1")
 
-	res, err = r.bump(BumpLibverOption{Target: TargetRc})
+	res, err = r.bump(".", VerBumpOption{Target: TargetRc})
 	assert.NilError(t, err)
 	assert.Equal(t, res.Tag, "v0.1.0-rc.2")
 	assert.Equal(
@@ -292,57 +316,64 @@ func TestBumpLibverRc(t *testing.T) {
 		"refs/heads/main\nrefs/tags/v0.1.0-rc.1\nrefs/tags/v0.1.0-rc.2",
 	)
 
-	res, err = r.bump(BumpLibverOption{Release: true})
+	res, err = r.bump(".", VerBumpOption{Release: true})
 	assert.NilError(t, err)
 	assert.Equal(t, res.Tag, "v0.1.0")
 	assert.Equal(t, res.Next.String(), "v0.1.1-devel")
 }
 
-// TestBumpLibverRcAfterExperimental cuts the first release candidate from
+// TestVerBumpRcAfterExperimental cuts the first release candidate from
 // a tagged experimental version of a submodule.
-func TestBumpLibverRcAfterExperimental(t *testing.T) {
+func TestVerBumpRcAfterExperimental(t *testing.T) {
 	r := newTestRepo(t, map[string]string{
 		"go.mod":                        "module example.com/m\n\ngo 1.22\n",
 		"sub/go.mod":                    "module example.com/m/sub\n\ngo 1.22\n",
 		"sub/internal/libver/libver.go": libverSrc("v0.2.0-devel.1"),
 	})
 
-	res, err := r.bump(BumpLibverOption{Module: "sub", Target: TargetRc})
+	res, err := r.bump("sub", VerBumpOption{Target: TargetRc})
 	assert.NilError(t, err)
 	assert.Equal(t, res.Tag, "sub/v0.2.0-rc.1")
 	assert.DeepEqual(t, r.log(), []string{"🔖: release candidate sub/v0.2.0-rc.1", "init"})
 }
 
-// TestBumpLibverRcOfRcSuffix tags the release candidate although the devel
+// TestVerBumpRcOfRcSuffix tags the release candidate although the devel
 // suffix makes it a development version.
-func TestBumpLibverRcOfRcSuffix(t *testing.T) {
+func TestVerBumpRcOfRcSuffix(t *testing.T) {
 	r := defaultRepo(t)
 
-	res, err := r.bump(BumpLibverOption{Target: TargetRc, Config: BumpLibverConfig{
+	res, err := r.bump(".", VerBumpOption{Target: TargetRc, Config: VerConfig{
 		Id: "libver", DevelSuffix: "rc", Remote: "origin", SkipPush: true,
 	}})
 	assert.NilError(t, err)
 	assert.Equal(t, res.Tag, "v0.1.0-rc.1")
 }
 
-// Set and the other targets leave a development version untagged.
-func TestBumpLibverSetDevel(t *testing.T) {
+// An input version is tagged unless its pre-release is exactly the devel
+// suffix.
+func TestVerBumpInputDevel(t *testing.T) {
 	r := defaultRepo(t)
 
-	res, err := r.bump(BumpLibverOption{Set: "v0.1.0-devel.1"})
+	res, err := r.bumpAll(VerBumpOption{Input: `{".": {"ver": "v0.2.0-devel"}}`})
 	assert.NilError(t, err)
-	assert.Equal(t, res.Tag, "")
-	assert.DeepEqual(t, r.log(), []string{"👷: start v0.1.0-devel.1 development cycle", "init"})
+	assert.Equal(t, len(res.Modules), 1)
+	assert.Equal(t, res.Modules[0].Tag, "")
+	assert.DeepEqual(t, r.log(), []string{"👷: start v0.2.0-devel development cycle", "init"})
 	assert.Equal(t, r.git(r.dir, "tag", "--list"), "")
+
+	res, err = r.bumpAll(VerBumpOption{Input: `{".": {"ver": "v0.2.0-devel.1"}}`})
+	assert.NilError(t, err)
+	assert.Equal(t, res.Modules[0].Tag, "v0.2.0-devel.1")
+	assert.Equal(t, r.git(r.dir, "tag", "--list"), "v0.2.0-devel.1")
 }
 
-func TestBumpLibverNoCommit(t *testing.T) {
+func TestVerBumpNoCommit(t *testing.T) {
 	r := defaultRepo(t)
 
 	// --no-commit needs no clean work tree.
 	assert.NilError(t, os.WriteFile(filepath.Join(r.dir, "dirty"), nil, 0o644))
 
-	res, err := r.bump(BumpLibverOption{Release: true, NoCommit: true})
+	res, err := r.bump(".", VerBumpOption{Release: true, NoCommit: true})
 	assert.NilError(t, err)
 	assert.Equal(t, res.New.String(), "v0.1.0")
 	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0")
@@ -351,19 +382,19 @@ func TestBumpLibverNoCommit(t *testing.T) {
 	assert.Equal(t, r.remoteRefs(), "")
 }
 
-func TestBumpLibverDryRun(t *testing.T) {
+func TestVerBumpDryRun(t *testing.T) {
 	r := defaultRepo(t)
 
 	// A dry run previews from a dirty work tree too.
 	assert.NilError(t, os.WriteFile(filepath.Join(r.dir, "dirty"), nil, 0o644))
 
-	res, err := r.bump(BumpLibverOption{Release: true, Next: "v0.2.0-devel", DryRun: true})
+	res, err := r.bump(".", VerBumpOption{Release: true, DryRun: true})
 	assert.NilError(t, err)
 	assert.Equal(t, res.Tag, "v0.1.0")
-	assert.Equal(t, res.Next.String(), "v0.2.0-devel")
+	assert.Equal(t, res.Next.String(), "v0.1.1-devel")
 	assert.DeepEqual(t, res.Commits, []string{
 		"🔖: release v0.1.0",
-		"👷: start v0.2.0-devel development cycle",
+		"👷: start v0.1.1-devel development cycle",
 	})
 	assert.DeepEqual(t, res.Pushed, []string{"main", "v0.1.0"})
 
@@ -372,114 +403,122 @@ func TestBumpLibverDryRun(t *testing.T) {
 	assert.Equal(t, r.git(r.dir, "tag", "--list"), "")
 }
 
-func TestBumpLibverSet(t *testing.T) {
+func TestVerBumpInputRelease(t *testing.T) {
 	r := defaultRepo(t)
 
-	res, err := r.bump(BumpLibverOption{Set: "v3.0.0", Next: "v3.1.0-devel.1"})
+	res, err := r.bumpAll(VerBumpOption{Input: `{".": {"ver": "v3.0.0"}}`})
 	assert.NilError(t, err)
-	assert.Equal(t, res.Tag, "v3.0.0")
-	assert.Equal(t, r.version("internal/libver/libver.go"), "v3.1.0-devel.1")
+	assert.Equal(t, res.Modules[0].Tag, "v3.0.0")
+	assert.Equal(t, r.version("internal/libver/libver.go"), "v3.0.1-devel")
+
+	// A rerun with the same input skips the module: its mark holds the next
+	// development version, and its highest tag is the version asked for.
+	res, err = r.bumpAll(VerBumpOption{Input: `{".": {"ver": "v3.0.0"}}`})
+	assert.NilError(t, err)
+	assert.Equal(t, len(res.Modules), 0)
+	assert.DeepEqual(t, res.Skipped, []VerSkip{{Dir: ".", Version: "v3.0.0"}})
 }
 
-func TestBumpLibverExistingTag(t *testing.T) {
+func TestVerBumpExistingTag(t *testing.T) {
 	r := defaultRepo(t)
 	r.git(r.dir, "tag", "v0.1.0")
 
-	_, err := r.bump(BumpLibverOption{Release: true})
+	_, err := r.bump(".", VerBumpOption{Release: true})
 	assert.ErrorContains(t, err, "the tag v0.1.0 exists already")
 	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel")
 	assert.DeepEqual(t, r.log(), []string{"init"})
 }
 
-func TestBumpLibverDirtyTree(t *testing.T) {
+func TestVerBumpDirtyTree(t *testing.T) {
 	r := defaultRepo(t)
 	assert.NilError(t, os.WriteFile(filepath.Join(r.dir, "dirty"), nil, 0o644))
 
-	_, err := r.bump(BumpLibverOption{Release: true})
+	_, err := r.bump(".", VerBumpOption{Release: true})
 	assert.ErrorContains(t, err, "the work tree is dirty")
 	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel")
 }
 
-func TestBumpLibverNotRepositoryRoot(t *testing.T) {
+// TestVerBumpFromSubdirectory runs from the directory of sub. The tag is
+// prefixed with the directory relative to the top level all the same.
+func TestVerBumpFromSubdirectory(t *testing.T) {
 	r := defaultRepo(t)
 
-	_, err := BumpLibver(t.Context(), BumpLibverOption{
+	res, err := r.bumpAll(VerBumpOption{
 		Dir:     filepath.Join(r.dir, "sub"),
-		Release: true,
-		Config:  DefaultConfig().BumpLibver,
-		Git:     testGit(),
+		Target:  TargetRc,
+		Modules: []string{"."},
 	})
-	assert.ErrorContains(t, err, "run from the repository root")
+	assert.NilError(t, err)
+	assert.Equal(t, res.Modules[0].Dir, ".")
+	assert.Equal(t, res.Modules[0].Tag, "sub/v1.0.0-rc.2")
+	assert.Equal(t, res.Modules[0].File, "sub/internal/libver/v.go")
+	assert.Equal(t, r.version("sub/internal/libver/v.go"), "v1.0.0-rc.2")
 }
 
-// TestBumpLibverRawString releases a version spelled as a raw string,
+// TestVerBumpRawString releases a version spelled as a raw string,
 // which textmod keeps raw.
-func TestBumpLibverRawString(t *testing.T) {
+func TestVerBumpRawString(t *testing.T) {
 	r := newTestRepo(t, map[string]string{
 		"go.mod": "module example.com/m\n\ngo 1.22\n",
 		"internal/libver/libver.go": strings.ReplaceAll(libverSrc("v0.1.0-devel"), `"v0.1.0-devel"`,
 			"`v0.1.0-devel`"),
 	})
 
-	res, err := r.bump(BumpLibverOption{Release: true, Config: BumpLibverConfig{
-		Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
-	}})
+	res, err := r.bump(".", VerBumpOption{Release: true, Config: skipPush()})
 	assert.NilError(t, err)
 	assert.Equal(t, res.New.String(), "v0.1.0")
 	assert.Equal(t, r.version("internal/libver/libver.go"), "`v0.1.1-devel`")
 }
 
-func TestBumpLibverDuplicateId(t *testing.T) {
+func TestVerBumpDuplicateId(t *testing.T) {
 	r := newTestRepo(t, map[string]string{
 		"go.mod":      "module example.com/m\n\ngo 1.22\n",
 		"a/libver.go": strings.Replace(libverSrc("v0.1.0-devel"), "libver\n", "a\n", 1),
 		"b/libver.go": strings.Replace(libverSrc("v9.0.0-devel"), "libver\n", "b\n", 1),
 	})
 
-	res, err := r.bump(BumpLibverOption{Release: true, Config: BumpLibverConfig{
-		Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
-	}})
+	res, err := r.bumpAll(VerBumpOption{Modules: []string{"."}, Release: true, Config: skipPush()})
 	assert.NilError(t, err)
-	assert.Equal(t, res.File, "a/libver.go")
+	assert.Equal(t, res.Modules[0].File, "a/libver.go")
 	assert.Equal(t, len(res.Warnings), 1)
 	assert.Assert(t, errors.Is(res.Warnings[0], textmod.ErrDuplicateId))
 	assert.Equal(t, r.version("b/libver.go"), "v9.0.0-devel")
 }
 
-// TestBumpLibverInvalidConfig calls BumpLibver directly: r.bump replaces a
+// TestVerBumpInvalidConfig calls VerBump directly: r.bump replaces a
 // config with an empty id by the defaults.
-func TestBumpLibverInvalidConfig(t *testing.T) {
+func TestVerBumpInvalidConfig(t *testing.T) {
 	cases := []struct {
 		name   string
 		module string
-		cfg    func(c *BumpLibverConfig)
+		cfg    func(c *VerConfig)
 		err    string
 	}{
 		{
 			name: "empty devel suffix",
-			cfg:  func(c *BumpLibverConfig) { c.DevelSuffix = "" },
+			cfg:  func(c *VerConfig) { c.DevelSuffix = "" },
 			err:  "the devel suffix is empty",
 		},
 		{
 			name: "bad devel suffix",
-			cfg:  func(c *BumpLibverConfig) { c.DevelSuffix = "a..b" },
+			cfg:  func(c *VerConfig) { c.DevelSuffix = "a..b" },
 			err:  "empty identifier",
 		},
-		{name: "empty id", cfg: func(c *BumpLibverConfig) { c.Id = "" }, err: "the id is empty"},
+		{name: "empty id", cfg: func(c *VerConfig) { c.Id = "" }, err: "the id is empty"},
 		{
 			name: "empty remote",
-			cfg:  func(c *BumpLibverConfig) { c.Remote = "" },
+			cfg:  func(c *VerConfig) { c.Remote = "" },
 			err:  "the remote is empty",
 		},
 		{
 			name: "option remote",
-			cfg:  func(c *BumpLibverConfig) { c.Remote = "--mirror" },
+			cfg:  func(c *VerConfig) { c.Remote = "--mirror" },
 			err:  "starts with a hyphen",
 		},
 		{
 			name:   "option module",
 			module: "-sub",
-			cfg:    func(*BumpLibverConfig) {},
+			cfg:    func(*VerConfig) {},
 			err:    "starts with a hyphen",
 		},
 	}
@@ -488,12 +527,12 @@ func TestBumpLibverInvalidConfig(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			cfg := DefaultConfig().BumpLibver
+			cfg := DefaultConfig().Ver
 			c.cfg(&cfg)
 
-			_, err := BumpLibver(t.Context(), BumpLibverOption{
+			_, err := VerBump(t.Context(), VerBumpOption{
 				Dir:     r.dir,
-				Module:  c.module,
+				Modules: []string{cmp.Or(c.module, ".")},
 				Release: true,
 				Config:  cfg,
 				Git:     testGit(),
@@ -506,76 +545,71 @@ func TestBumpLibverInvalidConfig(t *testing.T) {
 	}
 }
 
-func TestBumpLibverErrors(t *testing.T) {
+func TestVerBumpErrors(t *testing.T) {
 	cases := []struct {
 		name string
-		opt  BumpLibverOption
+		opt  VerBumpOption
 		err  string
 	}{
-		{name: "nothing to do", opt: BumpLibverOption{}, err: "give --target, --release or --set"},
 		{
-			name: "set with target",
-			opt:  BumpLibverOption{Set: "v1.0.0", Target: TargetMajor},
-			err:  "--set excludes",
+			name: "nothing to do",
+			opt:  VerBumpOption{Modules: []string{"."}},
+			err:  "give --target or --release",
 		},
-		{name: "bad set", opt: BumpLibverOption{Set: "nope"}, err: "--set nope"},
+		{
+			name: "input without ver nor target",
+			opt:  VerBumpOption{Input: `{".": {}}`},
+			err:  "asks to bump . by --target or --release; give one",
+		},
+		{
+			name: "bad input ver",
+			opt:  VerBumpOption{Input: `{".": {"ver": "nope"}}`},
+			err:  "ver nope",
+		},
+		{
+			name: "short input ver",
+			opt:  VerBumpOption{Input: `{".": {"ver": "v1.2"}}`},
+			err:  "want major, minor and patch",
+		},
+		{
+			name: "input key naming no module",
+			opt:  VerBumpOption{Input: `{"nope": {"ver": "v1.0.0"}}`},
+			err:  "module directory nope",
+		},
+		{
+			name: "input key leaving the base",
+			opt:  VerBumpOption{Input: `{"../x": {"ver": "v1.0.0"}}`},
+			err:  "leaves",
+		},
+		{
+			name: "malformed input",
+			opt:  VerBumpOption{Input: `{".": `},
+			err:  "parse the version document",
+		},
+		{
+			name: "input file leaving the base",
+			opt:  VerBumpOption{Input: "../x.json"},
+			err:  "read --input ../x.json",
+		},
+		{
+			name: "input with modules",
+			opt:  VerBumpOption{Input: `{}`, Modules: []string{"."}},
+			err:  "--input excludes module directories",
+		},
 		{
 			name: "rc with release",
-			opt:  BumpLibverOption{Target: TargetRc, Release: true},
+			opt:  VerBumpOption{Modules: []string{"."}, Target: TargetRc, Release: true},
 			err:  "--target rc excludes --release",
 		},
 		{
-			name: "rc with set",
-			opt:  BumpLibverOption{Set: "v1.0.0", Target: TargetRc},
-			err:  "--set excludes",
-		},
-		{name: "short set", opt: BumpLibverOption{Set: "v1.2"}, err: "want major, minor and patch"},
-		{
-			name: "short next",
-			opt:  BumpLibverOption{Release: true, Next: "v0.2-devel"},
-			err:  "--next v0.2-devel",
-		},
-		{
-			name: "next no devel",
-			opt:  BumpLibverOption{Release: true, Next: "v0.2.0"},
-			err:  "--next v0.2.0: no development version",
-		},
-		{
-			name: "next with no-commit",
-			opt:  BumpLibverOption{Release: true, Next: "v0.2.0-devel", NoCommit: true},
-			err:  "--next needs the commits",
-		},
-		{
-			name: "next with no-commit on a dry run",
-			opt: BumpLibverOption{
-				Release:  true,
-				Next:     "v0.2.0-devel",
-				NoCommit: true,
-				DryRun:   true,
-			},
-			err: "--next needs the commits",
-		},
-		{
-			name: "next without final release",
-			opt:  BumpLibverOption{Target: TargetMinor, Next: "v0.3.0-devel"},
-			err:  "is no final release",
-		},
-		{
-			name: "unchanged",
-			opt:  BumpLibverOption{Set: "v0.1.0-devel"},
-			err:  "is v0.1.0-devel already",
-		},
-		{
 			name: "escaping module",
-			opt:  BumpLibverOption{Module: "../x", Release: true},
-			err:  "leaves the repository",
+			opt:  VerBumpOption{Modules: []string{"../x"}, Release: true},
+			err:  "leaves",
 		},
 		{
-			name: "unknown id",
-			opt: BumpLibverOption{Release: true, Config: BumpLibverConfig{
-				Id: "nope", DevelSuffix: "devel", Remote: "origin",
-			}},
-			err: "carries //kama:textmod nope",
+			name: "directory without go.mod",
+			opt:  VerBumpOption{Modules: []string{"internal"}, Release: true},
+			err:  "module directory internal",
 		},
 	}
 
@@ -583,12 +617,28 @@ func TestBumpLibverErrors(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := r.bump(c.opt)
+			_, err := r.bumpAll(c.opt)
 			assert.ErrorContains(t, err, c.err)
 			assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel")
 			assert.DeepEqual(t, r.log(), []string{"init"})
 		})
 	}
+}
+
+// TestVerBumpUnknownId skips the module whose packages carry no mark of the
+// id, with a warning.
+func TestVerBumpUnknownId(t *testing.T) {
+	r := defaultRepo(t)
+
+	cfg := DefaultConfig().Ver
+	cfg.Id = "nope"
+
+	res, err := r.bumpAll(VerBumpOption{Modules: []string{"."}, Release: true, Config: cfg})
+	assert.NilError(t, err)
+	assert.Equal(t, len(res.Modules), 0)
+	assert.Equal(t, len(res.Warnings), 1)
+	assert.ErrorContains(t, res.Warnings[0], ". has no version mark; skipped")
+	assert.DeepEqual(t, r.log(), []string{"init"})
 }
 
 // failingGit runs testGit and records the arguments of every call in calls.
@@ -612,7 +662,7 @@ func failingGit(calls *[][]string, sub string, nth int) Git {
 	}
 }
 
-func TestBumpLibverStepFails(t *testing.T) {
+func TestVerBumpStepFails(t *testing.T) {
 	cases := []struct {
 		sub  string
 		nth  int
@@ -637,7 +687,9 @@ func TestBumpLibverStepFails(t *testing.T) {
 			staged:  true,
 		},
 		{
-			sub: "tag", nth: 2, // the first tag call is the check of the tag
+			// The first tag call lists the tags of the module, the second
+			// checks the tag.
+			sub: "tag", nth: 3,
 			done:    []Step{StepRewrite, StepStage, StepCommit},
 			log:     []string{"🔖: release v0.1.0", "init"},
 			version: "v0.1.0",
@@ -681,7 +733,8 @@ func TestBumpLibverStepFails(t *testing.T) {
 			var calls [][]string
 
 			res, err := r.bump(
-				BumpLibverOption{Release: true, Git: failingGit(&calls, c.sub, c.nth)},
+				".",
+				VerBumpOption{Release: true, Git: failingGit(&calls, c.sub, c.nth)},
 			)
 			assert.ErrorContains(t, err, "injected failure")
 			assert.DeepEqual(t, res.Done, c.done)
@@ -699,23 +752,22 @@ func TestBumpLibverStepFails(t *testing.T) {
 	}
 }
 
-func TestBumpLibverAtomicPush(t *testing.T) {
+func TestVerBumpAtomicPush(t *testing.T) {
 	r := defaultRepo(t)
 
 	var calls [][]string
 
-	_, err := r.bump(BumpLibverOption{Release: true, Git: failingGit(&calls, "none", 1)})
+	_, err := r.bump(".", VerBumpOption{Release: true, Git: failingGit(&calls, "none", 1)})
 	assert.NilError(t, err)
+
+	pushes := opiter.SlicesValues(calls).
+		Filter(func(args []string) bool { return args[0] == "push" }).
+		CollectSlice()
 	assert.DeepEqual(
 		t,
-		calls[len(calls)-1],
-		[]string{"push", "--atomic", "--", "origin", "main", "refs/tags/v0.1.0"},
+		pushes,
+		[][]string{{"push", "--atomic", "--", "origin", "main", "refs/tags/v0.1.0"}},
 	)
-
-	pushes := opiter.WrapSeq(slices.Values(calls)).
-		Filter(func(args []string) bool { return args[0] == "push" }).
-		Count()
-	assert.Equal(t, pushes, 1)
 }
 
 func TestReleasePrefix(t *testing.T) {
@@ -743,27 +795,27 @@ func TestReleasePrefix(t *testing.T) {
 	assert.Assert(t, !ok)
 }
 
-// TestBumpLibverRerunAfterFailedPreReleasePush reruns the pre-releases whose
+// TestVerBumpRerunAfterFailedPreReleasePush reruns the pre-releases whose
 // push failed: the release candidate of sub and the experimental version of
 // the root module.
-func TestBumpLibverRerunAfterFailedPreReleasePush(t *testing.T) {
+func TestVerBumpRerunAfterFailedPreReleasePush(t *testing.T) {
 	for _, tc := range []struct{ module, tag string }{
 		{module: "sub", tag: "sub/v1.0.0-rc.2"},
-		{module: "", tag: "v0.1.0-devel.1"},
+		{module: ".", tag: "v0.1.0-devel.1"},
 	} {
 		t.Run(tc.tag, func(t *testing.T) {
 			r := defaultRepo(t)
-			opt := BumpLibverOption{Module: tc.module, Target: TargetPreRelease}
+			opt := VerBumpOption{Target: TargetPreRelease}
 
 			var calls [][]string
 
 			failing := opt
 			failing.Git = failingGit(&calls, "push", 1)
 
-			_, err := r.bump(failing)
+			_, err := r.bump(tc.module, failing)
 			assert.ErrorContains(t, err, "injected failure")
 
-			_, err = r.bump(opt)
+			_, err = r.bump(tc.module, opt)
 			assert.ErrorContains(
 				t,
 				err,
@@ -773,18 +825,18 @@ func TestBumpLibverRerunAfterFailedPreReleasePush(t *testing.T) {
 	}
 }
 
-// TestBumpLibverRerunAfterFailedPush reruns a release whose push failed.
+// TestVerBumpRerunAfterFailedPush reruns a release whose push failed.
 // The rerun starts from the next development version and would release the
 // version after it while the first tag stays local.
-func TestBumpLibverRerunAfterFailedPush(t *testing.T) {
+func TestVerBumpRerunAfterFailedPush(t *testing.T) {
 	r := defaultRepo(t)
 
 	var calls [][]string
 
-	_, err := r.bump(BumpLibverOption{Release: true, Git: failingGit(&calls, "push", 1)})
+	_, err := r.bump(".", VerBumpOption{Release: true, Git: failingGit(&calls, "push", 1)})
 	assert.ErrorContains(t, err, "injected failure")
 
-	_, err = r.bump(BumpLibverOption{Release: true})
+	_, err = r.bump(".", VerBumpOption{Release: true})
 	assert.ErrorContains(
 		t,
 		err,
@@ -795,34 +847,30 @@ func TestBumpLibverRerunAfterFailedPush(t *testing.T) {
 	assert.Equal(t, r.git(r.dir, "tag", "--list"), "v0.1.0")
 
 	// --skip-push contacts no remote and does not ask for the tag there.
-	res, err := r.bump(BumpLibverOption{Release: true, Config: BumpLibverConfig{
-		Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
-	}})
+	res, err := r.bump(".", VerBumpOption{Release: true, Config: skipPush()})
 	assert.NilError(t, err)
 	assert.Equal(t, res.Tag, "v0.1.1")
 }
 
-func TestBumpLibverRerunAfterFailedTag(t *testing.T) {
+func TestVerBumpRerunAfterFailedTag(t *testing.T) {
 	r := defaultRepo(t)
 
 	var calls [][]string
 
-	_, err := r.bump(BumpLibverOption{Release: true, Git: failingGit(&calls, "tag", 2)})
+	_, err := r.bump(".", VerBumpOption{Release: true, Git: failingGit(&calls, "tag", 3)})
 	assert.ErrorContains(t, err, "injected failure")
 
 	// The work tree holds v0.1.0, so the rerun bumps it further.
-	_, err = r.bump(BumpLibverOption{Target: TargetPatch, Config: BumpLibverConfig{
-		Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
-	}})
+	_, err = r.bump(".", VerBumpOption{Target: TargetPatch, Config: skipPush()})
 	assert.ErrorContains(t, err, "of v0.1.0 has no tag; an earlier run stopped before tagging it")
 	assert.DeepEqual(t, r.log(), []string{"🔖: release v0.1.0", "init"})
 }
 
-func TestBumpLibverTagOnRemoteOnly(t *testing.T) {
+func TestVerBumpTagOnRemoteOnly(t *testing.T) {
 	r := defaultRepo(t)
 	r.git(r.dir, "push", "-q", "origin", "HEAD:refs/tags/v0.1.0")
 
-	_, err := r.bump(BumpLibverOption{Release: true})
+	_, err := r.bump(".", VerBumpOption{Release: true})
 	assert.ErrorContains(t, err, "the tag v0.1.0 exists on origin already")
 	assert.Equal(t, r.version("internal/libver/libver.go"), "v0.1.0-devel")
 	assert.DeepEqual(t, r.log(), []string{"init"})
@@ -831,40 +879,40 @@ func TestBumpLibverTagOnRemoteOnly(t *testing.T) {
 	r = defaultRepo(t)
 	r.git(r.dir, "push", "-q", "origin", "HEAD:refs/tags/x/v0.1.0")
 
-	_, err = r.bump(BumpLibverOption{Release: true})
+	_, err = r.bump(".", VerBumpOption{Release: true})
 	assert.NilError(t, err)
 }
 
-func TestBumpLibverDetachedHead(t *testing.T) {
+func TestVerBumpDetachedHead(t *testing.T) {
 	r := defaultRepo(t)
 	r.git(r.dir, "checkout", "-q", "--detach")
 
-	res, err := r.bump(BumpLibverOption{Release: true, DryRun: true})
+	all, err := r.bumpAll(VerBumpOption{Modules: []string{"."}, Release: true, DryRun: true})
 	assert.NilError(t, err)
+
+	res := all.Modules[0]
 	assert.Equal(t, res.Branch, "")
 	assert.DeepEqual(t, res.Pushed, []string{"v0.1.0"})
-	assert.Equal(t, len(res.Warnings), 1)
-	assert.ErrorContains(t, res.Warnings[0], "find the branch to push")
+	assert.Equal(t, len(all.Warnings), 1)
+	assert.ErrorContains(t, all.Warnings[0], "find the branch to push")
 
-	_, err = r.bump(BumpLibverOption{Release: true})
+	_, err = r.bump(".", VerBumpOption{Release: true})
 	assert.ErrorContains(t, err, "find the branch to push")
 	assert.DeepEqual(t, r.log(), []string{"init"})
 }
 
-func TestBumpLibverReleaseSubjectWithoutVersion(t *testing.T) {
+func TestVerBumpReleaseSubjectWithoutVersion(t *testing.T) {
 	r := defaultRepo(t)
 	r.git(r.dir, "commit", "-q", "--allow-empty", "-m", "🔖: release notes")
 
-	_, err := r.bump(BumpLibverOption{Release: true})
+	_, err := r.bump(".", VerBumpOption{Release: true})
 	assert.NilError(t, err)
 	assert.Equal(t, r.git(r.dir, "tag", "--list"), "v0.1.0")
 }
 
-func TestBumpLibverLocalRunsContactNoRemote(t *testing.T) {
-	cases := map[string]BumpLibverOption{
-		"skip-push": {Release: true, Config: BumpLibverConfig{
-			Id: "libver", DevelSuffix: "devel", Remote: "origin", SkipPush: true,
-		}},
+func TestVerBumpLocalRunsContactNoRemote(t *testing.T) {
+	cases := map[string]VerBumpOption{
+		"skip-push": {Release: true, Config: skipPush()},
 		"no-commit": {Release: true, NoCommit: true},
 	}
 
@@ -876,10 +924,10 @@ func TestBumpLibverLocalRunsContactNoRemote(t *testing.T) {
 
 			opt.Git = failingGit(&calls, "none", 1)
 
-			_, err := r.bump(opt)
+			_, err := r.bump(".", opt)
 			assert.NilError(t, err)
 
-			remote := opiter.WrapSeq(slices.Values(calls)).
+			remote := opiter.SlicesValues(calls).
 				Filter(func(args []string) bool { return args[0] == "ls-remote" || args[0] == "push" }).
 				Count()
 			assert.Equal(t, remote, 0)
