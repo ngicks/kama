@@ -6,7 +6,7 @@ import (
 
 	"gotest.tools/v3/assert"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/gentest"
 )
 
 const prePostFuncs = "func pre(A, bool) error { return nil }\n\n" +

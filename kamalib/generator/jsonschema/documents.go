@@ -24,7 +24,7 @@ import (
 	"github.com/ngicks/opiter"
 	"golang.org/x/tools/go/packages"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
 	"github.com/ngicks/kama/kamalib/pkg/jsonschema"
 	"github.com/ngicks/kama/kamalib/pkg/pathglob"
 	"github.com/ngicks/kama/kamalib/pkg/unknownkey"

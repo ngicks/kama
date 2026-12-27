@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
 	"github.com/ngicks/kama/kamalib/pkg/dircmnt/expr"
 )
 

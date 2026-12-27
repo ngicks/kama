@@ -15,7 +15,7 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"github.com/ngicks/kama/kamalib/generator/fieldtree/ext"
-	"github.com/ngicks/kama/kamalib/generator/genext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genext"
 	"github.com/ngicks/kama/kamalib/pkg/typequery"
 )
 

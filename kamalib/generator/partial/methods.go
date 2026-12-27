@@ -10,7 +10,7 @@ import (
 
 	"github.com/dave/dst"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
 	"github.com/ngicks/kama/kamalib/pkg/genhelper/dstgen"
 	"github.com/ngicks/kama/kamalib/pkg/typegraph"
 	"github.com/ngicks/kama/kamalib/pkg/typequery"

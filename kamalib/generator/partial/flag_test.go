@@ -10,8 +10,8 @@ import (
 	"github.com/ngicks/option/und"
 	"gotest.tools/v3/assert"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/genopt"
-	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genopt"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/gentest"
 	"github.com/ngicks/kama/kamalib/pkg/dircmnt/expr"
 )
 

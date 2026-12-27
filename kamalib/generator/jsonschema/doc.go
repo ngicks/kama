@@ -18,7 +18,7 @@
 // packages of module github.com/ngicks/kama/kamaruntime and, in a layout,
 // the other packages of the layout only. Generator
 // is the generator of Generate in the framework of package
-// github.com/ngicks/kama/kamalib/generator/utils/base, and the proc runs it
+// github.com/ngicks/kama/kamalib/generator/zz_util/base, and the proc runs it
 // on the schema file of each package and on the sets of schema files its
 // param names as the workflow step kind jsonschema.generate.
 //
@@ -148,7 +148,7 @@
 // is stale. A package that dropped its schema file and a schema file that
 // moved or went away leave such a file. The proc reports a warning
 // wrapping ErrStale of package
-// github.com/ngicks/kama/kamalib/generator/utils/base for it and leaves it
+// github.com/ngicks/kama/kamalib/generator/zz_util/base for it and leaves it
 // in place. Every file the generator marks in one directory must therefore
 // come from one step.
 //

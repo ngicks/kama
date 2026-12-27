@@ -8,7 +8,7 @@ import (
 
 	"gotest.tools/v3/assert"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/gentest"
 	procpackages "github.com/ngicks/kama/kamalib/proc/gopackages"
 )
 

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/ngicks/kama/kamalib/generator/genext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genext"
 	"github.com/ngicks/kama/kamalib/pkg/unknownkey"
 )
 

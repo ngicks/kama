@@ -16,9 +16,9 @@ import (
 	"github.com/ngicks/opiter"
 	"golang.org/x/tools/go/packages"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
-	"github.com/ngicks/kama/kamalib/generator/utils/base/filescope"
 	"github.com/ngicks/kama/kamalib/generator/validator/ext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base/filescope"
 	"github.com/ngicks/kama/kamalib/pkg/gofragment/dstfragment"
 )
 

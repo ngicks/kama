@@ -15,9 +15,9 @@ import (
 	"github.com/ngicks/opiter"
 	"golang.org/x/tools/go/packages"
 
-	"github.com/ngicks/kama/kamalib/generator/genext"
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/generator/validator/ext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genext"
 	"github.com/ngicks/kama/kamalib/pkg/dircmnt/expr"
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
 	"github.com/ngicks/kama/kamalib/workflow"
@@ -25,9 +25,9 @@ import (
 	// The built-in validators and the type support of
 	// github.com/ngicks/option register themselves into the default
 	// registry of package ext.
-	_ "github.com/ngicks/kama/kamalib/generator/genext/opt"
-	_ "github.com/ngicks/kama/kamalib/generator/genext/std"
 	_ "github.com/ngicks/kama/kamalib/generator/validator/ext/basic"
+	_ "github.com/ngicks/kama/kamalib/generator/zz_util/genext/opt"
+	_ "github.com/ngicks/kama/kamalib/generator/zz_util/genext/std"
 )
 
 // GeneratorId identifies the generator. Its name is the directive

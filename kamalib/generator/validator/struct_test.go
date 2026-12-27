@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/gentest"
 	"gotest.tools/v3/assert"
 )
 
