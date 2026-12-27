@@ -4,12 +4,14 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-12-15T04:43:37Z
+// generated: 2026-12-27T12:46:14Z
 
 package model
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ngicks/option/und"
@@ -196,11 +198,156 @@ func (p FlagsPartial) UnknownKeys() [][]string {
 
 // RegisterFlags defines on f a flag for each field of p with a flag
 // option. The name of a flag is prefix followed by the name of its option.
-// A flag gets its shorthand only when prefix is empty. Every flag defaults
-// to the zero value; FromFlagSet reads the flags back after f is parsed.
+// Parsing f sets the fields of p whose flags are given and leaves the other
+// fields as they are. A flag of a slice takes one element each time it is
+// given, and a flag of a map takes one key=value. Its first occurrence
+// replaces the value of the field, and later ones add to it. The flags have
+// no shorthand.
 //
 //kama:generated kama:partial
 func (p *FlagsPartial) RegisterFlags(f PartialFlagSet, prefix string) {
+	f.Func(prefix+"name", "the name", func(s string) error {
+		p.Name = und.Defined(s)
+		return nil
+	})
+	f.BoolFunc(prefix+"verbose", "", func(s string) error {
+		v, err := strconv.ParseBool(s)
+		if err != nil {
+			return err
+		}
+		p.Verbose = und.Defined(v)
+		return nil
+	})
+	f.Func(prefix+"count", "", func(s string) error {
+		v, err := strconv.ParseInt(s, 0, strconv.IntSize)
+		if err != nil {
+			return err
+		}
+		p.Count = und.Defined(int(v))
+		return nil
+	})
+	f.Func(prefix+"size", "", func(s string) error {
+		v, err := strconv.ParseInt(s, 0, 64)
+		if err != nil {
+			return err
+		}
+		p.Size = und.Defined(v)
+		return nil
+	})
+	f.Func(prefix+"workers", "", func(s string) error {
+		v, err := strconv.ParseUint(s, 0, strconv.IntSize)
+		if err != nil {
+			return err
+		}
+		p.Workers = und.Defined(uint(v))
+		return nil
+	})
+	f.Func(prefix+"limit", "", func(s string) error {
+		v, err := strconv.ParseUint(s, 0, 64)
+		if err != nil {
+			return err
+		}
+		p.Limit = und.Defined(v)
+		return nil
+	})
+	f.Func(prefix+"ratio", "", func(s string) error {
+		v, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			return err
+		}
+		p.Ratio = und.Defined(v)
+		return nil
+	})
+	f.Func(prefix+"timeout", "time to wait", func(s string) error {
+		v, err := time.ParseDuration(s)
+		if err != nil {
+			return err
+		}
+		p.Timeout = und.Defined(v)
+		return nil
+	})
+	var givenTags []string
+	f.Func(prefix+"tag", "", func(s string) error {
+		givenTags = append(givenTags, s)
+		p.Tags = und.Defined(givenTags)
+		return nil
+	})
+	givenLabels := map[string]string{}
+	f.Func(prefix+"label", "", func(s string) error {
+		k, v, ok := strings.Cut(s, "=")
+		if !ok {
+			return fmt.Errorf("%q must be formatted as key=value", s)
+		}
+		givenLabels[k] = v
+		p.Labels = und.Defined(givenLabels)
+		return nil
+	})
+	f.Func(prefix+"level", "", func(s string) error {
+		var x LogLevel
+		err := x.UnmarshalText([]byte(s))
+		if err != nil {
+			return err
+		}
+		p.Level = und.Defined(x)
+		return nil
+	})
+	f.Func(prefix+"since", "", func(s string) error {
+		var x time.Time
+		err := x.UnmarshalText([]byte(s))
+		if err != nil {
+			return err
+		}
+		p.Since = und.Defined(x)
+		return nil
+	})
+	f.Func(prefix+"mode", "", func(s string) error {
+		p.Mode = und.Defined(Mode(s))
+		return nil
+	})
+	var givenHosts []string
+	f.Func(prefix+"host", "", func(s string) error {
+		givenHosts = append(givenHosts, s)
+		p.Hosts = und.Defined(Hosts(givenHosts))
+		return nil
+	})
+	f.Func(prefix+"retry", "", func(s string) error {
+		v, err := strconv.ParseInt(s, 0, strconv.IntSize)
+		if err != nil {
+			return err
+		}
+		p.Retry = und.Defined(int(v))
+		return nil
+	})
+	f.Func(prefix+"nick", "", func(s string) error {
+		p.Nick = und.Defined(s)
+		return nil
+	})
+	f.Func(prefix+"port", "", func(s string) error {
+		v, err := strconv.ParseInt(s, 0, strconv.IntSize)
+		if err != nil {
+			return err
+		}
+		p.Port = und.Defined(int(v))
+		return nil
+	})
+	f.Func(prefix+"min-level", "", func(s string) error {
+		var x LogLevel
+		err := x.UnmarshalText([]byte(s))
+		if err != nil {
+			return err
+		}
+		p.MinLevel = und.Defined(x)
+		return nil
+	})
+}
+
+// RegisterPFlags defines on f a flag for each field of p with a flag
+// option. The name of a flag is prefix followed by the name of its option.
+// A flag gets its shorthand only when prefix is empty. Every flag defaults
+// to the zero value; FromPFlagSet reads the flags back after f is parsed.
+//
+//kama:generated kama:partial
+func (p *FlagsPartial) RegisterPFlags(f PartialPFlagSet, prefix string) {
 	short := func(s string) string {
 		if prefix != "" {
 			return ""
@@ -227,13 +374,13 @@ func (p *FlagsPartial) RegisterFlags(f PartialFlagSet, prefix string) {
 	f.StringP(prefix+"min-level", "", "", "")
 }
 
-// FromFlagSet sets each field of p with a flag option to the value of
-// its flag when the flag was set on f. prefix is the prefix RegisterFlags
+// FromPFlagSet sets each field of p with a flag option to the value of
+// its flag when the flag was set on f. prefix is the prefix RegisterPFlags
 // took. Other fields are left as they are, so merging p onto another
 // partial value keeps the fields of the flags not set.
 //
 //kama:generated kama:partial
-func (p *FlagsPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
+func (p *FlagsPartial) FromPFlagSet(f PartialPFlagSet, prefix string) error {
 	if f.Changed(prefix + "name") {
 		v, err := f.GetString(prefix + "name")
 		if err != nil {

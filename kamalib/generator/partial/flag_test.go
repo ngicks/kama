@@ -208,6 +208,13 @@ func TestFlagErrors(t *testing.T) {
 			contains: []string{"method RegisterFlags"},
 		},
 		{
+			name: "field named like a pflag method",
+			src: head + "//kama:partial\ntype A struct {\n\t//kama:partial:flag name=\"b\"\n\tB int\n" +
+				"\tFromPFlagSet int\n}\n",
+			is:       ErrConflict,
+			contains: []string{"method FromPFlagSet"},
+		},
+		{
 			name: "flag set declared",
 			src: head + "//kama:partial\ntype A struct {\n" +
 				"\t//kama:partial:flag name=\"b\"\n\tB int\n}\n\n" +
@@ -220,6 +227,19 @@ func TestFlagErrors(t *testing.T) {
 			src:      head + "//kama:partial\ntype A struct {\n\tB int\n}\n\ntype PartialFlagSet int\n",
 			is:       ErrConflict,
 			contains: []string{"x.go:8:6", "PartialFlagSet"},
+		},
+		{
+			name:     "pflag set declared",
+			src:      head + "//kama:partial\ntype A struct {\n\tB int\n}\n\ntype PartialPFlagSet int\n",
+			is:       ErrConflict,
+			contains: []string{"x.go:8:6", "PartialPFlagSet"},
+		},
+		{
+			name: "type parameter named like the pflag set",
+			src: head + "//kama:partial\ntype A[PartialPFlagSet any] struct {\n" +
+				"\t//kama:partial:flag name=\"b\"\n\tB int\n\tV PartialPFlagSet\n}\n",
+			is:       ErrConflict,
+			contains: []string{"x.go:4:8", "type parameter PartialPFlagSet shadows"},
 		},
 	}
 	for _, c := range cases {
@@ -257,13 +277,20 @@ func TestFlagSetFile(t *testing.T) {
 	assert.Assert(
 		t,
 		strings.Contains(src, "\n//kama:generated kama:partial\ntype PartialFlagSet interface {\n"+
+			"\tBoolFunc(name, usage string, fn func(string) error)\n"+
+			"\tFunc(name, usage string, fn func(string) error)\n}\n"),
+		src,
+	)
+	assert.Assert(
+		t,
+		strings.Contains(src, "\n//kama:generated kama:partial\ntype PartialPFlagSet interface {\n"+
 			"\tBoolP(name, shorthand string, value bool, usage string) *bool\n"+
 			"\tChanged(name string) bool\n"+
 			"\tDurationP(name, shorthand string, value time.Duration, usage string) *time.Duration\n"),
 		src,
 	)
 
-	for name := range flagSetSignatures() {
+	for name := range pflagSetSignatures() {
 		assert.Assert(t, strings.Contains(src, "\t"+name+"("), name)
 	}
 
@@ -272,12 +299,21 @@ func TestFlagSetFile(t *testing.T) {
 		t,
 		fs["APartial.RegisterFlags"],
 		"func (p *APartial) RegisterFlags(f PartialFlagSet, prefix string) {\n"+
+			"\tf.Func(prefix+\"b\", \"\", func(s string) error {\n"+
+			"\t\tp.B = und.Defined(s)\n"+
+			"\t\treturn nil\n"+
+			"\t})\n}",
+	)
+	assert.Equal(
+		t,
+		fs["APartial.RegisterPFlags"],
+		"func (p *APartial) RegisterPFlags(f PartialPFlagSet, prefix string) {\n"+
 			"\tf.StringP(prefix+\"b\", \"\", \"\", \"\")\n}",
 	)
 	assert.Assert(
 		t,
-		!strings.Contains(fs["APartial.FromFlagSet"], `"c"`),
-		fs["APartial.FromFlagSet"],
+		!strings.Contains(fs["APartial.FromPFlagSet"], `"c"`),
+		fs["APartial.FromPFlagSet"],
 	)
 }
 
@@ -291,8 +327,8 @@ func TestFlagShorthandPrefix(t *testing.T) {
 	fs := funcs(t, files["a.kama_partial.go"])
 	assert.Equal(
 		t,
-		fs["APartial.RegisterFlags"],
-		"func (p *APartial) RegisterFlags(f PartialFlagSet, prefix2 string) {\n"+
+		fs["APartial.RegisterPFlags"],
+		"func (p *APartial) RegisterPFlags(f PartialPFlagSet, prefix2 string) {\n"+
 			"\tshort2 := func(s2 string) string {\n"+
 			"\t\tif prefix2 != \"\" {\n"+
 			"\t\t\treturn \"\"\n"+
@@ -304,14 +340,93 @@ func TestFlagShorthandPrefix(t *testing.T) {
 	)
 	assert.Assert(
 		t,
-		strings.HasPrefix(fs["APartial.FromFlagSet"],
-			"func (p *APartial) FromFlagSet(f PartialFlagSet, prefix2 string) error {\n"+
+		strings.HasPrefix(fs["APartial.FromPFlagSet"],
+			"func (p *APartial) FromPFlagSet(f PartialPFlagSet, prefix2 string) error {\n"+
 				"\tif f.Changed(prefix2 + \"b\") {\n"+
 				"\t\tv, err := f.GetString(prefix2 + \"b\")\n"+
 				"\t\tif err != nil {\n"+
 				"\t\t\treturn fmt.Errorf(\"flag --%s: %w\", prefix2+\"b\", err)\n"),
-		fs["APartial.FromFlagSet"],
+		fs["APartial.FromPFlagSet"],
 	)
+}
+
+// TestFlagMethodsBuild builds flags of every type next to package-level
+// declarations and type parameters named like the locals and the imports of
+// the flag methods.
+func TestFlagMethodsBuild(t *testing.T) {
+	const fields = `
+	//kama:partial:flag name="str"
+	Str string
+	//kama:partial:flag name="bool"
+	Bool bool
+	//kama:partial:flag name="int"
+	Int int
+	//kama:partial:flag name="uint"
+	Uint uint
+	//kama:partial:flag name="float"
+	Float float64
+	//kama:partial:flag name="wait"
+	Wait sub.Wait
+	//kama:partial:flag name="slice"
+	Slice []string
+	//kama:partial:flag name="map"
+	Map map[string]string
+	//kama:partial:flag name="named-int"
+	NamedInt sub.Int
+	//kama:partial:flag name="named-map"
+	NamedMap sub.Map
+	//kama:partial:flag name="text"
+	Text sub.Text
+`
+
+	head := "import \"" + modulePath(t) + "/sub\"\n"
+	files := map[string]string{
+		"a.go": "package x\n\n" + head + `
+var strconv, strings, time, fmt, und, s, v, err, k, ok, x, f, p, prefix, givenSlice int
+
+//kama:partial
+type A struct {` + fields + "}\n",
+		"y/y.go": "package y\n\n" + head + `
+//kama:partial
+type A[strconv, strings, time, fmt, s, v, err, k, ok, givenMap any] struct {
+	V givenMap
+` + fields + "}\n",
+		// The alias gives the duration flag a file that does not import time.
+		"sub/sub.go": `package sub
+
+import "time"
+
+type (
+	Wait = time.Duration
+	Int  int
+	Text int
+)
+
+//kama:partial ignore
+type Map map[string]string
+
+func (t *Text) UnmarshalText(b []byte) error { *t = Text(len(b)); return nil }
+`,
+	}
+	assert.NilError(t, generateAndBuild(t, files))
+
+	src := generated(t, files)["a.kama_partial.go"]
+	assert.Assert(t, strings.Contains(src, ".ParseDuration("), src)
+}
+
+// TestFlagMethodsRegenerated drops a generated method the generator no
+// longer writes.
+func TestFlagMethodsRegenerated(t *testing.T) {
+	src := map[string]string{
+		"a.go": "package x\n\n//kama:partial\ntype A struct {\n" +
+			"\t//kama:partial:flag name=\"b\"\n\tB string\n}\n",
+	}
+	want := generated(t, src)
+	src[FlagSetFile] = want[FlagSetFile]
+	src["a.kama_partial.go"] = want["a.kama_partial.go"] +
+		"\n//kama:generated kama:partial\n" +
+		"func (p *APartial) FromFlagSet(f PartialFlagSet, prefix string) error { return nil }\n"
+	assert.DeepEqual(t, generated(t, src), want)
 }
 
 // TestFlagSetFileBuildVariant generates without the build tag of a file

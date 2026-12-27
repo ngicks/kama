@@ -581,38 +581,63 @@
 // A partial type with at least one flagged field gets these methods:
 //
 //	func (p *XPartial) RegisterFlags(f PartialFlagSet, prefix string)
-//	func (p *XPartial) FromFlagSet(f PartialFlagSet, prefix string) error
+//	func (p *XPartial) RegisterPFlags(f PartialPFlagSet, prefix string)
+//	func (p *XPartial) FromPFlagSet(f PartialPFlagSet, prefix string) error
 //
-// RegisterFlags defines the flags on f, each with the zero value as
-// default. FromFlagSet sets a field to the defined value of its flag when
-// f.Changed reports the flag as set, and leaves every other field as it
-// is. Merging the result onto a partial value read from a file therefore
-// keeps the fields of the flags not given. RegisterFlags keeps nothing of
-// what it defines, so the partial type holds no fields beyond those of
-// the source. FromFlagSet reads the flags back through the Get methods of
-// f, such as GetString.
+// *flag.FlagSet of the standard library implements PartialFlagSet.
+// *pflag.FlagSet of github.com/spf13/pflag implements both interfaces.
 //
 // The name of each flag is prefix followed by the name of its flag
 // option. No separator goes between them. A caller passes a prefix such as
-// "src-" to get the flag --src-name. FromFlagSet takes the prefix that
-// RegisterFlags took. The empty prefix keeps the names and the shorthands
-// as the flag options give them. A non-empty prefix drops every shorthand.
-// A shorthand is a single character and cannot take a prefix, and two
-// registrations of one type would define it twice. Two registrations of
-// one type on one f need two distinct prefixes. pflag rejects a second
-// RegisterFlags with the same prefix on one f.
+// "src-" to get the flag src-name. The empty prefix keeps the names as the
+// flag options give them. Two registrations of one type on one f need two
+// distinct prefixes. Both flag packages panic when one f gets a name twice.
+//
+// RegisterFlags binds the flags to the fields of p. Parsing f sets the field
+// of each flag given to its defined value and leaves every other field as it
+// is, so the caller reads the p it registered. Parsing f returns the error
+// of a value that does not parse. RegisterFlags ignores short, as the
+// standard flag package has no shorthands.
+//
+// RegisterPFlags defines the flags on f, each with the zero value as
+// default. It keeps nothing of what it defines, so p may be another value
+// than the one FromPFlagSet sets. FromPFlagSet sets a field to the defined
+// value of its flag when f.Changed reports the flag as set, and leaves every
+// other field as it is. It reads the flags back through the Get methods of
+// f, such as GetString, and takes the prefix that RegisterPFlags took.
+// RegisterPFlags gives the flags their shorthands under the empty prefix. A
+// non-empty prefix drops every shorthand. A shorthand is a single character
+// and cannot take a prefix, and two registrations of one type would define
+// it twice.
+//
+// Either way the fields of the flags not given stay undefined in a zero
+// partial value. Merging it onto a partial value read from a file therefore
+// keeps those fields of the file.
 //
 // The flag sets the partial field, so the field type is taken after its
 // mapping: *T, opt.Option[T] and und.Und[T] give T. T is then one of
 //
-//	string, bool, int, int64, uint, uint64, float64   StringP, BoolP, ...
-//	time.Duration                                     DurationP
-//	[]string                                          StringSliceP
-//	map[string]string                                 StringToStringP
+//	string, bool, int, int64, uint, uint64, float64
+//	time.Duration
+//	[]string
+//	map[string]string
 //	a type whose pointer implements encoding.TextUnmarshaler
 //
-// A TextUnmarshaler is checked before the underlying type. It is defined
-// with StringP and FromFlagSet parses it with UnmarshalText, returning an
+// RegisterPFlags defines the flag with the method of f for the type, such as
+// StringP, DurationP, StringSliceP and StringToStringP. pflag splits a value
+// of a slice or map flag at commas.
+//
+// RegisterFlags defines a bool with BoolFunc, so that the flag needs no
+// value, and any other type with Func. It parses numbers as the standard
+// flag package does, so 0x10 and 1_000 are integers. A []string flag takes
+// one element each time it is given, and a map[string]string flag takes one
+// key=value, split at the first =. A comma is part of the value. The first
+// occurrence replaces the value the field held, and later occurrences add to
+// the values given before.
+//
+// A TextUnmarshaler is checked before the underlying type. RegisterFlags
+// parses it with UnmarshalText while f is parsed. RegisterPFlags defines it
+// with StringP, and FromPFlagSet parses it with UnmarshalText and returns an
 // error naming the flag on failure. Another named type converts from the
 // flag of its underlying type, so a type defined as time.Duration takes an
 // int64 flag. Any other type, *opt.Option[T] and elastic.Elastic included,
@@ -623,16 +648,17 @@
 // reached from a target is a target too, so a field of such a type needs
 // //kama:partial ignore on the type to take a flag.
 //
-// PartialFlagSet is declared in the file zz_gen.flagset.kama_partial.go of
-// each package holding targets. It holds every method the flag types above
-// call, whether the package uses it or not, so that partial files of build
-// variants other than the one loaded keep finding theirs. The methods have
-// signatures of basic and time types, so *pflag.FlagSet of
-// github.com/spf13/pflag implements it and the generated code imports no
-// flag package. The file has no build constraint and is generated on every
-// run, and the proc keeps it as it was when only its generated: line would
-// change; a declaration in it the generator did not mark is an error,
-// and so is PartialFlagSet declared elsewhere in the package.
+// PartialFlagSet and PartialPFlagSet are declared in the file
+// zz_gen.flagset.kama_partial.go of each package holding targets. They hold
+// every method the flag types above call, whether the package uses it or
+// not, so that partial files of build variants other than the one loaded
+// keep finding theirs. The methods have signatures of basic, function and
+// time types, so the types of the flag packages implement the interfaces
+// and the generated code imports no flag package. The file has no build
+// constraint and is generated on every run, and the proc keeps it as it was
+// when only its generated: line would change; a declaration in it the
+// generator did not mark is an error, and so is PartialFlagSet or
+// PartialPFlagSet declared elsewhere in the package.
 //
 // Options.OmitFlagSet, the key flag_set: false of the param of the proc,
 // leaves the file out. A run generating into packages without any flag

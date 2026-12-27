@@ -41,16 +41,16 @@ generator still fails on a type it reads that does not resolve.`,
 	}
 
 	cmd.Flags().BoolVarP(&flagVerbose, "verbose", "v", false, "print the progress of every step")
-	// The flags of the config. runRun reads them back through FromFlagSet.
-	// RegisterFlags keeps nothing of its receiver.
-	(&kama.RunConfigPartial{}).RegisterFlags(cmd.Flags(), "")
+	// The flags of the config. runRun reads them back through FromPFlagSet.
+	// RegisterPFlags keeps nothing of its receiver.
+	(&kama.RunConfigPartial{}).RegisterPFlags(cmd.Flags(), "")
 
 	parent.AddCommand(cmd)
 }
 
 func runRun(cmd *cobra.Command, args []string, flagConfig string, flagVerbose bool) error {
 	var fromFlags kama.RunConfigPartial
-	if err := fromFlags.FromFlagSet(cmd.Flags(), ""); err != nil {
+	if err := fromFlags.FromPFlagSet(cmd.Flags(), ""); err != nil {
 		return err
 	}
 

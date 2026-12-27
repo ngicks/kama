@@ -4,17 +4,28 @@
 //	merge_nested: "overwrite"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-11-24T20:51:34Z
+// generated: 2026-12-27T12:45:28Z
 
 package model
 
 import "time"
 
-// PartialFlagSet is the flag set the RegisterFlags and FromFlagSet methods of
-// the package take. *FlagSet of github.com/spf13/pflag implements it.
+// PartialFlagSet is the flag set the RegisterFlags methods of the package
+// take. *FlagSet of the standard flag package implements it, and so does
+// *FlagSet of github.com/spf13/pflag.
 //
 //kama:generated kama:partial
 type PartialFlagSet interface {
+	BoolFunc(name, usage string, fn func(string) error)
+	Func(name, usage string, fn func(string) error)
+}
+
+// PartialPFlagSet is the flag set the RegisterPFlags and FromPFlagSet
+// methods of the package take. *FlagSet of github.com/spf13/pflag
+// implements it.
+//
+//kama:generated kama:partial
+type PartialPFlagSet interface {
 	BoolP(name, shorthand string, value bool, usage string) *bool
 	Changed(name string) bool
 	DurationP(name, shorthand string, value time.Duration, usage string) *time.Duration

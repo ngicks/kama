@@ -1,6 +1,7 @@
 package partial
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"go/types"
@@ -22,21 +23,30 @@ import (
 	"github.com/ngicks/kama/kamalib/pkg/typequery"
 )
 
-// FlagSetFile is the name of the file declaring the flag set interface
+// FlagSetFile is the name of the file declaring the flag set interfaces
 // the flag methods of a package take. The generator writes it again on
 // every run into every package holding targets. An external test package
 // takes the name with the _test suffix, as base.PackageFile gives it.
 const FlagSetFile = "zz_gen.flagset.kama_partial.go"
 
-// flagSetName is the interface declared in FlagSetFile.
-const flagSetName = "PartialFlagSet"
+const (
+	// flagSetName is the interface declared in FlagSetFile that *FlagSet of
+	// the standard flag package implements.
+	flagSetName = "PartialFlagSet"
+	// pflagSetName is the interface declared in FlagSetFile that *FlagSet of
+	// github.com/spf13/pflag implements.
+	pflagSetName = "PartialPFlagSet"
+)
+
+// flagSetNames are the interfaces declared in FlagSetFile.
+var flagSetNames = []string{flagSetName, pflagSetName}
 
 // flagMethodNames are the methods a partial type with flag options gets.
-var flagMethodNames = []string{"RegisterFlags", "FromFlagSet"}
+var flagMethodNames = []string{"RegisterFlags", "RegisterPFlags", "FromPFlagSet"}
 
-// flagSetParams are the parameter names of the methods of flagSetName,
-// which import names must not shadow.
-var flagSetParams = []string{"name", "shorthand", "value", "usage"}
+// flagSetParams are the parameter names of the methods of
+// flagSetNames, which import names must not shadow.
+var flagSetParams = []string{"name", "shorthand", "value", "usage", "fn"}
 
 // flagOption is the flag of a field.
 type flagOption struct {
@@ -112,7 +122,7 @@ func invalidFlagRune(r rune) bool {
 	return r == '=' || unicode.IsSpace(r) || unicode.IsControl(r)
 }
 
-// flagKind is a flag type of the flag set, and the methods defining and
+// flagKind is a flag type, and the methods of pflagSetName defining and
 // reading a flag of it.
 type flagKind struct {
 	define, get string
@@ -163,10 +173,19 @@ var flagKinds = []flagKind{
 	flagDuration, flagStringSlice, flagStringToString, flagText,
 }
 
-// flagSetSignatures returns the methods of flagSetName, keyed by name: the
+// flagSetSignatures returns the methods of flagSetName, keyed by name, with
+// the signatures of the methods of *flag.FlagSet.
+func flagSetSignatures() map[string]string {
+	return map[string]string{
+		"BoolFunc": "BoolFunc(name, usage string, fn func(string) error)",
+		"Func":     "Func(name, usage string, fn func(string) error)",
+	}
+}
+
+// pflagSetSignatures returns the methods of pflagSetName, keyed by name: the
 // methods every flag kind calls, with the signatures of the methods of
 // *pflag.FlagSet.
-func flagSetSignatures() map[string]string {
+func pflagSetSignatures() map[string]string {
 	out := map[string]string{"Changed": "Changed(name string) bool"}
 	for _, k := range flagKinds {
 		out[k.define] = fmt.Sprintf(
@@ -332,33 +351,53 @@ func (w *methodWriter) flagSteps(
 	return out, nil
 }
 
-// flagMethods writes RegisterFlags and FromFlagSet for the fields of st
-// with a flag option. It writes nothing when there are none.
+// flagMethods writes RegisterFlags, RegisterPFlags and FromPFlagSet for the
+// fields of st with a flag option. It writes nothing when there are none.
 func (w *methodWriter) flagMethods(st *types.Struct) error {
+	bind, err := w.flagSteps(st, w.bindFlag)
+	if err != nil {
+		return err
+	}
+
+	if len(bind) == 0 {
+		return nil
+	}
+
+	w.p.refs[flagSetName] = true
+	w.p.refs[pflagSetName] = true
+
+	err = w.function(
+		docComment("RegisterFlags defines on %s a flag for each field of %s with a flag\n"+
+			"option. The name of a flag is %s followed by the name of its option.\n"+
+			"Parsing %s sets the fields of %s whose flags are given and leaves the other\n"+
+			"fields as they are. A flag of a slice takes one element each time it is\n"+
+			"given, and a flag of a map takes one key=value. Its first occurrence\n"+
+			"replaces the value of the field, and later ones add to it. The flags have\n"+
+			"no shorthand.",
+			lang.Name("f"), lang.Name("p"), lang.Name("prefix"),
+			lang.Name("f"), lang.Name("p")),
+		lang.Expr("func (%s *%s) RegisterFlags(%s %s, %s string)",
+			decl("p"), w.recv, decl("f"), flagSetName, decl("prefix")),
+		bind,
+	)
+	if err != nil {
+		return err
+	}
+
+	return w.pflagMethods(st)
+}
+
+// pflagMethods writes RegisterPFlags and FromPFlagSet for the fields of st
+// with a flag option.
+func (w *methodWriter) pflagMethods(st *types.Struct) error {
 	register, err := w.flagSteps(st, registerFlag)
 	if err != nil {
 		return err
 	}
 
-	if len(register) == 0 {
-		return nil
-	}
-
-	w.p.refs[flagSetName] = true
-
-	und, uerr := w.p.ident(typequery.UndPath)
-	if uerr != nil {
-		return uerr
-	}
-
-	fmtIdent, ferr := w.p.ident(fmtPath)
-	if ferr != nil {
-		return ferr
-	}
-
-	short, serr := w.hasShorthand(st)
-	if serr != nil {
-		return serr
+	short, err := w.hasShorthand(st)
+	if err != nil {
+		return err
 	}
 
 	if short {
@@ -366,16 +405,26 @@ func (w *methodWriter) flagMethods(st *types.Struct) error {
 	}
 
 	err = w.function(
-		docComment("RegisterFlags defines on %s a flag for each field of %s with a flag\n"+
+		docComment("RegisterPFlags defines on %s a flag for each field of %s with a flag\n"+
 			"option. The name of a flag is %s followed by the name of its option.\n"+
 			"A flag gets its shorthand only when %s is empty. Every flag defaults\n"+
-			"to the zero value; FromFlagSet reads the flags back after %s is parsed.",
+			"to the zero value; FromPFlagSet reads the flags back after %s is parsed.",
 			lang.Name("f"), lang.Name("p"), lang.Name("prefix"), lang.Name("prefix"),
 			lang.Name("f")),
-		lang.Expr("func (%s *%s) RegisterFlags(%s %s, %s string)",
-			decl("p"), w.recv, decl("f"), flagSetName, decl("prefix")),
+		lang.Expr("func (%s *%s) RegisterPFlags(%s %s, %s string)",
+			decl("p"), w.recv, decl("f"), pflagSetName, decl("prefix")),
 		register,
 	)
+	if err != nil {
+		return err
+	}
+
+	und, err := w.p.ident(typequery.UndPath)
+	if err != nil {
+		return err
+	}
+
+	fmtIdent, err := w.p.ident(fmtPath)
 	if err != nil {
 		return err
 	}
@@ -386,16 +435,121 @@ func (w *methodWriter) flagMethods(st *types.Struct) error {
 	}
 
 	return w.function(
-		docComment("FromFlagSet sets each field of %s with a flag option to the value of\n"+
-			"its flag when the flag was set on %s. %s is the prefix RegisterFlags\n"+
+		docComment("FromPFlagSet sets each field of %s with a flag option to the value of\n"+
+			"its flag when the flag was set on %s. %s is the prefix RegisterPFlags\n"+
 			"took. Other fields are left as they are, so merging %s onto another\n"+
 			"partial value keeps the fields of the flags not set.",
 			lang.Name("p"), lang.Name("f"), lang.Name("prefix"), lang.Name("p")),
-		lang.Expr("func (%s *%s) FromFlagSet(%s %s, %s string) error",
-			decl("p"), w.recv, decl("f"), flagSetName, decl("prefix")),
+		lang.Expr("func (%s *%s) FromPFlagSet(%s %s, %s string) error",
+			decl("p"), w.recv, decl("f"), pflagSetName, decl("prefix")),
 		read,
 		lang.Stmt("return nil"),
 	)
+}
+
+// bindFlag returns the statements defining the flag fl on the flag set f
+// with a function setting the field of p.
+func (w *methodWriter) bindFlag(fl *flagField) genStep {
+	s, v, x := lang.Name("s"), lang.Name("v"), lang.Name("x")
+	bits := lang.Expr("%s.IntSize", w.pkgIdent(strconvPath))
+	fail := lang.If(lang.Expr("%s != nil", lang.Name("err")),
+		lang.Stmt("return %s", lang.Name("err")), nil)
+
+	// set assigns the value converted to conv, or as it is when conv is empty.
+	set := func(conv string, value genExpr) genStep {
+		if conv != "" {
+			value = lang.Expr("%s(%s)", conv, value)
+		}
+
+		return lang.Stmt("%s = %s.Defined(%s)",
+			fieldOf("p", fl.field), w.pkgIdent(typequery.UndPath), value)
+	}
+	parsed := func(conv string, call genExpr) genSteps {
+		return genSteps{
+			lang.Stmt("%s, %s := %s", decl("v"), decl("err"), call),
+			fail,
+			set(conv, v),
+		}
+	}
+	integer := func(parse, conv string, bits any) genSteps {
+		return parsed(conv, lang.Expr("%s.%s(%s, 0, %v)", w.pkgIdent(strconvPath), parse, s, bits))
+	}
+
+	switch fl.kind {
+	case flagString:
+		return flagFunc("Func", fl, set(fl.conv, s))
+	case flagBool:
+		return flagFunc("BoolFunc", fl,
+			parsed(fl.conv, lang.Expr("%s.ParseBool(%s)", w.pkgIdent(strconvPath), s)))
+	case flagInt:
+		return flagFunc("Func", fl, integer("ParseInt", cmp.Or(fl.conv, "int"), bits))
+	case flagInt64:
+		return flagFunc("Func", fl, integer("ParseInt", fl.conv, 64))
+	case flagUint:
+		return flagFunc("Func", fl, integer("ParseUint", cmp.Or(fl.conv, "uint"), bits))
+	case flagUint64:
+		return flagFunc("Func", fl, integer("ParseUint", fl.conv, 64))
+	case flagFloat64:
+		return flagFunc("Func", fl,
+			parsed(fl.conv, lang.Expr("%s.ParseFloat(%s, 64)", w.pkgIdent(strconvPath), s)))
+	case flagDuration:
+		return flagFunc("Func", fl,
+			parsed(fl.conv, lang.Expr("%s.ParseDuration(%s)", w.pkgIdent(timePath), s)))
+	case flagText:
+		return flagFunc("Func", fl, genSteps{
+			lang.Stmt("var %s %s", decl("x"), fl.typ),
+			lang.Stmt("%s := %s.UnmarshalText([]byte(%s))", decl("err"), x, s),
+			fail,
+			set(fl.conv, x),
+		})
+	}
+
+	// The method holds the values given so far. The field cannot tell them
+	// from a value it held before, which the first occurrence replaces.
+	given := "given" + fl.field
+
+	switch fl.kind {
+	case flagStringSlice:
+		return genSteps{
+			lang.Stmt("var %s []string", decl(given)),
+			flagFunc("Func", fl, genSteps{
+				lang.Stmt("%s = append(%s, %s)", lang.Name(given), lang.Name(given), s),
+				set(fl.conv, lang.Name(given)),
+			}),
+		}
+	case flagStringToString:
+		return genSteps{
+			lang.Stmt("%s := map[string]string{}", decl(given)),
+			flagFunc("Func", fl, genSteps{
+				lang.Stmt(`%s, %s, %s := %s.Cut(%s, "=")`, decl("k"), decl("v"), decl("ok"),
+					w.pkgIdent(stringsPath), s),
+				lang.If(lang.Expr("!%s", lang.Name("ok")),
+					lang.Stmt("return %s.Errorf(%s, %s)", w.pkgIdent(fmtPath),
+						strconv.Quote("%q must be formatted as key=value"), s), nil),
+				lang.Stmt("%s[%s] = %s", lang.Name(given), lang.Name("k"), v),
+				set(fl.conv, lang.Name(given)),
+			}),
+		}
+	}
+
+	return lang.Fail(fmt.Errorf("partial: no function parses the flag of field %s", fl.field))
+}
+
+// flagFunc returns the call of the method define of the flag set f, giving
+// the flag fl a function of the argument s that runs body and returns nil.
+func flagFunc(define string, fl *flagField, body genStep) genStep {
+	return genhelper.Block[genCtx]{
+		Declare: func(c genCtx) (genCtx, error) {
+			c.Scope().Declare("s")
+			return c, nil
+		},
+		Body: genSteps{body, lang.Stmt("return nil")},
+		Wrap: func(c genCtx, body string) (string, error) {
+			return lang.Expr("%s.%s(%s, %s, func(%s string) error {\n%s})\n",
+				lang.Name("f"), define, flagName(fl), strconv.Quote(fl.usage), lang.Name("s"), body,
+			)(c)
+		},
+	}
 }
 
 // hasShorthand reports whether a field of st has a flag with a shorthand.
@@ -534,9 +688,10 @@ func (p *mapper) checkFlags(n *typegraph.Node, st *types.Struct) error {
 	return nil
 }
 
-// renderFlagSet returns FlagSetFile of pkg in dir, declaring flagSetName.
+// renderFlagSet returns FlagSetFile of pkg in dir, declaring
+// flagSetNames.
 func renderFlagSet(pkg *packages.Package, dir string) (base.Composed, error) {
-	sigs := flagSetSignatures()
+	sigs := pflagSetSignatures()
 	parser := importdecl.NewParser(pkg.Types)
 	parser.Reserve(types.Universe.Names()...)
 	parser.Reserve(pkg.Types.Scope().Names()...)
@@ -573,19 +728,23 @@ func renderFlagSet(pkg *packages.Package, dir string) (base.Composed, error) {
 	replacer := strings.NewReplacer(pairs...)
 
 	body := genSteps{
-		lang.Line(
-			docComment("%s is the flag set the RegisterFlags and FromFlagSet methods of\n"+
-				"the package take. *FlagSet of github.com/spf13/pflag implements it.", flagSetName),
+		flagSetDecl(
+			flagSetName,
+			docComment("%s is the flag set the RegisterFlags methods of the package\n"+
+				"take. *FlagSet of the standard flag package implements it, and so does\n"+
+				"*FlagSet of github.com/spf13/pflag.", flagSetName),
+			flagSetSignatures(),
+			replacer,
 		),
-		lang.Stmt("type %s interface {", flagSetName),
+		flagSetDecl(
+			pflagSetName,
+			docComment("%s is the flag set the RegisterPFlags and FromPFlagSet\n"+
+				"methods of the package take. *FlagSet of github.com/spf13/pflag\n"+
+				"implements it.", pflagSetName),
+			sigs,
+			replacer,
+		),
 	}
-
-	body = opiter.MapsSorted(sigs).
-		OmitF().
-		Map(func(sig string) genStep { return lang.Stmt("%s", replacer.Replace(sig)) }).
-		AppendSeq(body)
-
-	body = append(body, lang.Stmt("}"))
 	gpkg := &genhelper.Package{Imports: m, Path: pkg.PkgPath}
 
 	_, src, err := body.Render(genhelper.NewBaseContext(genhelper.NewScope(), gpkg), nil)
@@ -604,6 +763,27 @@ func renderFlagSet(pkg *packages.Package, dir string) (base.Composed, error) {
 		Imports: m,
 		Parts:   parts,
 	}, nil
+}
+
+// flagSetDecl returns the declaration of the interface name with the methods
+// sigs, whose package identifiers replacer spells.
+func flagSetDecl(
+	name string,
+	doc genExpr,
+	sigs map[string]string,
+	replacer *strings.Replacer,
+) genStep {
+	body := genSteps{
+		lang.Line(doc),
+		lang.Stmt("type %s interface {", name),
+	}
+
+	body = opiter.MapsSorted(sigs).
+		OmitF().
+		Map(func(sig string) genStep { return lang.Stmt("%s", replacer.Replace(sig)) }).
+		AppendSeq(body)
+
+	return append(body, lang.Stmt("}"))
 }
 
 // checkNoFlags reports a flag option on a field of a target of the package

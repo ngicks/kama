@@ -336,11 +336,14 @@ func (s *selection) checkNames(sorted []*typegraph.Node) error {
 
 	for _, pkgPath := range slices.Sorted(maps.Keys(targetPkgs)) {
 		pkg := targetPkgs[pkgPath]
-		if obj := pkg.Types.Scope().Lookup(flagSetName); obj != nil && !s.generated(obj) {
-			conflict(base.DeclDocs(pkg, obj), pkg.Fset, obj.Pos(),
-				"%s.%s is already declared for the flag set of the generated methods",
-				pkgPath, flagSetName,
-			)
+
+		for _, name := range flagSetNames {
+			if obj := pkg.Types.Scope().Lookup(name); obj != nil && !s.generated(obj) {
+				conflict(base.DeclDocs(pkg, obj), pkg.Fset, obj.Pos(),
+					"%s.%s is already declared for the flag set of the generated methods",
+					pkgPath, name,
+				)
+			}
 		}
 
 		flagSet := base.PackageFile(pkg, FlagSetFile)
