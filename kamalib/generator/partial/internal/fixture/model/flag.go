@@ -54,6 +54,37 @@ type Flags struct {
 	Nested    Address `json:"nested"`
 }
 
+// EmptyFlags covers the flag types that may be given without a value.
+//
+//kama:partial
+type EmptyFlags struct {
+	//kama:partial:flag name="name", short="n", usage="the name"
+	Name string `json:"name"`
+	//kama:partial:flag name="color", short="c", allow_empty="auto", usage="when to color"
+	Color string `json:"color"`
+	//kama:partial:flag name="jobs", short="j", allow_empty="8"
+	Jobs int `json:"jobs"`
+	//kama:partial:flag name="size", allow_empty="0x10"
+	Size int64 `json:"size"`
+	//kama:partial:flag name="depth", allow_empty="1"
+	Depth Depth `json:"depth"`
+	//kama:partial:flag name="limit", allow_empty="2"
+	Limit uint64 `json:"limit"`
+	//kama:partial:flag name="ratio", allow_empty="0.5"
+	Ratio float64 `json:"ratio"`
+	//kama:partial:flag name="wait", allow_empty="1s"
+	Wait time.Duration `json:"wait"`
+	//kama:partial:flag name="level", short="l", allow_empty="debug"
+	Level LogLevel `json:"level"`
+	//kama:partial:flag name="mode", allow_empty=""
+	Mode Mode `json:"mode"`
+	//kama:partial:flag name="nick", allow_empty="n"
+	Nick *string `json:"nick"`
+}
+
+// Depth is a named uint.
+type Depth uint
+
 // LogLevel is set from its text form.
 type LogLevel int
 

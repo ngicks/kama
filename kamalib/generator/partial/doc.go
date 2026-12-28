@@ -152,6 +152,7 @@
 //	              name: addr
 //	              short: a
 //	              usage: listen address
+//	              allow_empty: localhost
 //	            fieldmask:        # //kama:partial:fieldmask name="address"
 //	              name: address
 //	      Client:
@@ -273,8 +274,10 @@
 // predeclared and package-level identifiers, type parameters and the
 // identifiers the methods and helpers declare. A package-level declaration
 // named like a predeclared identifier the generated code spells, such as
-// make, len, new, nil or error, is an error; the generated code spells
-// interface{} rather than any. The methods spell a blank type parameter by
+// make, len, new, nil or error, is an error. The methods spell
+// interface{} rather than any. The flag set file spells any, so a package
+// declaring an any of its own needs flag_set: false. The
+// methods spell a blank type parameter by
 // a fresh name, and the partial type declaration keeps it blank.
 //
 // A target whose underlying struct type is declared in another package,
@@ -568,11 +571,12 @@
 //
 // A source struct field opts in to a command-line flag with
 //
-//	//kama:partial:flag name="<name>", short="<c>", usage="<text>"
+//	//kama:partial:flag name="<name>", short="<c>", usage="<text>", allow_empty="<text>"
 //
 // Each arg is a keyword item holding a string literal. name is required, and
 // has no leading -, no white space, no control character and no =. short is
-// optional and is a single ASCII character. usage is optional. An unknown
+// optional and is a single ASCII character. usage is optional. allow_empty
+// is optional, is described below, and may be the empty text. An unknown
 // key, a key given twice, the directive on a type or a file,
 // the directive on a field of a type without partial variant, the
 // directive on a blank field or on an unknown member fallback, and two
@@ -581,11 +585,14 @@
 // A partial type with at least one flagged field gets these methods:
 //
 //	func (p *XPartial) RegisterFlags(f PartialFlagSet, prefix string)
+//	func (p *XPartial) FromFlagSet(f PartialFlagSet, prefix string) error
 //	func (p *XPartial) RegisterPFlags(f PartialPFlagSet, prefix string)
 //	func (p *XPartial) FromPFlagSet(f PartialPFlagSet, prefix string) error
 //
 // *flag.FlagSet of the standard library implements PartialFlagSet.
-// *pflag.FlagSet of github.com/spf13/pflag implements both interfaces.
+// *pflag.FlagSet of github.com/spf13/pflag implements PartialPFlagSet. It
+// does not implement PartialFlagSet, as its Var and Visit take the types of
+// pflag.
 //
 // The name of each flag is prefix followed by the name of its flag
 // option. No separator goes between them. A caller passes a prefix such as
@@ -593,22 +600,52 @@
 // flag options give them. Two registrations of one type on one f need two
 // distinct prefixes. Both flag packages panic when one f gets a name twice.
 //
-// RegisterFlags binds the flags to the fields of p. Parsing f sets the field
-// of each flag given to its defined value and leaves every other field as it
-// is, so the caller reads the p it registered. Parsing f returns the error
-// of a value that does not parse. RegisterFlags ignores short, as the
-// standard flag package has no shorthands.
+// RegisterFlags and RegisterPFlags define the flags on f, each with the zero
+// value as default. They keep nothing of what they define unless a flag has
+// allow_empty, so p may be another value than the one FromFlagSet or
+// FromPFlagSet sets. FromFlagSet and FromPFlagSet run after f is parsed and
+// take the prefix the flags were defined with. They set a field to the
+// defined value of its flag when the flag was set on f, and leave every
+// other field as it is. An error names the flag, as in flag -src-name or
+// flag --src-name.
 //
-// RegisterPFlags defines the flags on f, each with the zero value as
-// default. It keeps nothing of what it defines, so p may be another value
-// than the one FromPFlagSet sets. FromPFlagSet sets a field to the defined
-// value of its flag when f.Changed reports the flag as set, and leaves every
-// other field as it is. It reads the flags back through the Get methods of
-// f, such as GetString, and takes the prefix that RegisterPFlags took.
-// RegisterPFlags gives the flags their shorthands under the empty prefix. A
-// non-empty prefix drops every shorthand. A shorthand is a single character
-// and cannot take a prefix, and two registrations of one type would define
-// it twice.
+// FromFlagSet learns from f.Visit which flags were set, and reads each value
+// through the Get method of flag.Getter. A flag of f under the same name
+// that holds a value of another type is an error. RegisterFlags ignores
+// short, as the standard flag package has no shorthands.
+//
+// FromPFlagSet learns from f.Changed whether a flag was set, and reads each
+// value through the Get methods of f, such as GetString. RegisterPFlags
+// gives the flags their shorthands under the empty prefix. A non-empty
+// prefix drops every shorthand. A shorthand is a single character and cannot
+// take a prefix, and two registrations of one type would define it twice.
+//
+// allow_empty lets a flag be given without a value. The field then gets the
+// text of allow_empty parsed as the type of the field. With
+//
+//	//kama:partial:flag name="color", allow_empty="auto"
+//	Color string
+//
+// the flag -color sets Color to auto, and -color=always sets it to always.
+// Such a flag takes its value in the form -color=always only. It does not
+// consume the arg that follows it. Both flag packages pass the text true for
+// a flag given without a value. The generated code therefore cannot tell
+// -color=true from -color, and takes both for the text of allow_empty.
+//
+// RegisterFlags defines a flag with allow_empty with BoolFunc, and
+// RegisterPFlags defines it with BoolFuncP. The flag packages cannot read
+// such a flag back. RegisterFlags and RegisterPFlags therefore bind it to the
+// p they are called on. Parsing f sets the field of that p, and returns the
+// error of a value that does not parse. FromFlagSet and FromPFlagSet leave
+// the field alone. A caller using allow_empty calls both methods of a pair on
+// one p. The help text does not name the type of such a flag, and the standard
+// flag package calls a value that does not parse an invalid boolean value.
+//
+// allow_empty on a bool, []string or map[string]string flag is an error, and
+// so is a text that does not parse as the type of an integer, float64 or
+// time.Duration flag. The text for a TextUnmarshaler is parsed by the
+// generated code only. The option file key allow_empty takes a string, and
+// null is an error.
 //
 // Either way the fields of the flags not given stay undefined in a zero
 // partial value. Merging it onto a partial value read from a file therefore
@@ -623,42 +660,49 @@
 //	map[string]string
 //	a type whose pointer implements encoding.TextUnmarshaler
 //
-// RegisterPFlags defines the flag with the method of f for the type, such as
-// StringP, DurationP, StringSliceP and StringToStringP. pflag splits a value
-// of a slice or map flag at commas.
+// RegisterPFlags defines a flag without allow_empty with the method of f for
+// the type, such as StringP, DurationP, StringSliceP and StringToStringP.
+// pflag splits a value of a slice or map flag at commas.
 //
-// RegisterFlags defines a bool with BoolFunc, so that the flag needs no
-// value, and any other type with Func. It parses numbers as the standard
-// flag package does, so 0x10 and 1_000 are integers. A []string flag takes
-// one element each time it is given, and a map[string]string flag takes one
-// key=value, split at the first =. A comma is part of the value. The first
-// occurrence replaces the value the field held, and later occurrences add to
-// the values given before.
+// RegisterFlags defines a flag without allow_empty with the method of f for
+// the type too, such as String and Duration. The help text of the standard
+// flag package therefore names the type of the value, as in -count int. The
+// standard flag package has no flags of []string and map[string]string.
+// RegisterFlags defines them with Var and a value of a generated type, and
+// the help text spells their type value. A []string flag takes one element
+// each time it is given, and a map[string]string flag takes one key=value,
+// split at the first =. A comma is part of the value. The elements given
+// replace the value the field held.
 //
 // A TextUnmarshaler is checked before the underlying type. RegisterFlags
-// parses it with UnmarshalText while f is parsed. RegisterPFlags defines it
-// with StringP, and FromPFlagSet parses it with UnmarshalText and returns an
-// error naming the flag on failure. Another named type converts from the
-// flag of its underlying type, so a type defined as time.Duration takes an
-// int64 flag. Any other type, *opt.Option[T] and elastic.Elastic included,
-// is an error. Flags apply to the direct fields of a partial type only: a
-// flag on a field holding a partial value, embedded or not, is an error,
-// and the flags of nested partial types are not registered by their
-// owner. A named slice or map type declared in a loaded package and
-// reached from a target is a target too, so a field of such a type needs
-// //kama:partial ignore on the type to take a flag.
+// defines it with String, and RegisterPFlags with StringP. FromFlagSet and
+// FromPFlagSet parse it with UnmarshalText and return an error naming the
+// flag on failure. Another named type converts from the flag of its
+// underlying type, so a type defined as time.Duration takes an int64 flag.
+// Any other type, *opt.Option[T] and elastic.Elastic included, is an error.
+// Flags apply to the direct fields of a partial type only: a flag on a field
+// holding a partial value, embedded or not, is an error, and the flags of
+// nested partial types are not registered by their owner. A named slice or
+// map type declared in a loaded package and reached from a target is a
+// target too, so a field of such a type needs //kama:partial ignore on the
+// type to take a flag.
 //
 // PartialFlagSet and PartialPFlagSet are declared in the file
 // zz_gen.flagset.kama_partial.go of each package holding targets. They hold
 // every method the flag types above call, whether the package uses it or
 // not, so that partial files of build variants other than the one loaded
-// keep finding theirs. The methods have signatures of basic, function and
-// time types, so the types of the flag packages implement the interfaces
-// and the generated code imports no flag package. The file has no build
-// constraint and is generated on every run, and the proc keeps it as it was
-// when only its generated: line would change; a declaration in it the
-// generator did not mark is an error, and so is PartialFlagSet or
-// PartialPFlagSet declared elsewhere in the package.
+// keep finding theirs. The file also declares what the flags of the standard
+// flag package need: the types partialStringSliceFlag and
+// partialStringMapFlag, which hold the values of []string and
+// map[string]string flags, and the function partialFlagValue, which reads a
+// value. The file imports the standard flag package, and so does a partial
+// file whose FromFlagSet reads a flag. The generated code does not import
+// pflag.
+//
+// The file has no build constraint and is generated on every run, and the
+// proc keeps it as it was when only its generated: line would change. A
+// declaration in it the generator did not mark is an error, and so is one
+// of its identifiers declared elsewhere in the package.
 //
 // Options.OmitFlagSet, the key flag_set: false of the param of the proc,
 // leaves the file out. A run generating into packages without any flag

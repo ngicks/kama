@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/ngicks/option/und"
+
 	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
 	"github.com/ngicks/kama/kamalib/generator/zz_util/genopt"
 	"github.com/ngicks/kama/kamalib/pkg/dircmnt/expr"
@@ -213,7 +215,12 @@ func (o *FieldOptions) UnmarshalExpr(src genopt.Source, sub string, args []expr.
 			)
 		}
 
-		o.Flag = &FlagOptions{Name: f.name, Short: f.short, Usage: f.usage}
+		o.Flag = &FlagOptions{
+			Name:       f.name,
+			Short:      f.short,
+			Usage:      f.usage,
+			AllowEmpty: f.allowEmpty,
+		}
 		o.flagSrc = optionSource{src: src, sub: "flag"}
 	case "fieldmask":
 		kv, err := keywordStrings(args)
@@ -354,19 +361,25 @@ type FlagOptions struct {
 	Name  string `json:"name"`
 	Short string `json:"short"`
 	Usage string `json:"usage"`
+	// AllowEmpty is the text the flag stands for when it is given without a
+	// value. The flag needs a value when it is nil.
+	AllowEmpty *string `json:"allow_empty"`
 	// Unknown captures the keys of an option file entry that name no arg.
 	Unknown map[string]any `json:",embed"`
 }
 
 // UnmarshalJSONFrom decodes a flag entry of an option file. The directive
 // rejects an empty short="", and FlagOptions cannot tell an empty Short from
-// none, so an empty short is rejected here.
+// none, so an empty short is rejected here. A null allow_empty, as the YAML
+// key without value decodes to, is rejected too: it would drop the option
+// where the empty text may be meant.
 func (o *FlagOptions) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var v struct {
-		Name    string         `json:"name"`
-		Short   *string        `json:"short"`
-		Usage   string         `json:"usage"`
-		Unknown map[string]any `json:",embed"`
+		Name       string          `json:"name"`
+		Short      *string         `json:"short"`
+		Usage      string          `json:"usage"`
+		AllowEmpty und.Und[string] `json:"allow_empty"`
+		Unknown    map[string]any  `json:",embed"`
 	}
 	if err := json.UnmarshalDecode(dec, &v); err != nil {
 		return err
@@ -376,7 +389,15 @@ func (o *FlagOptions) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return errors.New("empty shorthand; omit short or give one character")
 	}
 
+	if v.AllowEmpty.IsNull() {
+		return errors.New(`null allow_empty; omit it or give a text, as in allow_empty: ""`)
+	}
+
 	*o = FlagOptions{Name: v.Name, Usage: v.Usage, Unknown: v.Unknown}
+	if v.AllowEmpty.IsDefined() {
+		o.AllowEmpty = new(v.AllowEmpty.Value())
+	}
+
 	if v.Short != nil {
 		o.Short = *v.Short
 	}

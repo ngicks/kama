@@ -273,8 +273,8 @@ func noPartialError(k fieldKey, src optionSource) error {
 }
 
 // checkNames reports names the generated declarations would collide with:
-// a partial type name, a method of a partial type or the flag set
-// interface declared by something other than a generator, and a flag set
+// a partial type name, a method of a partial type or one of flagSetNames
+// declared by something other than a generator, and a flag set
 // file or helpers file holding a declaration the generator did not write. A field of a
 // partial type named like one of its methods is reported while mapping the
 // fields, and a helper named like another declaration once the helpers are
@@ -370,8 +370,8 @@ func (s *selection) checkNames(sorted []*typegraph.Node) error {
 }
 
 // ownDecl reports whether decl of a flag set file, as flagSet tells, or of
-// a helpers file is one the generator writes there: imports, and marked
-// types in the flag set file or marked functions in a helpers file.
+// a helpers file is one the generator writes there: imports, marked types
+// and methods in the flag set file, and marked functions in either.
 func (s *selection) ownDecl(flagSet bool, decl ast.Decl) bool {
 	switch d := decl.(type) {
 	case *ast.GenDecl:
@@ -384,7 +384,7 @@ func (s *selection) ownDecl(flagSet bool, decl ast.Decl) bool {
 		return ok && d.Tok == token.TYPE && flagSet
 	case *ast.FuncDecl:
 		_, ok := s.reg.Generated(d.Doc)
-		return ok && d.Recv == nil && !flagSet
+		return ok && (d.Recv == nil || flagSet)
 	}
 
 	return false

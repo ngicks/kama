@@ -4,20 +4,36 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-12-27T12:45:32Z
+// generated: 2026-12-27T19:30:54Z
 
 package model
 
-import "time"
+import (
+	"flag"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+)
 
-// PartialFlagSet is the flag set the RegisterFlags methods of the package
-// take. *FlagSet of the standard flag package implements it, and so does
-// *FlagSet of github.com/spf13/pflag.
+// PartialFlagSet is the flag set the RegisterFlags and FromFlagSet methods
+// of the package take. *FlagSet of the standard flag package implements
+// it.
 //
 //kama:generated kama:partial
 type PartialFlagSet interface {
+	Bool(name string, value bool, usage string) *bool
 	BoolFunc(name, usage string, fn func(string) error)
-	Func(name, usage string, fn func(string) error)
+	Duration(name string, value time.Duration, usage string) *time.Duration
+	Float64(name string, value float64, usage string) *float64
+	Int(name string, value int, usage string) *int
+	Int64(name string, value int64, usage string) *int64
+	String(name string, value string, usage string) *string
+	Uint(name string, value uint, usage string) *uint
+	Uint64(name string, value uint64, usage string) *uint64
+	Var(value flag.Value, name string, usage string)
+	Visit(fn func(*flag.Flag))
 }
 
 // PartialPFlagSet is the flag set the RegisterPFlags and FromPFlagSet
@@ -26,6 +42,7 @@ type PartialFlagSet interface {
 //
 //kama:generated kama:partial
 type PartialPFlagSet interface {
+	BoolFuncP(name, shorthand string, usage string, fn func(string) error)
 	BoolP(name, shorthand string, value bool, usage string) *bool
 	Changed(name string) bool
 	DurationP(name, shorthand string, value time.Duration, usage string) *time.Duration
@@ -48,3 +65,79 @@ type PartialPFlagSet interface {
 	Uint64P(name, shorthand string, value uint64, usage string) *uint64
 	UintP(name, shorthand string, value uint, usage string) *uint
 }
+
+// partialFlagValue returns the value v of a flag as a T. It is an error when
+// v does not implement flag.Getter or gets a value of another type.
+//
+//kama:generated kama:partial
+func partialFlagValue[T any](v flag.Value) (T, error) {
+	var x any = v
+	if g, ok := v.(flag.Getter); ok {
+		x = g.Get()
+	}
+
+	out, ok := x.(T)
+	if !ok {
+		return out, fmt.Errorf("value has type %T; want %T", x, out)
+	}
+
+	return out, nil
+}
+
+// partialStringSliceFlag is the flag.Getter of a []string flag. Each
+// occurrence of the flag adds one element.
+//
+//kama:generated kama:partial
+type partialStringSliceFlag []string
+
+//kama:generated kama:partial
+func (v *partialStringSliceFlag) String() string {
+	if v == nil || *v == nil {
+		return ""
+	}
+
+	return fmt.Sprintf("%q", []string(*v))
+}
+
+//kama:generated kama:partial
+func (v *partialStringSliceFlag) Set(s string) error {
+	*v = append(*v, s)
+	return nil
+}
+
+//kama:generated kama:partial
+func (v *partialStringSliceFlag) Get() any { return slices.Clone([]string(*v)) }
+
+// partialStringMapFlag is the flag.Getter of a map[string]string flag. Each
+// occurrence of the flag sets one key=value.
+//
+//kama:generated kama:partial
+type partialStringMapFlag map[string]string
+
+//kama:generated kama:partial
+func (v *partialStringMapFlag) String() string {
+	if v == nil || *v == nil {
+		return ""
+	}
+
+	return fmt.Sprintf("%q", map[string]string(*v))
+}
+
+//kama:generated kama:partial
+func (v *partialStringMapFlag) Set(s string) error {
+	key, value, ok := strings.Cut(s, "=")
+	if !ok {
+		return fmt.Errorf("%q must be formatted as key=value", s)
+	}
+
+	if *v == nil {
+		*v = partialStringMapFlag{}
+	}
+
+	(*v)[key] = value
+
+	return nil
+}
+
+//kama:generated kama:partial
+func (v *partialStringMapFlag) Get() any { return maps.Clone(map[string]string(*v)) }

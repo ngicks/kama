@@ -4,15 +4,15 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: null
-// generated: 2026-12-27T12:45:42Z
+// generated: 2026-12-27T13:30:33Z
 
 package kama
 
 import (
+	"flag"
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 
 	"github.com/ngicks/option/und"
 )
@@ -165,22 +165,33 @@ func (p RunConfigPartial) UnknownKeys() [][]string {
 
 // RegisterFlags defines on f a flag for each field of p with a flag
 // option. The name of a flag is prefix followed by the name of its option.
-// Parsing f sets the fields of p whose flags are given and leaves the other
-// fields as they are. A flag of a slice takes one element each time it is
-// given, and a flag of a map takes one key=value. Its first occurrence
-// replaces the value of the field, and later ones add to it. The flags have
-// no shorthand.
+// The flags have no shorthand. Every flag defaults to the zero value;
+// FromFlagSet reads the flags back after f is parsed. A flag of a slice
+// takes one element each time it is given, and a flag of a map takes one
+// key=value.
 //
 //kama:generated kama:partial
 func (p *RunConfigPartial) RegisterFlags(f PartialFlagSet, prefix string) {
-	f.BoolFunc(prefix+"allow-type-errors", "run steps on packages with type errors", func(s string) error {
-		v, err := strconv.ParseBool(s)
+	f.Bool(prefix+"allow-type-errors", false, "run steps on packages with type errors")
+}
+
+// FromFlagSet sets each field of p with a flag option to the value of
+// its flag when the flag was set on f. prefix is the prefix RegisterFlags
+// took. Other fields are left as they are, so merging p onto another
+// partial value keeps the fields of the flags not set.
+//
+//kama:generated kama:partial
+func (p *RunConfigPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
+	given := map[string]flag.Value{}
+	f.Visit(func(fl *flag.Flag) { given[fl.Name] = fl.Value })
+	if given[prefix+"allow-type-errors"] != nil {
+		v, err := partialFlagValue[bool](given[prefix+"allow-type-errors"])
 		if err != nil {
-			return err
+			return fmt.Errorf("flag -%s: %w", prefix+"allow-type-errors", err)
 		}
 		p.AllowTypeErrors = und.Defined(v)
-		return nil
-	})
+	}
+	return nil
 }
 
 // RegisterPFlags defines on f a flag for each field of p with a flag
@@ -302,40 +313,65 @@ func (p VerConfigPartial) UnknownKeys() [][]string {
 
 // RegisterFlags defines on f a flag for each field of p with a flag
 // option. The name of a flag is prefix followed by the name of its option.
-// Parsing f sets the fields of p whose flags are given and leaves the other
-// fields as they are. A flag of a slice takes one element each time it is
-// given, and a flag of a map takes one key=value. Its first occurrence
-// replaces the value of the field, and later ones add to it. The flags have
-// no shorthand.
+// The flags have no shorthand. Every flag defaults to the zero value;
+// FromFlagSet reads the flags back after f is parsed. A flag of a slice
+// takes one element each time it is given, and a flag of a map takes one
+// key=value.
 //
 //kama:generated kama:partial
 func (p *VerConfigPartial) RegisterFlags(f PartialFlagSet, prefix string) {
-	f.Func(prefix+"id", "textmod id tagging the version (default libver)", func(s string) error {
-		p.Id = und.Defined(s)
-		return nil
-	})
-	f.Func(prefix+"devel-suffix", "pre-release of a devel version (default devel)", func(s string) error {
-		p.DevelSuffix = und.Defined(s)
-		return nil
-	})
-	f.Func(prefix+"remote", "git remote to push to (default origin)", func(s string) error {
-		p.Remote = und.Defined(s)
-		return nil
-	})
-	f.BoolFunc(prefix+"skip-push", "commit and tag locally but do not push", func(s string) error {
-		v, err := strconv.ParseBool(s)
+	f.String(prefix+"id", "", "textmod id tagging the version (default libver)")
+	f.String(prefix+"devel-suffix", "", "pre-release of a devel version (default devel)")
+	f.String(prefix+"remote", "", "git remote to push to (default origin)")
+	f.Bool(prefix+"skip-push", false, "commit and tag locally but do not push")
+	f.Var(new(partialStringSliceFlag), prefix+"exclude", "exclude modules whose directory matches the pattern")
+}
+
+// FromFlagSet sets each field of p with a flag option to the value of
+// its flag when the flag was set on f. prefix is the prefix RegisterFlags
+// took. Other fields are left as they are, so merging p onto another
+// partial value keeps the fields of the flags not set.
+//
+//kama:generated kama:partial
+func (p *VerConfigPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
+	given := map[string]flag.Value{}
+	f.Visit(func(fl *flag.Flag) { given[fl.Name] = fl.Value })
+	if given[prefix+"id"] != nil {
+		v, err := partialFlagValue[string](given[prefix+"id"])
 		if err != nil {
-			return err
+			return fmt.Errorf("flag -%s: %w", prefix+"id", err)
+		}
+		p.Id = und.Defined(v)
+	}
+	if given[prefix+"devel-suffix"] != nil {
+		v, err := partialFlagValue[string](given[prefix+"devel-suffix"])
+		if err != nil {
+			return fmt.Errorf("flag -%s: %w", prefix+"devel-suffix", err)
+		}
+		p.DevelSuffix = und.Defined(v)
+	}
+	if given[prefix+"remote"] != nil {
+		v, err := partialFlagValue[string](given[prefix+"remote"])
+		if err != nil {
+			return fmt.Errorf("flag -%s: %w", prefix+"remote", err)
+		}
+		p.Remote = und.Defined(v)
+	}
+	if given[prefix+"skip-push"] != nil {
+		v, err := partialFlagValue[bool](given[prefix+"skip-push"])
+		if err != nil {
+			return fmt.Errorf("flag -%s: %w", prefix+"skip-push", err)
 		}
 		p.SkipPush = und.Defined(v)
-		return nil
-	})
-	var givenExclude []string
-	f.Func(prefix+"exclude", "exclude modules whose directory matches the pattern", func(s string) error {
-		givenExclude = append(givenExclude, s)
-		p.Exclude = und.Defined(givenExclude)
-		return nil
-	})
+	}
+	if given[prefix+"exclude"] != nil {
+		v, err := partialFlagValue[[]string](given[prefix+"exclude"])
+		if err != nil {
+			return fmt.Errorf("flag -%s: %w", prefix+"exclude", err)
+		}
+		p.Exclude = und.Defined(v)
+	}
+	return nil
 }
 
 // RegisterPFlags defines on f a flag for each field of p with a flag

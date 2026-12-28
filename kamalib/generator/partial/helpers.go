@@ -22,6 +22,7 @@ import (
 )
 
 const (
+	flagPath    = "flag"
 	fmtPath     = "fmt"
 	mapsPath    = "maps"
 	slicesPath  = "slices"
@@ -35,7 +36,8 @@ const (
 // them, directly or not, is unknown to the import Parser, so they are
 // required explicitly.
 var supportPaths = []string{
-	fmtPath, mapsPath, slicesPath, strconvPath, stringsPath, timePath, typequery.UndPath,
+	flagPath, fmtPath, mapsPath, slicesPath, strconvPath, stringsPath, timePath,
+	typequery.UndPath,
 }
 
 // helperOp is what a helper does. With the type of the helper it decides
