@@ -14,9 +14,9 @@ import (
 	"golang.org/x/tools/go/packages"
 	"gotest.tools/v3/assert"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
-	"github.com/ngicks/kama/kamalib/generator/utils/genopt"
-	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genopt"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/gentest"
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
 	"github.com/ngicks/kama/kamalib/pkg/gopackages"
 	"github.com/ngicks/kama/kamalib/pkg/overlayfs"
@@ -165,6 +165,7 @@ packages:
               name: addr
               short: a
               usage: listen address
+              allow_empty: localhost
             fieldmask:
               name: address
           Port:
@@ -182,7 +183,9 @@ packages:
           "fields": {
             "Addr": {
               "merge": "append",
-              "flag": {"name": "addr", "short": "a", "usage": "listen address"},
+              "flag": {
+                "name": "addr", "short": "a", "usage": "listen address", "allow_empty": "localhost"
+              },
               "fieldmask": {"name": "address"}
             },
             "Port": {}
@@ -204,7 +207,7 @@ fieldmask = true
 
 [packages.$pkg.types.Server.fields.Addr]
 merge = "append"
-flag = { name = "addr", short = "a", usage = "listen address" }
+flag = { name = "addr", short = "a", usage = "listen address", allow_empty = "localhost" }
 fieldmask = { name = "address" }
 
 [packages.$pkg.types.Server.fields.Port]
@@ -227,8 +230,13 @@ ignore = true
 				"all_types": true,
 				"Server":    typeView{FieldMask: true},
 				"Server.Addr": fieldView{
-					Merge:     "append",
-					Flag:      &FlagOptions{Name: "addr", Short: "a", Usage: "listen address"},
+					Merge: "append",
+					Flag: &FlagOptions{
+						Name:       "addr",
+						Short:      "a",
+						Usage:      "listen address",
+						AllowEmpty: new("localhost"),
+					},
 					FieldMask: &FieldMaskOptions{Name: "address"},
 				},
 				"Server.Port": fieldView{},
@@ -281,6 +289,18 @@ func TestOptionFileDecodeErrors(t *testing.T) {
 			doc: "    types:\n      S:\n        fields:\n          F:\n            flag:\n" +
 				"              name: f\n              short: \"\"\n",
 			contains: []string{".types.S.fields.F.flag: empty shorthand"},
+		},
+		{
+			name: "null allow_empty",
+			doc: "    types:\n      S:\n        fields:\n          F:\n            flag:\n" +
+				"              name: f\n              allow_empty:\n",
+			contains: []string{".types.S.fields.F.flag: null allow_empty"},
+		},
+		{
+			name: "allow_empty not a string",
+			doc: "    types:\n      S:\n        fields:\n          F:\n            flag:\n" +
+				"              name: f\n              allow_empty: 1\n",
+			contains: []string{".types.S.fields.F.flag.allow_empty: cannot decode a number"},
 		},
 		{
 			name: "fieldmask not a table",
@@ -498,6 +518,16 @@ func TestOptionFileErrors(t *testing.T) {
 			contains: []string{
 				".types.A.fields.C.flag: option file flag option on field",
 				"name is required",
+			},
+		},
+		{
+			name: "allow_empty not an int",
+			doc: "packages:\n  $pkg:\n    types:\n      A:\n        fields:\n" +
+				"          C:\n            flag:\n              name: n\n              allow_empty: \"\"\n",
+			is: ErrDirective,
+			contains: []string{
+				".types.A.fields.C.flag: option file flag option on field",
+				`allow_empty "": `,
 			},
 		},
 		{

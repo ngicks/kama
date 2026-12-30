@@ -11,7 +11,7 @@ import (
 
 	"github.com/dave/dst"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base/filescope"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base/filescope"
 	"github.com/ngicks/kama/kamalib/pkg/gofragment/dstfragment"
 	"github.com/ngicks/kama/kamalib/pkg/importdecl"
 	"github.com/ngicks/kama/kamalib/pkg/importdecl/dstimport"

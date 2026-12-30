@@ -9,7 +9,7 @@ import (
 
 	"gotest.tools/v3/assert"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/gentest"
 	"github.com/ngicks/kama/kamalib/pkg/genhelper"
 	"github.com/ngicks/kama/kamalib/pkg/gopackages"
 	"github.com/ngicks/kama/kamalib/pkg/overlayfs"
@@ -161,10 +161,8 @@ func TestPredeclaredShadowed(t *testing.T) {
 	const src = "package x\n\n//kama:partial\ntype A struct {\n" +
 		"\t//kama:partial:merge append\n\tN []int\n\tS *S\n\tE []E\n}\n\n" +
 		"type S struct{ A *A }\n\n//kama:partial ignore\ntype E struct{}\n\ntype "
-	// The generated code spells interface{} for any.
-	assert.NilError(t, generateAndBuild(t, map[string]string{"a.go": src + "any int\n"}))
 
-	for _, name := range []string{"make", "len", "append", "new", "nil"} {
+	for _, name := range []string{"any", "make", "len", "append", "new", "nil"} {
 		t.Run(name, func(t *testing.T) {
 			_, err := generate(t, map[string]string{"a.go": src + name + " int\n"}, testRun{})
 			assert.ErrorIs(t, err, ErrConflict)

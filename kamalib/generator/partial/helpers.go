@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
 
 	"github.com/ngicks/opiter"
 
@@ -22,11 +22,13 @@ import (
 )
 
 const (
+	flagPath    = "flag"
 	fmtPath     = "fmt"
 	mapsPath    = "maps"
 	slicesPath  = "slices"
 	stringsPath = "strings"
 	strconvPath = "strconv"
+	timePath    = "time"
 )
 
 // supportPaths are the packages the generated code spells by path rather
@@ -34,7 +36,8 @@ const (
 // them, directly or not, is unknown to the import Parser, so they are
 // required explicitly.
 var supportPaths = []string{
-	fmtPath, mapsPath, slicesPath, strconvPath, stringsPath, typequery.UndPath,
+	flagPath, fmtPath, mapsPath, slicesPath, strconvPath, stringsPath, timePath,
+	typequery.UndPath,
 }
 
 // helperOp is what a helper does. With the type of the helper it decides

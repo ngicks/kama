@@ -9,8 +9,8 @@ import (
 
 	"github.com/ngicks/opiter"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
-	"github.com/ngicks/kama/kamalib/generator/utils/genopt"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genopt"
 	"github.com/ngicks/kama/kamalib/pkg/typegraph"
 )
 

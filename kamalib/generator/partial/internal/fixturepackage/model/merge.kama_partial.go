@@ -4,11 +4,12 @@
 //	merge_nested: "recursive"
 //	option_file: null
 //	package_option_file: "model/kama_partial.yaml"
-// generated: 2026-12-15T04:43:40Z
+// generated: 2026-12-27T13:30:25Z
 
 package model
 
 import (
+	"flag"
 	"fmt"
 
 	"github.com/ngicks/option/und"
@@ -130,12 +131,14 @@ func (p MergingPartial) UnknownKeys() [][]string {
 
 // RegisterFlags defines on f a flag for each field of p with a flag
 // option. The name of a flag is prefix followed by the name of its option.
-// A flag gets its shorthand only when prefix is empty. Every flag defaults
-// to the zero value; FromFlagSet reads the flags back after f is parsed.
+// The flags have no shorthand. Every flag defaults to the zero value;
+// FromFlagSet reads the flags back after f is parsed. A flag of a slice
+// takes one element each time it is given, and a flag of a map takes one
+// key=value.
 //
 //kama:generated kama:partial
 func (p *MergingPartial) RegisterFlags(f PartialFlagSet, prefix string) {
-	f.IntP(prefix+"flagged", "", 0, "")
+	f.Int(prefix+"flagged", 0, "")
 }
 
 // FromFlagSet sets each field of p with a flag option to the value of
@@ -145,6 +148,35 @@ func (p *MergingPartial) RegisterFlags(f PartialFlagSet, prefix string) {
 //
 //kama:generated kama:partial
 func (p *MergingPartial) FromFlagSet(f PartialFlagSet, prefix string) error {
+	given := map[string]flag.Value{}
+	f.Visit(func(fl *flag.Flag) { given[fl.Name] = fl.Value })
+	if given[prefix+"flagged"] != nil {
+		v, err := partialFlagValue[int](given[prefix+"flagged"])
+		if err != nil {
+			return fmt.Errorf("flag -%s: %w", prefix+"flagged", err)
+		}
+		p.Flagged = und.Defined(v)
+	}
+	return nil
+}
+
+// RegisterPFlags defines on f a flag for each field of p with a flag
+// option. The name of a flag is prefix followed by the name of its option.
+// A flag gets its shorthand only when prefix is empty. Every flag defaults
+// to the zero value; FromPFlagSet reads the flags back after f is parsed.
+//
+//kama:generated kama:partial
+func (p *MergingPartial) RegisterPFlags(f PartialPFlagSet, prefix string) {
+	f.IntP(prefix+"flagged", "", 0, "")
+}
+
+// FromPFlagSet sets each field of p with a flag option to the value of
+// its flag when the flag was set on f. prefix is the prefix RegisterPFlags
+// took. Other fields are left as they are, so merging p onto another
+// partial value keeps the fields of the flags not set.
+//
+//kama:generated kama:partial
+func (p *MergingPartial) FromPFlagSet(f PartialPFlagSet, prefix string) error {
 	if f.Changed(prefix + "flagged") {
 		v, err := f.GetInt(prefix + "flagged")
 		if err != nil {

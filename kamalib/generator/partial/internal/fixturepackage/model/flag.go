@@ -34,6 +34,24 @@ type Flags struct {
 	Nested    Address `json:"nested"`
 }
 
+// EmptyFlags covers the flag types that may be given without a value.
+type EmptyFlags struct {
+	Name  string        `json:"name"`
+	Color string        `json:"color"`
+	Jobs  int           `json:"jobs"`
+	Size  int64         `json:"size"`
+	Depth Depth         `json:"depth"`
+	Limit uint64        `json:"limit"`
+	Ratio float64       `json:"ratio"`
+	Wait  time.Duration `json:"wait"`
+	Level LogLevel      `json:"level"`
+	Mode  Mode          `json:"mode"`
+	Nick  *string       `json:"nick"`
+}
+
+// Depth is a named uint.
+type Depth uint
+
 // LogLevel is set from its text form.
 type LogLevel int
 

@@ -198,8 +198,8 @@ the versions, without requiring a clean work tree, and pins nothing.`,
 	)
 
 	// The flags of the config layer: runVerBump reads the ones set back
-	// through FromFlagSet. RegisterFlags keeps nothing of its receiver.
-	(&kama.VerConfigPartial{}).RegisterFlags(cmd.Flags(), "")
+	// through FromPFlagSet. RegisterPFlags keeps nothing of its receiver.
+	(&kama.VerConfigPartial{}).RegisterPFlags(cmd.Flags(), "")
 
 	_ = cmd.RegisterFlagCompletionFunc(
 		"target",
@@ -219,7 +219,7 @@ func runVerBump(cmd *cobra.Command, args []string, flagConfig string, flags verB
 	}
 
 	var fromFlags kama.VerConfigPartial
-	if err := fromFlags.FromFlagSet(cmd.Flags(), ""); err != nil {
+	if err := fromFlags.FromPFlagSet(cmd.Flags(), ""); err != nil {
 		return err
 	}
 

@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
 	"github.com/ngicks/kama/kamalib/pkg/genmark"
 	"github.com/ngicks/kama/kamalib/pkg/typegraph"
 	"github.com/ngicks/kama/kamalib/pkg/typequery"
@@ -273,8 +273,8 @@ func noPartialError(k fieldKey, src optionSource) error {
 }
 
 // checkNames reports names the generated declarations would collide with:
-// a partial type name, a method of a partial type or the flag set
-// interface declared by something other than a generator, and a flag set
+// a partial type name, a method of a partial type or one of flagSetNames
+// declared by something other than a generator, and a flag set
 // file or helpers file holding a declaration the generator did not write. A field of a
 // partial type named like one of its methods is reported while mapping the
 // fields, and a helper named like another declaration once the helpers are
@@ -336,11 +336,14 @@ func (s *selection) checkNames(sorted []*typegraph.Node) error {
 
 	for _, pkgPath := range slices.Sorted(maps.Keys(targetPkgs)) {
 		pkg := targetPkgs[pkgPath]
-		if obj := pkg.Types.Scope().Lookup(flagSetName); obj != nil && !s.generated(obj) {
-			conflict(base.DeclDocs(pkg, obj), pkg.Fset, obj.Pos(),
-				"%s.%s is already declared for the flag set of the generated methods",
-				pkgPath, flagSetName,
-			)
+
+		for _, name := range flagSetNames {
+			if obj := pkg.Types.Scope().Lookup(name); obj != nil && !s.generated(obj) {
+				conflict(base.DeclDocs(pkg, obj), pkg.Fset, obj.Pos(),
+					"%s.%s is already declared for the flag set of the generated methods",
+					pkgPath, name,
+				)
+			}
 		}
 
 		flagSet := base.PackageFile(pkg, FlagSetFile)
@@ -367,8 +370,8 @@ func (s *selection) checkNames(sorted []*typegraph.Node) error {
 }
 
 // ownDecl reports whether decl of a flag set file, as flagSet tells, or of
-// a helpers file is one the generator writes there: imports, and marked
-// types in the flag set file or marked functions in a helpers file.
+// a helpers file is one the generator writes there: imports, marked types
+// and methods in the flag set file, and marked functions in either.
 func (s *selection) ownDecl(flagSet bool, decl ast.Decl) bool {
 	switch d := decl.(type) {
 	case *ast.GenDecl:
@@ -381,7 +384,7 @@ func (s *selection) ownDecl(flagSet bool, decl ast.Decl) bool {
 		return ok && d.Tok == token.TYPE && flagSet
 	case *ast.FuncDecl:
 		_, ok := s.reg.Generated(d.Doc)
-		return ok && d.Recv == nil && !flagSet
+		return ok && (d.Recv == nil || flagSet)
 	}
 
 	return false

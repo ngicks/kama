@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
-	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/gentest"
 
 	"github.com/ngicks/opiter"
 

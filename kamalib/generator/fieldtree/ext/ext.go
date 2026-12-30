@@ -17,7 +17,7 @@ package ext
 import (
 	"go/types"
 
-	"github.com/ngicks/kama/kamalib/generator/genext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genext"
 )
 
 // Reacher is a genext.TypeSupport telling how a template reaches the values

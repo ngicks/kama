@@ -13,13 +13,13 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"github.com/ngicks/kama/kamalib/generator/genext"
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genext"
 	"github.com/ngicks/kama/kamalib/pkg/unknownkey"
 
 	// The type supports a tree reaches into.
-	_ "github.com/ngicks/kama/kamalib/generator/genext/opt"
-	_ "github.com/ngicks/kama/kamalib/generator/genext/std"
+	_ "github.com/ngicks/kama/kamalib/generator/zz_util/genext/opt"
+	_ "github.com/ngicks/kama/kamalib/generator/zz_util/genext/std"
 )
 
 // GeneratorId identifies the generator.

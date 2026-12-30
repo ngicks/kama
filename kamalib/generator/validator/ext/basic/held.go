@@ -3,8 +3,8 @@ package basic
 import (
 	"go/types"
 
-	"github.com/ngicks/kama/kamalib/generator/genext"
 	"github.com/ngicks/kama/kamalib/generator/validator/ext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genext"
 )
 
 // onHeld is rule applied the way the generator applies a rule to a field:

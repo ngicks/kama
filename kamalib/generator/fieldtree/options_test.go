@@ -6,8 +6,8 @@ import (
 	"gotest.tools/v3/assert"
 	"gotest.tools/v3/golden"
 
-	"github.com/ngicks/kama/kamalib/generator/genext"
-	"github.com/ngicks/kama/kamalib/generator/utils/gentest"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/gentest"
 )
 
 const genericSrc = `package p

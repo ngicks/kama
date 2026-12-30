@@ -5,8 +5,8 @@ import (
 	"go/types"
 	"slices"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
 	"github.com/ngicks/kama/kamalib/generator/validator/ext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
 	"github.com/ngicks/kama/kamalib/pkg/typegraph"
 )
 

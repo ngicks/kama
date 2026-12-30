@@ -16,8 +16,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/base"
-	"github.com/ngicks/kama/kamalib/generator/utils/base/filescope"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/base/filescope"
 
 	"github.com/ngicks/opiter"
 
@@ -122,7 +122,7 @@ type Options struct {
 	MergeNested MergeNestedMode
 	// OmitFlagSet leaves out the flag set file of the packages Generate
 	// writes into. A target with a flag option is an error then: its
-	// methods take the flag set the file declares.
+	// methods take the flag sets the file declares.
 	OmitFlagSet bool
 }
 
@@ -303,7 +303,7 @@ func renderPackageFiles(
 			return nil, err
 		}
 	} else {
-		// The flag set holds every method any flag kind calls: a partial file
+		// The flag set file declares every method any flag kind calls: a partial file
 		// of a build variant other than the one loaded keeps calling the
 		// methods its flags use.
 		c, err := renderFlagSet(pkg, dir)

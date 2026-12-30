@@ -8,8 +8,8 @@ import (
 
 	"gotest.tools/v3/assert"
 
-	"github.com/ngicks/kama/kamalib/generator/genext"
 	"github.com/ngicks/kama/kamalib/generator/validator/ext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genext"
 	"github.com/ngicks/kama/kamalib/pkg/fileloader"
 )
 
@@ -27,7 +27,7 @@ func loadText(t *testing.T, src string) ([]genext.TypeSupport, []error, error) {
 func TestTextDocExample(t *testing.T) {
 	f, err := parser.ParseFile(
 		token.NewFileSet(),
-		"../../genext/doc.go",
+		"../../zz_util/genext/doc.go",
 		nil,
 		parser.PackageClauseOnly|parser.ParseComments,
 	)

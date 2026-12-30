@@ -92,6 +92,57 @@ types:
       MinLevel:
         flag:
           name: min-level
+  EmptyFlags:
+    fields:
+      Name:
+        flag:
+          name: name
+          short: n
+          usage: the name
+      Color:
+        flag:
+          name: color
+          short: c
+          allow_empty: "auto"
+          usage: when to color
+      Jobs:
+        flag:
+          name: jobs
+          short: j
+          allow_empty: "8"
+      Size:
+        flag:
+          name: size
+          allow_empty: "0x10"
+      Depth:
+        flag:
+          name: depth
+          allow_empty: "1"
+      Limit:
+        flag:
+          name: limit
+          allow_empty: "2"
+      Ratio:
+        flag:
+          name: ratio
+          allow_empty: "0.5"
+      Wait:
+        flag:
+          name: wait
+          allow_empty: "1s"
+      Level:
+        flag:
+          name: level
+          short: l
+          allow_empty: "debug"
+      Mode:
+        flag:
+          name: mode
+          allow_empty: ""
+      Nick:
+        flag:
+          name: nick
+          allow_empty: "n"
   Hosts:
     ignore: true
   Shelf:

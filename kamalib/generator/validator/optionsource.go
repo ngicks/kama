@@ -3,8 +3,8 @@ package validator
 import (
 	"fmt"
 
-	"github.com/ngicks/kama/kamalib/generator/utils/genopt"
 	"github.com/ngicks/kama/kamalib/generator/validator/ext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genopt"
 	"github.com/ngicks/kama/kamalib/pkg/dircmnt/expr"
 )
 

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"go/types"
 
-	"github.com/ngicks/kama/kamalib/generator/genext"
+	"github.com/ngicks/kama/kamalib/generator/zz_util/genext"
 )
 
 // PresenceTester is a TypeSupport for types whose values may hold no
